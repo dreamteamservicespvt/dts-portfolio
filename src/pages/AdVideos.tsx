@@ -264,8 +264,8 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
         role="dialog"
         aria-modal="true"
         aria-label={`${label} – ${month}`}
-        className="fixed inset-0 z-[70] flex flex-col bg-black/92 text-white"
-        style={{ background: 'rgb(0 0 0 / 0.92)' }}
+        className="fixed inset-0 z-[70] flex flex-col text-white"
+        style={{ background: 'rgb(0 0 0 / 0.97)' }}
         initial={reduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         data-testid="video-lightbox"

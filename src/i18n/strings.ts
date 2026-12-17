@@ -201,7 +201,7 @@ const en = {
   'social.moreClients': 'More businesses we manage',
 
   // ad videos portfolio
-  'nav.videos': 'Ad videos',
+  'nav.videos': 'Videos',
   'videos.title': 'Our ad videos',
   'videos.sub': 'Real ads we made for businesses. Newest first. Tap any video to play.',
   'videos.count': 'videos',
@@ -409,7 +409,7 @@ const te: Record<StringKey, string> = {
   'social.openProfile': 'ప్రొఫైల్ ఓపెన్ చేయండి',
   'social.moreClients': 'మేము చూసుకునే ఇంకా బిజినెస్‌లు',
 
-  'nav.videos': 'యాడ్ వీడియోలు',
+  'nav.videos': 'వీడియోలు',
   'videos.title': 'మా యాడ్ వీడియోలు',
   'videos.sub': 'బిజినెస్‌లకు మేము చేసిన నిజమైన యాడ్స్. కొత్తవి ముందు. ఏ వీడియో అయినా నొక్కి చూడండి.',
   'videos.count': 'వీడియోలు',

@@ -91,7 +91,7 @@ export function TopBar() {
               const on = isActive(pathname, n.to)
               return (
                 <li key={n.to}>
-                  <NavLink to={n.to} className={`relative block rounded-full px-4 py-2.5 text-[15px] font-semibold transition-colors ${on ? 'text-ink' : 'text-ink-2 hover:text-ink'}`}>
+                  <NavLink to={n.to} className={`relative block whitespace-nowrap rounded-full px-3 py-2.5 text-[15px] font-semibold transition-colors xl:px-4 ${on ? 'text-ink' : 'text-ink-2 hover:text-ink'}`}>
                     {on && <motion.span layoutId="nav-pill" className="absolute inset-0 -z-10 rounded-full bg-surface-2 hairline" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />}
                     {t(n.key)}
                   </NavLink>

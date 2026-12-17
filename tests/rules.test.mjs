@@ -23,6 +23,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'pf_settings/company'), { name: 'DTS' })
     await setDoc(doc(db, 'pf_websites/live'), { name: 'Live', order: 0, active: true })
     await setDoc(doc(db, 'pf_websites/hidden'), { name: 'Hidden', order: 1, active: false })
+    await setDoc(doc(db, 'pf_clients/jemini-tiffins'), { name: 'Jemini Tiffins', order: 0, active: true, social: [], testimonials: [{ id: 't1', videoUrl: 'https://x/v.mp4' }] })
     await setDoc(doc(db, 'reviews/r1'), { text: 'old tool data' })
   })
 })
@@ -34,6 +35,7 @@ test('public can read active content and company settings', async () => {
   await assertSucceeds(getDoc(doc(anon(), 'pf_websites/live')))
   await assertSucceeds(getDocs(query(collection(anon(), 'pf_websites'), where('active', '==', true))))
   await assertSucceeds(getDoc(doc(anon(), 'pf_settings/company')))
+  await assertSucceeds(getDocs(query(collection(anon(), 'pf_clients'), where('active', '==', true))))
 })
 
 test('public cannot read hidden docs, unfiltered lists or the admin list', async () => {

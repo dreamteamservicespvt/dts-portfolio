@@ -15,7 +15,7 @@ export function CatArt({ category, big = false }: { category: string; big?: bool
       <span className="absolute inset-0 opacity-25" style={{ background: 'radial-gradient(80% 50% at 50% 0%, rgb(255 255 255 / 0.55), transparent 70%)' }} />
       <span className="absolute inset-y-0 left-2 w-2 opacity-30" style={{ background: 'repeating-linear-gradient(to bottom, white 0 8px, transparent 8px 18px)' } as CSSProperties} />
       <span className="absolute inset-y-0 right-2 w-2 opacity-30" style={{ background: 'repeating-linear-gradient(to bottom, white 0 8px, transparent 8px 18px)' } as CSSProperties} />
-      <Icon className={`relative text-white/90 drop-shadow ${big ? 'h-20 w-20' : 'h-[34%] w-[34%]'}`} strokeWidth={1.6} />
+      <Icon className={`text-white/90 drop-shadow ${big ? 'relative h-20 w-20' : 'absolute left-1/2 top-[16%] h-auto w-[34%] -translate-x-1/2'}`} strokeWidth={1.6} />
     </span>
   )
 }
