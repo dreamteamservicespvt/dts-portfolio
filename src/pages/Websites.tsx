@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { MessageCircle, Palette, Search, Smartphone } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -76,14 +76,19 @@ export default function Websites() {
             </p>
             <ShareButton item={{ path: sharePath, title: shareTitle, price: `Website from ${inr(from)}` }} />
           </div>
-          <motion.ul id="sector-grid" layout className="grid gap-5 rounded-[32px] sm:grid-cols-2 lg:grid-cols-3">
-            <AnimatePresence mode="popLayout" initial={false}>
-              {list.map((w, i) => (
-                <motion.li key={w.slug} className="min-w-0" layout initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
-                  <WebsiteCard site={w} priority={i < 2} />
-                </motion.li>
-              ))}
-            </AnimatePresence>
+          <motion.ul
+            key={active?.id ?? 'all'}
+            id="sector-grid"
+            className="grid gap-5 rounded-[32px] sm:grid-cols-2 lg:grid-cols-3"
+            initial={fromUi ? { opacity: 0, y: 12 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
+          >
+            {list.map((w, i) => (
+              <li key={w.slug} className="min-w-0">
+                <WebsiteCard site={w} priority={i < 2} />
+              </li>
+            ))}
           </motion.ul>
         </div>
       </section>

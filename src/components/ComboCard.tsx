@@ -9,7 +9,7 @@ export function ComboCard({ k, highlight = false }: { k: Combo; highlight?: bool
   const items = tr(k, 'items').split('+').map((x) => x.trim())
   return (
     <article id={`combo-${k.id}`} className={`card relative flex h-full flex-col overflow-hidden p-6 sm:p-8 ${highlight ? 'spotlight' : ''}`}>
-      <div aria-hidden className="bg-grad absolute -right-20 -top-20 h-56 w-56 rounded-full opacity-[0.14] blur-2xl" />
+      <div aria-hidden className="absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-[0.22]" style={{ background: 'radial-gradient(closest-side, #3a72f5, transparent)' }} />
       <div className="relative flex items-start justify-between gap-3">
         <h3 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">{tr(k, 'name')}</h3>
         <ShareButton item={{ path: `/offers/${k.id}`, title: k.name, price: `${inr(k.now)} (was ${inr(k.was)})` }} variant="icon" className="shrink-0" />

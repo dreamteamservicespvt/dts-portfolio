@@ -6,7 +6,7 @@ export function Logo({ variant = 'full', className = '', alt = 'Dream Team Servi
   const f = variant === 'full' ? 'logo' : 'mark'
   const [w, h] = variant === 'full' ? [368, 181] : [368, 120]
   return (
-    <picture>
+    <picture className="contents">
       <source srcSet={`/brand/${f}-on-dark.png`} media="(prefers-color-scheme: dark)" />
       <img src={`/brand/${f}-on-light.png`} width={w} height={h} alt={alt} className={className} decoding="async" />
     </picture>
@@ -86,12 +86,12 @@ export function ShotImage({ src, alt, width, height, sizes, priority, fallbackSi
 }
 
 /** MacBook-style frame; screen 16:10. */
-export function Laptop({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Laptop({ children, className = '', mask = false }: { children: ReactNode; className?: string; mask?: boolean }) {
   return (
     <div className={`relative ${className}`}>
       <div className="relative rounded-[18px] bg-[#1d1d1f] p-[2.2%] pb-[2.6%] shadow-lift ring-1 ring-black/10 dark:ring-white/10">
         <div className="absolute left-1/2 top-[0.9%] h-[0.9%] w-[0.9%] min-h-[4px] min-w-[4px] -translate-x-1/2 rounded-full bg-[#3a3a3c]" />
-        <div className="clip-round relative aspect-[16/10] overflow-hidden rounded-[8px] bg-black" style={{ clipPath: 'inset(0 round 8px)' }}>
+        <div className={`${mask ? 'clip-round ' : ''}relative aspect-[16/10] overflow-hidden rounded-[8px] bg-black`} style={{ clipPath: 'inset(0 round 8px)' }}>
           {children}
         </div>
       </div>
@@ -103,10 +103,10 @@ export function Laptop({ children, className = '' }: { children: ReactNode; clas
 }
 
 /** iPhone-style frame; screen 9:19.5. */
-export function Phone({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Phone({ children, className = '', mask = false }: { children: ReactNode; className?: string; mask?: boolean }) {
   return (
     <div className={`rounded-[22%/10.5%] bg-[#1d1d1f] p-[3.6%] shadow-lift ring-1 ring-black/15 dark:ring-white/15 ${className}`}>
-      <div className="clip-round relative aspect-[9/19.5] overflow-hidden rounded-[19%/8.8%] bg-black" style={{ clipPath: 'inset(0 round 13% / 6%)' }}>
+      <div className={`${mask ? 'clip-round ' : ''}relative aspect-[9/19.5] overflow-hidden rounded-[19%/8.8%] bg-black`} style={{ clipPath: 'inset(0 round 13% / 6%)' }}>
         {children}
         <div className="absolute left-1/2 top-[1.8%] z-10 h-[3.4%] w-[31%] -translate-x-1/2 rounded-full bg-black" />
       </div>

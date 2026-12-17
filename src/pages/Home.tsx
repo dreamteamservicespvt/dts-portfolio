@@ -63,7 +63,7 @@ function Hero({ site }: { site: Website }) {
 
   return (
     <section ref={ref} className="relative overflow-hidden pb-10 pt-8 sm:pt-14">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[-20%] -z-10 mx-auto h-[720px] max-w-[1200px] opacity-80 blur-3xl" style={{ background: 'radial-gradient(40% 50% at 30% 40%, rgb(106 79 240 / 0.16), transparent 70%), radial-gradient(40% 50% at 72% 38%, rgb(18 181 208 / 0.16), transparent 70%)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[-20%] -z-10 mx-auto h-[720px] max-w-[1200px] opacity-80" style={{ background: 'radial-gradient(40% 50% at 30% 40%, rgb(106 79 240 / 0.16), transparent 70%), radial-gradient(40% 50% at 72% 38%, rgb(18 181 208 / 0.16), transparent 70%)' }} />
       <div className="container-x flex flex-col items-center text-center">
         <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-[14px] font-semibold text-ink-2 shadow-card hairline">
           <Sparkles size={16} className="text-accent" /> {t('home.eyebrow')}
@@ -92,12 +92,12 @@ function Hero({ site }: { site: Website }) {
       <div className="container-x mt-12 sm:mt-16" style={{ perspective: 1600 }}>
         <motion.div style={{ y: lift, rotateX: tilt, scale }} className="relative mx-auto w-full max-w-[980px] origin-top">
           <Link to={`/websites/p/${site.slug}`} aria-label={`${site.name} – ${tr(site, 'kind')}`} className="block">
-            <Laptop className="mx-auto w-[92%] sm:w-[86%]">
+            <Laptop className="mx-auto w-[92%] sm:w-[86%]" mask>
               <ShotImage src={desktopShot(site)} alt={`${site.name} website made by Dream Team Services`} width={1440} height={900} sizes="(min-width: 1024px) 840px, 92vw" priority fallbackSite={site} />
             </Laptop>
           </Link>
           <motion.div style={{ y: phoneY }} className="absolute -bottom-[6%] right-[1%] w-[25%] sm:right-[3%] sm:w-[19%]">
-            <Phone>
+            <Phone mask>
               <ShotImage src={mobileShot(site)} alt={`${site.name} on a phone`} width={390} height={844} sizes="(min-width: 1024px) 190px, 25vw" priority fallbackSite={site} compact />
             </Phone>
           </motion.div>
@@ -187,13 +187,12 @@ function Work({ rail, total }: { rail: Website[]; total: number }) {
 function AdsStrip() {
   const { t, tr } = useLang()
   const c = useContent()
-  const look = lookFor('ads')
   return (
     <section className="container-x pt-24 sm:pt-32">
       <Reveal>
         <div className="relative overflow-hidden rounded-[36px] bg-[#0b0b10] p-6 text-white sm:p-12">
-          <div aria-hidden className="absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-60 blur-3xl" style={{ background: look.tone }} />
-          <div aria-hidden className="absolute -bottom-32 left-10 h-72 w-72 rounded-full bg-[#3a72f5] opacity-30 blur-3xl" />
+          <div aria-hidden className="absolute -right-40 -top-40 h-[30rem] w-[30rem] rounded-full opacity-60" style={{ background: 'radial-gradient(closest-side, rgb(255 64 110 / 0.85), rgb(255 122 69 / 0.35) 55%, transparent)' }} />
+          <div aria-hidden className="absolute -bottom-48 -left-10 h-[28rem] w-[28rem] rounded-full opacity-40" style={{ background: 'radial-gradient(closest-side, #3a72f5, transparent)' }} />
           <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-xl">
               <span className="badge bg-white/10 text-white">

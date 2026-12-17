@@ -79,8 +79,8 @@ function Custom() {
     <section className="container-x pt-20">
       <Reveal>
         <div className="relative overflow-hidden rounded-[36px] bg-[#0b0b10] p-8 text-center text-white sm:p-14">
-          <div aria-hidden className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#8b5cf6] opacity-40 blur-3xl" />
-          <div aria-hidden className="absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-[#4f5bff] opacity-40 blur-3xl" />
+          <div aria-hidden className="absolute -left-36 -top-40 h-[26rem] w-[26rem] rounded-full opacity-50" style={{ background: 'radial-gradient(closest-side, #8b5cf6, transparent)' }} />
+          <div aria-hidden className="absolute -bottom-40 -right-32 h-[26rem] w-[26rem] rounded-full opacity-50" style={{ background: 'radial-gradient(closest-side, #4f5bff, transparent)' }} />
           <span className="relative mx-auto grid h-16 w-16 place-items-center rounded-[20px] bg-white/10">
             <Wrench size={30} />
           </span>

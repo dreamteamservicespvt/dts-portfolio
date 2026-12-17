@@ -108,7 +108,7 @@ function PriceCard({ pkg, style }: { pkg: AdPackage; style: 'promotional' | 'cin
   const name = t(cine ? 'ads.cinematic' : 'ads.promotional')
   return (
     <article className={`relative flex flex-col overflow-hidden rounded-[28px] p-6 sm:p-7 ${cine ? 'bg-[#0b0b10] text-white' : 'bg-surface-2'}`} data-testid={`price-${style}`}>
-      {cine && <div aria-hidden className="absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-50 blur-3xl" style={{ background: 'linear-gradient(140deg,#ff7a45,#a43cf0)' }} />}
+      {cine && <div aria-hidden className="absolute -right-28 -top-28 h-80 w-80 rounded-full opacity-60" style={{ background: 'radial-gradient(closest-side, #ff4f6e, rgb(164 60 240 / 0.4) 60%, transparent)' }} />}
       <div className="relative flex items-center justify-between gap-3">
         <span className={`inline-flex items-center gap-2 text-[20px] font-bold ${cine ? '' : ''}`}>
           {cine ? <Film size={22} aria-hidden /> : <Sparkles size={22} aria-hidden />} {name}

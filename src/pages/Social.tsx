@@ -46,7 +46,7 @@ function PackageCard({ p, focus }: { p: SocialPackage; focus: boolean }) {
   const best = !!p.best
   return (
     <article id={`pkg-${p.id}`} className={`relative flex h-full flex-col overflow-hidden rounded-[30px] p-6 sm:p-7 ${best ? 'bg-[#0b0b10] text-white shadow-lift ring-2 ring-[rgb(var(--accent))]' : 'card'} ${focus ? 'spotlight' : ''}`} data-testid={`social-${p.id}`}>
-      {best && <div aria-hidden className="bg-grad absolute -right-20 -top-24 h-64 w-64 rounded-full opacity-50 blur-3xl" />}
+      {best && <div aria-hidden className="absolute -right-32 -top-36 h-96 w-96 rounded-full opacity-60" style={{ background: 'radial-gradient(closest-side, #5b6cf5, rgb(18 181 208 / 0.35) 60%, transparent)' }} />}
       <div className="relative flex min-h-[32px] items-center justify-between gap-2">
         <h2 className="text-[24px] font-bold tracking-[-0.02em]">{tr(p, 'name')}</h2>
         <ShareButton item={{ path: `/social/${p.id}`, title: `${p.name} Social Media Package`, price: `${inr(p.price)} / month` }} variant="icon" className={`shrink-0 ${best ? '!bg-white/15 !text-white' : ''}`} />

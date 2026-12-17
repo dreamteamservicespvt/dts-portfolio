@@ -45,6 +45,10 @@ type Variant = 'pill' | 'icon' | 'solid' | 'chip'
 export function ShareButton({ item, variant = 'pill', className = '', label }: { item: ShareItem; variant?: Variant; className?: string; label?: string }) {
   const { t } = useLang()
   const { open, share, close } = useShare()
+  const [used, setUsed] = useState(false)
+  useEffect(() => {
+    if (open) setUsed(true)
+  }, [open])
   const text = label ?? t('cta.share')
   const base =
     variant === 'icon'
@@ -70,7 +74,7 @@ export function ShareButton({ item, variant = 'pill', className = '', label }: {
         <Share2 size={variant === 'icon' ? 20 : 19} strokeWidth={2.2} aria-hidden />
         {variant !== 'icon' && <span>{text}</span>}
       </button>
-      <ShareSheet item={open} onClose={close} />
+      {(used || open) && <ShareSheet item={open} onClose={close} />}
     </>
   )
 }
