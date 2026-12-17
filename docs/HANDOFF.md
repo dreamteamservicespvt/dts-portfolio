@@ -28,3 +28,9 @@ Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone
 - Grids of cards need `grid-cols-[minmax(0,1fr)]` on phones, else long names overflow.
 - Home floating WhatsApp is hidden until the hero is scrolled away (hero has the big button).
 - Logos still missing: anusha-europe, most social-only clients (monograms shown). Jemini logo was cropped from the testimonial video ("Logo by Dream Team").
+
+## Deploy note (17 Dec 2026)
+- Live: https://dreamteamportfolio.vercel.app (Vercel project dts-portfolio, Hobby plan, owner dreamteamservicespvt).
+- Hobby plan BLOCKS deploys whose git commit author is not the owner. Deploy from a copy without .git (see .vercelignore), or ask the owner to deploy.
+- Ad videos play from Google Drive preview links; they need "Anyone with the link" sharing on the business category folders (pending founder OK).
+- scripts/drive-raw.json, drive-folders.json, harvest-drive.py stay local (Drive metadata, not committed).

@@ -1,0 +1,7 @@
+shots-review
+test-results
+assets-raw
+scripts/drive-raw.json
+scripts/drive-folders.json
+*.log
+dist
