@@ -11,7 +11,8 @@ const c = buildContent(JSON.parse(readFileSync('src/data/data.json', 'utf8')), J
 const all = [...routeList(c).map((r) => r.path), '/admin', '/does-not-exist']
 const shotRoutes = ['/', '/ads', '/ads/30-sec', '/websites', '/websites/health', '/websites/p/indus-crop-care', '/websites/p/rebuild-womens', '/software', '/software/school', '/social', '/social/plus', '/design', '/offers', '/offers/branding-kit', '/admin', '/does-not-exist']
 const widths = quick ? [390, 1440] : [360, 390, 430, 768, 1440]
-const engines = quick ? [['chromium', chromium]] : [['chromium', chromium], ['webkit', webkit]]
+const only = (process.argv.find((a) => a.startsWith('--engine=')) || '').split('=')[1]
+const engines = (quick ? [['chromium', chromium]] : [['chromium', chromium], ['webkit', webkit]]).filter(([n]) => !only || n === only)
 const schemes = ['light', 'dark']
 const issues = []
 const slug = (p) => (p === '/' ? 'home' : p.slice(1).replace(/\//g, '_'))
@@ -54,7 +55,7 @@ for (const [ename, engine] of engines) {
       const ctx = await browser.newContext({ viewport: { width: w, height: w < 768 ? 844 : 900 }, colorScheme: scheme, deviceScaleFactor: 1, isMobile: ename === 'chromium' && w < 768, hasTouch: w < 768 })
       await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
       const page = await ctx.newPage()
-      const routes = quick || ename === 'webkit' || scheme === 'dark' ? shotRoutes : all
+      const routes = quick || ename === 'webkit' || scheme === 'dark' || (w !== 360 && w !== 1440) ? shotRoutes : all
       for (const route of routes) {
         await page.goto(BASE + route, { waitUntil: 'load' }); await page.waitForTimeout(600)
         await settle(page)
@@ -88,5 +89,5 @@ for (const [ename, engine] of engines) {
   }
   await browser.close()
 }
-writeFileSync('shots-review/issues.txt', issues.join('\n') + '\n')
+writeFileSync(`shots-review/issues-${only || 'all'}.txt`, issues.join('\n') + '\n')
 console.log(issues.length ? `${issues.length} issues:\n${issues.slice(0, 60).join('\n')}` : 'no layout issues found')

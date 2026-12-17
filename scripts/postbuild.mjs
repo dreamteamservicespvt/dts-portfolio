@@ -20,11 +20,16 @@ const te = JSON.parse(readFileSync('src/data/te.json', 'utf8'))
 const content = buildContent(raw, te)
 const routes = routeList(content)
 const base = readFileSync('dist/index.html', 'utf8')
+const cmap = JSON.parse(readFileSync('src/data/cloudinary-map.json', 'utf8'))
+// Link-preview image: Cloudinary JPEG 1200x630 crop of the screenshot (WhatsApp/Facebook handle JPEG best)
+const ogFor = (local) =>
+  cmap[local] ? { url: cmap[local].replace('/image/upload/', '/image/upload/f_jpg,q_80,w_1200,h_630,c_fill,g_north/').replace(/\.webp$/, '.jpg'), w: 1200, h: 630 } : { url: `${SITE}${local}`, w: 1440, h: 900 }
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 function page(r) {
   const url = `${SITE}${r.path === '/' ? '/' : r.path}`
-  const image = r.image ? `${SITE}${r.image}` : `${SITE}/og.png`
+  const og = r.image ? ogFor(r.image) : null
+  const image = og ? og.url : `${SITE}/og.png`
   let h = base
   h = h.replace(/<title>[^<]*<\/title>/, `<title>${esc(r.title)}</title>`)
   h = h.replace(/(<meta name="description" content=")[^"]*(")/, `$1${esc(r.description)}$2`)
@@ -36,7 +41,7 @@ function page(r) {
   h = h.replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${esc(r.description)}$2`)
   if (r.image) {
     h = h.replace(/(<meta property="og:image" content=")[^"]*(")/, `$1${image}$2`)
-    h = h.replace(/(<meta property="og:image:width" content=")[^"]*(")/, `$11440$2`).replace(/(<meta property="og:image:height" content=")[^"]*(")/, `$1900$2`)
+    h = h.replace(/(<meta property="og:image:width" content=")[^"]*(")/, (_m, a, b) => a + og.w + b).replace(/(<meta property="og:image:height" content=")[^"]*(")/, (_m, a, b) => a + og.h + b)
     h = h.replace(/(<meta name="twitter:image" content=")[^"]*(")/, `$1${image}$2`)
   }
   return h

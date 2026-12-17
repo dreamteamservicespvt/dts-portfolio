@@ -49,12 +49,13 @@ function PackageCard({ p, focus }: { p: SocialPackage; focus: boolean }) {
       {best && <div aria-hidden className="bg-grad absolute -right-20 -top-24 h-64 w-64 rounded-full opacity-50 blur-3xl" />}
       <div className="relative flex min-h-[32px] items-center justify-between gap-2">
         <h2 className="text-[24px] font-bold tracking-[-0.02em]">{tr(p, 'name')}</h2>
-        {best && (
-          <span className="badge bg-grad text-white">
-            <Star size={14} fill="currentColor" /> {t('badge.best')}
-          </span>
-        )}
+        <ShareButton item={{ path: `/social/${p.id}`, title: `${p.name} Social Media Package`, price: `${inr(p.price)} / month` }} variant="icon" className={`shrink-0 ${best ? '!bg-white/15 !text-white' : ''}`} />
       </div>
+      {best && (
+        <span className="badge bg-grad relative mt-2 self-start text-white">
+          <Star size={14} fill="currentColor" /> {t('badge.best')}
+        </span>
+      )}
       {best && p.badge && <p className="relative mt-2 text-[15px] font-medium text-white/75">{tr(p, 'badge')}</p>}
       <p className="relative mt-5 flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-[44px] font-bold leading-none tabular-nums tracking-[-0.04em]">{inr(p.price)}</span>
@@ -82,8 +83,7 @@ function PackageCard({ p, focus }: { p: SocialPackage; focus: boolean }) {
         })}
       </ul>
       <div className="relative mt-auto flex gap-2 pt-7">
-        <WaButton className="flex-1" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want the ${p.name} social media package (${inr(p.price)}/month).`} />
-        <ShareButton item={{ path: `/social/${p.id}`, title: `${p.name} Social Media Package`, price: `${inr(p.price)} / month` }} variant="icon" className={`h-[52px] w-[52px] ${best ? '!bg-white/15 !text-white' : ''}`} />
+        <WaButton className="w-full" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want the ${p.name} social media package (${inr(p.price)}/month).`} />
       </div>
     </article>
   )

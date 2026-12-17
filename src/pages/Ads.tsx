@@ -113,6 +113,7 @@ function PriceCard({ pkg, style }: { pkg: AdPackage; style: 'promotional' | 'cin
         <span className={`inline-flex items-center gap-2 text-[20px] font-bold ${cine ? '' : ''}`}>
           {cine ? <Film size={22} aria-hidden /> : <Sparkles size={22} aria-hidden />} {name}
         </span>
+        <ShareButton item={{ path: `/ads/${pkg.id}`, title: `${pkg.duration} ${style === 'cinematic' ? 'Cinematic' : 'Promotional'} Video Ad`, price: `${inr(price)} + 1 FREE poster` }} variant="icon" className={`shrink-0 ${cine ? '!bg-white/15 !text-white' : '!bg-surface'}`} />
       </div>
       <p className={`relative mt-2 text-[16px] ${cine ? 'text-white/70' : 'text-ink-2'}`}>{t(cine ? 'ads.cinematicNote' : 'ads.promotionalNote')}</p>
       <div className="relative mt-6 flex h-[68px] items-end overflow-hidden">
@@ -133,8 +134,7 @@ function PriceCard({ pkg, style }: { pkg: AdPackage; style: 'promotional' | 'cin
         {tr(pkg, 'duration')} · <Gift size={14} className="mb-0.5 inline" /> {t('badge.freePoster')}
       </p>
       <div className="relative mt-6 flex gap-2">
-        <WaButton className="flex-1" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want a ${pkg.duration} ${style} video ad (${inr(price)}).`} />
-        <ShareButton item={{ path: `/ads/${pkg.id}`, title: `${pkg.duration} ${style === 'cinematic' ? 'Cinematic' : 'Promotional'} Video Ad`, price: `${inr(price)} + 1 FREE poster` }} variant="icon" className={`h-[52px] w-[52px] ${cine ? '!bg-white/15 !text-white' : '!bg-surface'}`} />
+        <WaButton className="w-full" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want a ${pkg.duration} ${style} video ad (${inr(price)}).`} />
       </div>
     </article>
   )

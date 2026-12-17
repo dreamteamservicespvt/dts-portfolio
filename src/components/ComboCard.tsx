@@ -12,9 +12,7 @@ export function ComboCard({ k, highlight = false }: { k: Combo; highlight?: bool
       <div aria-hidden className="bg-grad absolute -right-20 -top-20 h-56 w-56 rounded-full opacity-[0.14] blur-2xl" />
       <div className="relative flex items-start justify-between gap-3">
         <h3 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">{tr(k, 'name')}</h3>
-        <span className="badge shrink-0 bg-[rgb(11_128_69/0.12)] text-[#0b7a43] dark:text-[#4ade80]">
-          {t('price.youSave')} {inr(k.was - k.now)}
-        </span>
+        <ShareButton item={{ path: `/offers/${k.id}`, title: k.name, price: `${inr(k.now)} (was ${inr(k.was)})` }} variant="icon" className="shrink-0" />
       </div>
       <ul className="relative mt-5 grid gap-2.5">
         {items.map((x) => (
@@ -26,15 +24,19 @@ export function ComboCard({ k, highlight = false }: { k: Combo; highlight?: bool
           </li>
         ))}
       </ul>
-      <div className="relative mt-auto flex items-end gap-3 pt-7">
+      <div className="relative mt-auto pt-6">
+        <span className="badge bg-[rgb(11_128_69/0.12)] text-[#0b7a43] dark:text-[#4ade80]">
+          {t('price.youSave')} {inr(k.was - k.now)}
+        </span>
+      </div>
+      <div className="relative mt-3 flex flex-wrap items-end gap-x-3 gap-y-1">
         <span className="text-[44px] font-bold leading-none tabular-nums tracking-[-0.04em]">{inr(k.now)}</span>
         <span className="pb-1 text-[19px] font-semibold tabular-nums text-ink-3 line-through decoration-2" aria-label={`${t('price.was')} ${inr(k.was)}`}>
           {inr(k.was)}
         </span>
       </div>
       <div className="relative mt-6 flex gap-2">
-        <WaButton className="flex-1" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want the ${k.name} (${inr(k.now)}).`} />
-        <ShareButton item={{ path: `/offers/${k.id}`, title: k.name, price: `${inr(k.now)} (was ${inr(k.was)})` }} variant="icon" className="h-[52px] w-[52px]" />
+        <WaButton className="w-full" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want the ${k.name} (${inr(k.now)}).`} />
       </div>
     </article>
   )

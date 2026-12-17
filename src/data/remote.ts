@@ -1,11 +1,16 @@
-import { col, COLLECTIONS, getDb, type CollectionName } from '../lib/firebase'
+import { col, COLLECTIONS, getApp, useEmulator, type CollectionName } from '../lib/firebase'
 import type { Company, Content } from './types'
 
 type Doc = Record<string, unknown> & { order?: number; active?: boolean }
 
 /** Reads active docs from every collection; falls back per collection to the bundled data when empty. */
 export async function fetchContent(fallback: Content): Promise<Content | null> {
-  const { db, fs } = await getDb()
+  // Firestore Lite: read-only REST client, ~4x smaller than the full SDK (the admin uses the full SDK)
+  const fs = await import('firebase/firestore/lite')
+  const db = fs.getFirestore(await getApp())
+  if (useEmulator) {
+    try { fs.connectFirestoreEmulator(db, '127.0.0.1', 8080) } catch { /* already connected */ }
+  }
   const read = async (name: CollectionName) => {
     const snap = await fs.getDocs(fs.query(fs.collection(db, col(name)), fs.where('active', '==', true)))
     return snap.docs
