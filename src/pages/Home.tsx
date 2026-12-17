@@ -112,7 +112,7 @@ function Hero({ site }: { site: Website }) {
 }
 
 function Services() {
-  const { t, tr } = useLang()
+  const { t, tr, lang } = useLang()
   const c = useContent()
   return (
     <section className="container-x pt-20 sm:pt-28" aria-labelledby="need">
@@ -135,9 +135,15 @@ function Services() {
                   <span className="mt-3 flex items-center justify-between gap-3">
                     <span className="text-[15px] font-semibold text-ink-3">
                       {s.fromPrice != null ? (
-                        <>
-                          <span className="text-[22px] font-bold tabular-nums tracking-[-0.02em] text-ink">{inr(s.fromPrice)}</span> {t('price.from')}
-                        </>
+                        lang === 'te' ? (
+                          <>
+                            <span className="text-[22px] font-bold tabular-nums tracking-[-0.02em] text-ink">{inr(s.fromPrice)}</span> {t('price.from')}
+                          </>
+                        ) : (
+                          <>
+                            {t('price.from')} <span className="text-[22px] font-bold tabular-nums tracking-[-0.02em] text-ink">{inr(s.fromPrice)}</span>
+                          </>
+                        )
                       ) : (
                         <span className="text-[17px] font-bold text-ink">{t('price.onRequest')}</span>
                       )}

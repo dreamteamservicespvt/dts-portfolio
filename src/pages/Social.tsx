@@ -27,7 +27,7 @@ export default function Social() {
     <>
       <PageHero service="social" title={t('social.title')} sub={t('social.sub')} share={{ path: '/social', title: 'Social Media Management – Dream Team Services', price: `from ${inr(Math.min(...c.socialPackages.map((p) => p.price)))} / month` }} />
       <section className="container-x">
-        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="mx-auto grid max-w-[1040px] gap-5 md:grid-cols-2">
           {c.socialPackages.map((p, i) => (
             <Reveal as="li" key={p.id} delay={i * 0.05} className="h-full">
               <PackageCard p={p} focus={p.id === pkg} />
@@ -56,7 +56,7 @@ function PackageCard({ p, focus }: { p: SocialPackage; focus: boolean }) {
         )}
       </div>
       {best && p.badge && <p className="relative mt-2 text-[15px] font-medium text-white/75">{tr(p, 'badge')}</p>}
-      <p className="relative mt-5 flex items-baseline gap-1.5">
+      <p className="relative mt-5 flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-[44px] font-bold leading-none tabular-nums tracking-[-0.04em]">{inr(p.price)}</span>
         <span className={`text-[16px] font-semibold ${best ? 'text-white/70' : 'text-ink-3'}`}>{t('price.perMonth')}</span>
       </p>

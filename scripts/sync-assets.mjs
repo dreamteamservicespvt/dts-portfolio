@@ -4,7 +4,7 @@ const pairs = [['assets-raw/shots', 'public/shots'], ['assets-raw/logos', 'publi
 for (const [from, to] of pairs) {
   if (!existsSync(from)) continue
   mkdirSync(to, { recursive: true })
-  for (const f of readdirSync(from)) cpSync(`${from}/${f}`, `${to}/${f}`)
+  for (const f of readdirSync(from)) if (!f.startsWith('anand-travels')) cpSync(`${from}/${f}`, `${to}/${f}`)
 }
 if (existsSync('assets-raw/school-software.jpg')) cpSync('assets-raw/school-software.jpg', 'public/shots/school-software.jpg')
 if (existsSync('assets-raw/gym-software.jpg')) cpSync('assets-raw/gym-software.jpg', 'public/shots/gym-software.jpg')

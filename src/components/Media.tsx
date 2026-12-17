@@ -105,7 +105,7 @@ export function Laptop({ children, className = '' }: { children: ReactNode; clas
 /** iPhone-style frame; screen 9:19.5. */
 export function Phone({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`relative rounded-[22%/10.5%] bg-[#1d1d1f] p-[3.6%] shadow-lift ring-1 ring-black/15 dark:ring-white/15 ${className}`}>
+    <div className={`rounded-[22%/10.5%] bg-[#1d1d1f] p-[3.6%] shadow-lift ring-1 ring-black/15 dark:ring-white/15 ${className}`}>
       <div className="clip-round relative aspect-[9/19.5] overflow-hidden rounded-[19%/8.8%] bg-black" style={{ clipPath: 'inset(0 round 13% / 6%)' }}>
         {children}
         <div className="absolute left-1/2 top-[1.8%] z-10 h-[3.4%] w-[31%] -translate-x-1/2 rounded-full bg-black" />

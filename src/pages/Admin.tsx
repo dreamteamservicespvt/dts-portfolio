@@ -418,6 +418,8 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
   )
 }
 
+const defined = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
+
 /** Writes the bundled data.json into every pf_* collection. Idempotent: doc ids are the slugs/ids. */
 export async function importStarterData() {
   const { db, fs } = await getDb()
@@ -429,13 +431,13 @@ export async function importStarterData() {
     for (let i = 0; i < list.length; i += 400) {
       const batch = fs.writeBatch(db)
       for (const r of list.slice(i, i + 400)) {
-        batch.set(fs.doc(db, col(c), String(r[idKey(c)])), { ...r, updatedAt: fs.serverTimestamp() })
+        batch.set(fs.doc(db, col(c), String(r[idKey(c)])), { ...defined(r), updatedAt: fs.serverTimestamp() })
         n++
       }
       await batch.commit()
     }
   }
-  await fs.setDoc(fs.doc(db, col('settings'), 'company'), { ...bundled.company, updatedAt: fs.serverTimestamp() })
+  await fs.setDoc(fs.doc(db, col('settings'), 'company'), { ...defined(bundled.company as unknown as Record<string, unknown>), updatedAt: fs.serverTimestamp() })
   return n + 1
 }
 

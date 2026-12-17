@@ -14,7 +14,7 @@ import NotFound from './NotFound'
 
 export default function Websites() {
   useSeo()
-  const { t, tr } = useLang()
+  const { t, tr, lang } = useLang()
   const c = useContent()
   const { sector } = useParams()
   const loc = useLocation()
@@ -79,7 +79,7 @@ export default function Websites() {
           <motion.ul id="sector-grid" layout className="grid gap-5 rounded-[32px] sm:grid-cols-2 lg:grid-cols-3">
             <AnimatePresence mode="popLayout" initial={false}>
               {list.map((w, i) => (
-                <motion.li key={w.slug} layout initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
+                <motion.li key={w.slug} className="min-w-0" layout initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
                   <WebsiteCard site={w} priority={i < 2} />
                 </motion.li>
               ))}
@@ -93,7 +93,7 @@ export default function Websites() {
           <div className="bg-grad relative overflow-hidden rounded-[36px] p-8 text-center text-white sm:p-14">
             <h2 className="h-section">{t('web.likeThis')}</h2>
             <p className="mt-3 text-[20px] font-semibold text-white/85">
-              {t('web.startsAt')} <span className="text-[34px] font-bold tabular-nums">{inr(from)}</span> {t('price.from')}
+              {t('web.startsAt')} <span className="text-[34px] font-bold tabular-nums">{inr(from)}</span> {lang === 'te' ? t('price.from') : ''}
             </p>
             <div className="mt-7 flex justify-center">
               <WaButton size="lg" text={`Hi Dream Team Services, I want a website for my business (from ${inr(from)}).`} className="!bg-white !text-[#0b7a43]" />

@@ -47,7 +47,7 @@ export function WaButton({ text, label, className = '', size = 'md' }: { text?: 
       className={`btn-wa ${size === 'lg' ? 'min-h-[60px] px-8 text-[18px]' : ''} ${className}`}
     >
       <WhatsAppIcon size={size === 'lg' ? 24 : 21} />
-      <span>{label ?? t('cta.whatsapp')}</span>
+      <span className="whitespace-nowrap">{label ?? t('cta.whatsapp')}</span>
     </a>
   )
 }

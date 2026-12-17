@@ -20,8 +20,12 @@ if (!process.env.FIRESTORE_EMULATOR_HOST && !sa && !process.env.GOOGLE_APPLICATI
   console.error('Set FIRESTORE_EMULATOR_HOST (emulator) or SERVICE_ACCOUNT=<key.json> (live).')
   process.exit(1)
 }
-initializeApp({ projectId, credential: sa ? cert(JSON.parse(readFileSync(sa, 'utf8'))) : process.env.FIRESTORE_EMULATOR_HOST ? undefined : applicationDefault() })
+const opts = { projectId }
+if (sa) opts.credential = cert(JSON.parse(readFileSync(sa, 'utf8')))
+else if (!process.env.FIRESTORE_EMULATOR_HOST) opts.credential = applicationDefault()
+initializeApp(opts)
 const db = getFirestore()
+db.settings({ ignoreUndefinedProperties: true })
 
 const raw = JSON.parse(readFileSync('src/data/data.json', 'utf8'))
 const te = JSON.parse(readFileSync('src/data/te.json', 'utf8'))

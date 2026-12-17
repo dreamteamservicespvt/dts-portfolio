@@ -92,8 +92,8 @@ function Segmented({ options, value, onChange }: { options: { id: string; label:
             data-testid={`dur-${o.id}`}
           >
             {on && <motion.span layoutId="seg-thumb" className="absolute inset-0 rounded-[20px] bg-surface shadow-card hairline" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
-            <span className="relative">{o.label}</span>
-            {o.badge && <span className="bg-grad absolute right-2 top-2 h-2 w-2 rounded-full" aria-label={t('badge.popular')} />}
+            <span className="relative block leading-tight">{o.label}</span>
+            {o.badge && <span className="text-grad relative mt-0.5 block text-[12px] font-bold leading-tight">{t('badge.popular')}</span>}
           </button>
         )
       })}
@@ -113,7 +113,6 @@ function PriceCard({ pkg, style }: { pkg: AdPackage; style: 'promotional' | 'cin
         <span className={`inline-flex items-center gap-2 text-[20px] font-bold ${cine ? '' : ''}`}>
           {cine ? <Film size={22} aria-hidden /> : <Sparkles size={22} aria-hidden />} {name}
         </span>
-        {pkg.popular && <span className={`badge ${cine ? 'bg-white/15 text-white' : 'bg-surface text-ink-2 hairline'}`}>{t('badge.popular')}</span>}
       </div>
       <p className={`relative mt-2 text-[16px] ${cine ? 'text-white/70' : 'text-ink-2'}`}>{t(cine ? 'ads.cinematicNote' : 'ads.promotionalNote')}</p>
       <div className="relative mt-6 flex h-[68px] items-end overflow-hidden">

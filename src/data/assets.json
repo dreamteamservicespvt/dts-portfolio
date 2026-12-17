@@ -1,5 +1,9 @@
 {
  "files": [
+  "/brand/apple-touch-icon.png",
+  "/brand/favicon-48.png",
+  "/brand/icon-192.png",
+  "/brand/icon-512.png",
   "/brand/logo-on-dark.png",
   "/brand/logo-on-light.png",
   "/brand/mark-on-dark.png",
@@ -34,8 +38,6 @@
   "/logos/swethas-couture.png",
   "/shots/airavath-desktop.webp",
   "/shots/airavath-mobile.webp",
-  "/shots/anand-travels-desktop.webp",
-  "/shots/anand-travels-mobile.webp",
   "/shots/anusha-europe-desktop.webp",
   "/shots/anusha-europe-mobile.webp",
   "/shots/brightix-desktop.webp",

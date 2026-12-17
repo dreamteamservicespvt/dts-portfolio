@@ -11,6 +11,7 @@
     "seed": "node scripts/seed-firestore.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-dts \"node --test --test-reporter=spec tests/rules.test.mjs\"",
     "shots": "node scripts/screenshots.mjs",
+    "test:e2e": "node tests/e2e.mjs",
     "sync-assets": "node scripts/sync-assets.mjs",
     "upload-cloudinary": "node scripts/upload-cloudinary.mjs"
   },

@@ -14,7 +14,7 @@ import NotFound from './NotFound'
 
 export default function WebsiteProject() {
   useSeo()
-  const { t, tr } = useLang()
+  const { t, tr, lang } = useLang()
   const c = useContent()
   const { slug } = useParams()
   const site = c.websites.find((w) => w.slug === slug)
@@ -91,7 +91,7 @@ export default function WebsiteProject() {
           <div className="bg-grad mx-auto max-w-[1040px] overflow-hidden rounded-[36px] p-8 text-center text-white sm:p-12">
             <h2 className="h-section">{t('web.likeThis')}</h2>
             <p className="mt-3 text-[20px] font-semibold text-white/85">
-              {t('web.startsAt')} <span className="text-[34px] font-bold tabular-nums">{inr(from)}</span> {t('price.from')}
+              {t('web.startsAt')} <span className="text-[34px] font-bold tabular-nums">{inr(from)}</span> {lang === 'te' ? t('price.from') : ''}
             </p>
             <div className="mt-7 flex justify-center">
               <WaButton size="lg" text={`Hi Dream Team Services, I saw ${site.name}. I want a website like this (from ${inr(from)}).`} className="!bg-white !text-[#0b7a43]" />
