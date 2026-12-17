@@ -26,6 +26,9 @@ export function socialShot(c: Pick<Client, 'slug'>, s: ClientSocial, view: 'desk
 export const hasSocialShot = (c: Client, s: ClientSocial) => !!(socialShot(c, s, 'desktop') || socialShot(c, s, 'mobile'))
 export const sortedSocial = (c: Client) => [...c.social].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform))
 export const clientHasShots = (c: Client) => c.social.some((s) => hasSocialShot(c, s))
+/** Strongest social accounts first: screenshots, then socialRank (meta.json), then most platforms, then data order. */
+export const bySocialStrength = (a: Client, b: Client) =>
+  (clientHasShots(b) ? 1 : 0) - (clientHasShots(a) ? 1 : 0) || (a.socialRank ?? 999) - (b.socialRank ?? 999) || b.social.length - a.social.length || a.order - b.order
 
 /** Cloudinary video: q_auto + 720 px wide for phones. Other URLs untouched. */
 export function videoSrc(url: string) {

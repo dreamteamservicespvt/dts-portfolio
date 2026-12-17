@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AutoRail } from '../components/AutoRail'
 import { ClientLogo, ShotImage, desktopShot } from '../components/Media'
-import { sortedSocial } from '../components/Clients'
+import { bySocialStrength, sortedSocial } from '../components/Clients'
 import { rankClients } from './Clients'
 import { Reviews } from './Social'
 import { ShareButton } from '../components/Share'
@@ -250,7 +250,7 @@ function SocialTeaser() {
 function SocialAccountsRow() {
   const { t } = useLang()
   const c = useContent()
-  const smm = useMemo(() => rankClients(c.clients.filter((x) => x.services.includes('social'))), [c.clients])
+  const smm = useMemo(() => c.clients.filter((x) => x.services.includes('social')).sort(bySocialStrength), [c.clients])
   const faces = smm.filter((x) => x.logo || x.logoUrl).slice(0, 6)
   const platforms = (['instagram', 'facebook', 'youtube'] as const).filter((p) => smm.some((x) => sortedSocial(x).some((s) => s.platform === p)))
   if (!smm.length) return null

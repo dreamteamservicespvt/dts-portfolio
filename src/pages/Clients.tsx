@@ -24,7 +24,7 @@ export default function Clients() {
 
 /** Clients with a video review first, then by how much we did for them, then data order. */
 export const rankClients = (list: Client[]) =>
-  [...list].sort((a, b) => (b.testimonials.length ? 1 : 0) - (a.testimonials.length ? 1 : 0) || (clientHasShots(b) ? 1 : 0) - (clientHasShots(a) ? 1 : 0) || b.services.length - a.services.length || a.order - b.order)
+  [...list].sort((a, b) => (b.testimonials.length ? 1 : 0) - (a.testimonials.length ? 1 : 0) || (clientHasShots(b) ? 1 : 0) - (clientHasShots(a) ? 1 : 0) || (a.socialRank ?? 999) - (b.socialRank ?? 999) || b.services.length - a.services.length || a.order - b.order)
 
 const FILTER_KEY: Record<ServiceId | 'reviews', StringKey> = { websites: 'svc.websites', social: 'svc.social', ads: 'svc.ads', software: 'svc.software', design: 'svc.design', reviews: 'clients.reviews' }
 

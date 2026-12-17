@@ -1,34 +1,77 @@
 {
+  "mee-developers": {
+    "instagram": "https://www.instagram.com/meedevelopers24/",
+    "rank": 14
+  },
   "brightix": {
     "instagram": "https://www.instagram.com/brightix_official/",
-    "facebook": "https://www.facebook.com/brightixcleaningsolutionsofficial/"
+    "facebook": "https://www.facebook.com/brightixcleaningsolutionsofficial/",
+    "rank": 8
+  },
+  "ensustain": {
+    "instagram": "https://www.instagram.com/ensustain.green/",
+    "rank": 13
   },
   "liveteck": {
-    "youtube": "https://www.youtube.com/@liveteckplyboards"
+    "instagram": "https://www.instagram.com/liveteckplyboards2026/",
+    "youtube": "https://www.youtube.com/@liveteckplyboards",
+    "rank": 12
   },
   "sreerasthu-silvers": {
     "instagram": "https://www.instagram.com/sreerasthu_silvers/",
-    "facebook": "https://www.facebook.com/sreerasthusilvers"
+    "rank": 1
   },
   "rebuild-fitness": {
-    "instagram": "https://www.instagram.com/rebuild_fitness_/"
+    "instagram": "https://www.instagram.com/rebuild_fitness_/",
+    "rank": 4
   },
   "rebuild-womens": {
-    "instagram": "https://instagram.com/rebuildwomen",
+    "instagram": "https://www.instagram.com/rebuildwomens/",
     "facebook": "https://facebook.com/rebuildwomen",
-    "youtube": "https://www.youtube.com/@rebuildwomensgym"
+    "youtube": "https://www.youtube.com/@rebuildwomensgym",
+    "rank": 15
+  },
+  "sln-builders": {
+    "instagram": "https://www.instagram.com/_sln_builders/",
+    "rank": 7
+  },
+  "dr-ramesh-babu-mutiki-neurologist": {
+    "instagram": "https://www.instagram.com/dr_ramesh_babu_m/",
+    "rank": 16
+  },
+  "mandira-by-manepally": {
+    "instagram": "https://www.instagram.com/mandirabymanepally/",
+    "rank": 2
   },
   "lk-chemicals": {
-    "youtube": "https://www.youtube.com/@LkChemicals"
+    "instagram": "https://www.instagram.com/lkchemical/",
+    "youtube": "https://www.youtube.com/@LkChemicals",
+    "rank": 10
+  },
+  "srisaila-bhavan": {
+    "instagram": "https://www.instagram.com/srisailabhavan/",
+    "rank": 5
   },
   "standard-elevators": {
     "instagram": "https://www.instagram.com/standardelevators.engworks12/",
-    "facebook": "https://www.facebook.com/share/r/17sFZPW8Uw/",
-    "youtube": "https://www.youtube.com/@StandardElevators1212"
+    "youtube": "https://www.youtube.com/@StandardElevators1212",
+    "rank": 9
+  },
+  "javani": {
+    "instagram": "https://www.instagram.com/javani_spiritual_hub/",
+    "rank": 3
+  },
+  "khansa-s-paradise-perfumes": {
+    "instagram": "https://www.instagram.com/khansaparadiseperfumes/",
+    "rank": 17
+  },
+  "jemini-tiffins": {
+    "instagram": "https://www.instagram.com/jemini_tiffins/",
+    "rank": 11
   },
   "swamy-real-estate": {
     "instagram": "https://www.instagram.com/swamy_reality_developers/",
-    "facebook": "https://www.facebook.com/swamyrealitydevelopers",
-    "youtube": "https://www.youtube.com/@swamyrealitydevelopers6092"
+    "youtube": "https://www.youtube.com/@swamyrealitydevelopers6092",
+    "rank": 6
   }
 }

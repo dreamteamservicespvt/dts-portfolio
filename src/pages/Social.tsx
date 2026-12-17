@@ -2,7 +2,7 @@ import { Check, Clapperboard, Image as ImageIcon, LayoutGrid, Megaphone, Star, T
 import { motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ClientTile, SocialClientCard, TestimonialCard, clientHasShots, useTestimonials } from '../components/Clients'
+import { ClientTile, SocialClientCard, TestimonialCard, bySocialStrength, useTestimonials } from '../components/Clients'
 import { PageHero } from '../components/PageHero'
 import { ShareButton } from '../components/Share'
 import { Reveal, SectionHead, WaButton, useSpotlight } from '../components/ui'
@@ -241,12 +241,10 @@ export function Reviews({ className = 'pt-20 sm:pt-28' }: { className?: string }
   )
 }
 
-const socialRank = (a: Client, b: Client) => (clientHasShots(b) ? 1 : 0) - (clientHasShots(a) ? 1 : 0) || b.social.length - a.social.length || a.order - b.order
-
 function Accounts({ clients }: { clients: Client[] }) {
   const { t } = useLang()
   const smm = clients.filter((c) => c.services.includes('social'))
-  const linked = smm.filter((c) => c.social.length).sort(socialRank)
+  const linked = smm.filter((c) => c.social.length).sort(bySocialStrength)
   const rest = smm.filter((c) => !c.social.length)
   return (
     <>

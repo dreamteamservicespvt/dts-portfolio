@@ -1,0 +1,5 @@
+{
+  "_note": "Read by scripts/sync-assets.mjs. order = 'Accounts we manage' order, strongest Instagram first (follower counts from the coordinator's list, 17 Dec 2026; the tail after sln-builders has no counts). facebookVerified = the only clients whose Facebook link is verified; other Facebook links in social.json are dropped.",
+  "order": ["sreerasthu-silvers", "mandira-by-manepally", "javani", "rebuild-fitness", "srisaila-bhavan", "swamy-reality", "sln-builders", "brightix", "standard-elevators", "lk-chemicals", "jemini-foods", "liveteck", "ensustain", "mee-developers", "rebuild-womens", "dr-ramesh-babu-mutiki", "khansas-paradise-perfumes"],
+  "facebookVerified": ["brightix", "rebuild-womens"]
+}

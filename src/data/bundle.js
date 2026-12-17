@@ -39,7 +39,7 @@ export function matchClient(clients, key, name) {
 
 /**
  * Clients = data.json clients[] (social clients, merged profiles) + one auto profile for every website
- * not already linked to a client. links = src/data/social-links.json { [clientSlug]: {instagram, facebook, youtube, handles?} }.
+ * not already linked to a client. links = src/data/social-links.json { [clientSlug]: {instagram, facebook, youtube, handles?, rank?} }.
  */
 function buildClients(raw, te, websites, links) {
   const bySlug = Object.fromEntries(websites.map((w) => [w.slug, w]))
@@ -78,6 +78,7 @@ function buildClients(raw, te, websites, links) {
       delete c[p]
     }
     if (c.social.length && !c.services.includes('social')) c.services.push('social')
+    if (l?.rank && c.socialRank === undefined) c.socialRank = l.rank
   }
   return list.map((c, i) => ({ ...c, order: i, active: true }))
 }

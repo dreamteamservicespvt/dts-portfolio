@@ -27,6 +27,10 @@ if (existsSync(SRC)) {
   const links = {}
   const unmatched = []
   const jsonFile = `${SRC}/social.json`
+  // meta.json: { order: [slug...] strongest first, facebookVerified: [slug...] } (optional)
+  const meta = existsSync(`${SRC}/meta.json`) ? JSON.parse(readFileSync(`${SRC}/meta.json`, 'utf8')) : {}
+  const fbOk = Array.isArray(meta.facebookVerified) ? new Set(meta.facebookVerified) : null
+  const order = Array.isArray(meta.order) ? meta.order : []
   if (existsSync(jsonFile)) {
     const list = JSON.parse(readFileSync(jsonFile, 'utf8'))
     for (const e of Array.isArray(list) ? list : []) {
@@ -36,8 +40,11 @@ if (existsSync(SRC)) {
         continue
       }
       for (const p of ['instagram', 'facebook', 'youtube']) {
+        if (p === 'facebook' && fbOk && !fbOk.has(e.slug) && !fbOk.has(c.slug)) continue
         if (typeof e[p] === 'string' && /^https?:\/\//.test(e[p].trim())) (links[c.slug] ||= {})[p] = e[p].trim()
       }
+      const r = Math.max(order.indexOf(e.slug), order.indexOf(c.slug))
+      if (links[c.slug] && r >= 0) links[c.slug].rank = r + 1
       if (links[c.slug] && e.handles && typeof e.handles === 'object') links[c.slug].handles = e.handles
     }
   }

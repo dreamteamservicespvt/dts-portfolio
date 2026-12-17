@@ -149,6 +149,8 @@ export interface Client extends Base {
   software: string[]
   social: ClientSocial[]
   testimonials: Testimonial[]
+  /** Order in "Accounts we manage" (1 = strongest account), from assets-raw/social/meta.json. */
+  socialRank?: number
   /** other slugs this client is known by (old links, screenshot file names) */
   aliases?: string[]
 }
