@@ -13,6 +13,7 @@ import type { StringKey } from '../i18n/strings'
 import { BrandIcon, WhatsAppIcon } from '../lib/brandIcons'
 import { WebsiteCard } from '../components/WebsiteCard'
 import { ComboCard } from '../components/ComboCard'
+import { VideosTeaser } from '../components/VideoArt'
 import { useContent } from '../data/content'
 import type { Website } from '../data/types'
 import { useLang } from '../i18n/lang'
@@ -206,6 +207,9 @@ function AdsStrip() {
               </li>
             ))}
           </ul>
+          <div className="relative mt-4">
+            <VideosTeaser dark />
+          </div>
         </div>
       </Reveal>
     </section>

@@ -10,12 +10,18 @@ const posterOg = (t) => {
   return src.includes('res.cloudinary.com/') ? src.replace(/\/video\/upload\/(so_[^/,]+)?\/?/, (_m, so) => `/video/upload/${so ? so + ',' : ''}w_1200,h_630,c_fill,g_auto,q_auto/`) : src
 }
 
-/** @param {import('../data/types').Content} c */
-export function routeList(c) {
+/** @param {import('../data/types').Content} c  @param {{ total: number, categories: { category: string, slug: string, count: number }[] }} [vc] video-cats.json */
+export function routeList(c, vc) {
   const routes = [
     { path: '/', title: `${BRAND} – Video Ads, Websites, Software & Social Media in Kakinada`, description: `AI video ads from ${inr(499)}, business websites from ${inr(4999)}, school & gym software, social media management and branding. Dream Team Services, Kakinada. WhatsApp 99599 35203.` },
     { path: '/ads', title: `AI Video Ads from ${inr(499)} – ${BRAND}`, description: `Promotional and cinematic AI video ads: 15 sec, 30 sec, 45 sec and 1 min. Every ad includes 1 free poster. ${c.company.adBulkOffer}.` },
     ...c.adPackages.map((p) => ({ path: `/ads/${p.id}`, title: `${p.duration} Video Ad – ${inr(p.promotional)} Promotional, ${inr(p.cinematic)} Cinematic | ${BRAND}`, description: `${p.duration} AI video ad for your business: Promotional ${inr(p.promotional)}, Cinematic ${inr(p.cinematic)}. 1 free poster with every ad.` })),
+    ...(vc
+      ? [
+          { path: '/ads/videos', title: `${vc.total} Ad Videos We Made – Newest First | ${BRAND}`, description: `Watch ${vc.total} real video ads Dream Team Services made for businesses: ${vc.categories.slice(0, 8).map((x) => x.category).join(', ')} and more. Video ads from ${inr(499)}.` },
+          ...vc.categories.map((x) => ({ path: `/ads/videos/${x.slug}`, title: `${x.count} ${x.category} Ad Videos | ${BRAND}`, description: `${x.count} real ${x.category.toLowerCase()} video ads made by Dream Team Services, Kakinada. Want one for your business? Video ads from ${inr(499)}.` })),
+        ]
+      : []),
     { path: '/websites', title: `Business Websites from ${inr(4999)} – ${c.websites.length} live websites | ${BRAND}`, description: `See ${c.websites.length} real websites we built for businesses, shops, gyms, schools and services. Professional design, mobile friendly, SEO, WhatsApp button. From ${inr(4999)}.` },
     ...c.company.websiteSectors.map((s) => ({ path: `/websites/${s.id}`, title: `${s.name} Websites – ${BRAND}`, description: `Websites we built for ${s.name.toLowerCase()} businesses. Want one like these? Starting at ${inr(4999)}.` })),
     ...c.websites.map((w) => ({ path: `/websites/p/${w.slug}`, title: `${w.name} – Website by ${BRAND}`, description: `${w.desc} ${w.kind} website built by Dream Team Services. Want a website like this? From ${inr(4999)}.`, image: `/shots/${w.slug}-desktop.webp` })),
@@ -41,8 +47,8 @@ export function routeList(c) {
   return routes
 }
 
-/** @param {import('../data/types').Content} c  @param {string} path */
-export function metaFor(c, path) {
-  const list = routeList(c)
+/** @param {import('../data/types').Content} c  @param {string} path  @param {any} [vc] */
+export function metaFor(c, path, vc) {
+  const list = routeList(c, vc)
   return list.find((r) => r.path === path) || list[0]
 }

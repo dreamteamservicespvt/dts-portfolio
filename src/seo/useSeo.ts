@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { useContent } from '../data/content'
 import { metaFor } from './meta.js'
 import { absUrl } from '../lib/site'
+import vc from '../data/video-cats.json'
 
 function setMeta(attr: 'name' | 'property', key: string, value: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`)
@@ -19,7 +20,7 @@ export function useSeo(override?: { title?: string; description?: string }) {
   const { pathname } = useLocation()
   const c = useContent()
   useEffect(() => {
-    const m = metaFor(c, pathname.replace(/\/+$/, '') || '/') as { path: string; title: string; description: string; image?: string }
+    const m = metaFor(c, pathname.replace(/\/+$/, '') || '/', vc) as { path: string; title: string; description: string; image?: string }
     const exact = m.path === (pathname.replace(/\/+$/, '') || '/')
     const title = override?.title ?? (exact ? m.title : 'Dream Team Services')
     const description = override?.description ?? m.description

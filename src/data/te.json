@@ -290,5 +290,30 @@
   },
   "clientCity": {
     "Kakinada": "కాకినాడ"
+  },
+  "videoCategories": {
+    "Food & Restaurant": "ఫుడ్ & రెస్టారెంట్",
+    "Education": "విద్య",
+    "Real Estate & Construction": "రియల్ ఎస్టేట్ & కన్‌స్ట్రక్షన్",
+    "Home, Interiors & Hardware": "ఇల్లు, ఇంటీరియర్స్ & హార్డ్‌వేర్",
+    "Clothing & Textiles": "బట్టలు & టెక్స్‌టైల్స్",
+    "Automobile": "వాహనాలు",
+    "Hospital & Health": "హాస్పిటల్ & ఆరోగ్యం",
+    "Solar, Water & Industrial": "సోలార్, నీరు & ఇండస్ట్రియల్",
+    "Events & Catering": "ఈవెంట్స్ & క్యాటరింగ్",
+    "Retail, Gifts & Crackers": "షాపులు, గిఫ్ట్స్ & టపాసులు",
+    "Agriculture, Dairy & Aqua": "వ్యవసాయం, డెయిరీ & ఆక్వా",
+    "Electronics & Mobiles": "ఎలక్ట్రానిక్స్ & మొబైల్స్",
+    "Software & Business Services": "సాఫ్ట్‌వేర్ & బిజినెస్ సేవలు",
+    "Travel": "ట్రావెల్",
+    "Jewellery": "నగలు",
+    "Beauty & Salon": "బ్యూటీ & సెలూన్",
+    "Insurance & Finance": "ఇన్సూరెన్స్ & ఫైనాన్స్",
+    "Temple & Devotional": "దేవాలయం & భక్తి",
+    "Gym & Fitness": "జిమ్ & ఫిట్‌నెస్",
+    "Home Services & Cleaning": "ఇంటి సేవలు & క్లీనింగ్",
+    "DTS Own Promos": "DTS సొంత యాడ్స్",
+    "Hostel": "హాస్టల్",
+    "Marriage & Matrimony": "పెళ్ళి & మ్యాట్రిమోనీ"
   }
 }

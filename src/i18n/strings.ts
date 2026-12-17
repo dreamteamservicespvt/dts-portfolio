@@ -199,6 +199,28 @@ const en = {
   'social.accountsSub': 'Real pages of our clients. Open any of them.',
   'social.openProfile': 'Open profile',
   'social.moreClients': 'More businesses we manage',
+
+  // ad videos portfolio
+  'nav.videos': 'Ad videos',
+  'videos.title': 'Our ad videos',
+  'videos.sub': 'Real ads we made for businesses. Newest first. Tap any video to play.',
+  'videos.count': 'videos',
+  'videos.all': 'All',
+  'videos.search': 'Search a business type',
+  'videos.clear': 'Clear search',
+  'videos.noMatch': 'No business type matches. Try another word.',
+  'videos.loading': 'Loading videos…',
+  'videos.loadError': 'Videos could not load. Check your internet and try again.',
+  'videos.retry': 'Try again',
+  'videos.more': 'Show more',
+  'videos.prev': 'Previous video',
+  'videos.next': 'Next video',
+  'videos.close': 'Close video',
+  'videos.openDrive': 'Not playing? Open in Google Drive',
+  'videos.wantThis': 'I want an ad like this',
+  'videos.teaserTitle': 'See our real ad videos',
+  'videos.teaserSub': 'Ads we made for shops, schools, hospitals, real estate and more.',
+  'videos.adFor': 'ad',
 }
 
 export type StringKey = keyof typeof en
@@ -386,6 +408,27 @@ const te: Record<StringKey, string> = {
   'social.accountsSub': 'మా క్లయింట్ల నిజమైన పేజీలు. ఏదైనా ఓపెన్ చేసి చూడండి.',
   'social.openProfile': 'ప్రొఫైల్ ఓపెన్ చేయండి',
   'social.moreClients': 'మేము చూసుకునే ఇంకా బిజినెస్‌లు',
+
+  'nav.videos': 'యాడ్ వీడియోలు',
+  'videos.title': 'మా యాడ్ వీడియోలు',
+  'videos.sub': 'బిజినెస్‌లకు మేము చేసిన నిజమైన యాడ్స్. కొత్తవి ముందు. ఏ వీడియో అయినా నొక్కి చూడండి.',
+  'videos.count': 'వీడియోలు',
+  'videos.all': 'అన్నీ',
+  'videos.search': 'బిజినెస్ రకం వెతకండి',
+  'videos.clear': 'వెతుకుడు తీసేయండి',
+  'videos.noMatch': 'ఏ బిజినెస్ రకం దొరకలేదు. ఇంకో పదం ట్రై చేయండి.',
+  'videos.loading': 'వీడియోలు లోడ్ అవుతున్నాయి…',
+  'videos.loadError': 'వీడియోలు లోడ్ కాలేదు. ఇంటర్నెట్ చూసి మళ్ళీ ట్రై చేయండి.',
+  'videos.retry': 'మళ్ళీ ట్రై చేయండి',
+  'videos.more': 'ఇంకా చూపించు',
+  'videos.prev': 'ముందు వీడియో',
+  'videos.next': 'తర్వాత వీడియో',
+  'videos.close': 'వీడియో మూసేయండి',
+  'videos.openDrive': 'ప్లే కాలేదా? Google Drive లో ఓపెన్ చేయండి',
+  'videos.wantThis': 'నాకూ ఇలాంటి యాడ్ కావాలి',
+  'videos.teaserTitle': 'మా నిజమైన యాడ్ వీడియోలు చూడండి',
+  'videos.teaserSub': 'షాపులు, స్కూల్స్, హాస్పిటల్స్, రియల్ ఎస్టేట్ ఇంకా ఎన్నో బిజినెస్‌లకు చేసిన యాడ్స్.',
+  'videos.adFor': 'యాడ్',
 }
 
 export const dict = { en, te }

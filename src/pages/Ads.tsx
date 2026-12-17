@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Clapperboard, Film, Gift, Play, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { VideosTeaser } from '../components/VideoArt'
 import { PageHero } from '../components/PageHero'
 import { ShareButton } from '../components/Share'
 import { Reveal, SectionHead, WaButton, useSpotlight } from '../components/ui'
@@ -70,7 +71,12 @@ export default function Ads() {
         </div>
       </section>
 
-      <Samples samples={c.adSamples} />
+      <section className="container-x pt-20 sm:pt-28" id="videos">
+        <Reveal>
+          <VideosTeaser />
+        </Reveal>
+      </section>
+      {c.adSamples.length > 0 && <Samples samples={c.adSamples} />}
     </>
   )
 }

@@ -12,6 +12,7 @@ import type { StringKey } from '../i18n/strings'
 
 const NAV: { to: string; key: StringKey }[] = [
   { to: '/ads', key: 'nav.ads' },
+  { to: '/ads/videos', key: 'nav.videos' },
   { to: '/websites', key: 'nav.websites' },
   { to: '/software', key: 'nav.software' },
   { to: '/social', key: 'nav.social' },
@@ -20,7 +21,8 @@ const NAV: { to: string; key: StringKey }[] = [
   { to: '/clients', key: 'nav.clients' },
 ]
 
-const isActive = (pathname: string, to: string) => (to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`))
+const isActive = (pathname: string, to: string) =>
+  to === '/' ? pathname === '/' : to === '/ads' && pathname.startsWith('/ads/videos') ? false : pathname === to || pathname.startsWith(`${to}/`)
 
 export function LangToggle({ className = '' }: { className?: string }) {
   const { lang, setLang, t } = useLang()
@@ -125,7 +127,7 @@ export function TabBar() {
     <nav aria-label="Tabs" className="glass hairline-t fixed inset-x-0 bottom-0 z-50 pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="mx-auto grid h-[66px] max-w-[560px] grid-cols-5 px-1">
         {TABS.map(({ to, key, icon: Icon }) => {
-          const on = isActive(pathname, to)
+          const on = to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
           return (
             <li key={to}>
               <NavLink to={to} className={`press relative flex h-full flex-col items-center justify-center gap-1 rounded-2xl text-[12px] font-semibold leading-none transition-colors ${on ? 'text-accent-ink' : 'text-ink-3'}`} aria-current={on ? 'page' : undefined}>

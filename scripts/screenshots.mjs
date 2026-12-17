@@ -8,8 +8,8 @@ import { routeList } from '../src/seo/meta.js'
 const BASE = process.env.BASE || 'http://localhost:4173'
 const quick = process.argv.includes('--quick')
 const c = buildContent(JSON.parse(readFileSync('src/data/data.json', 'utf8')), JSON.parse(readFileSync('src/data/te.json', 'utf8')), JSON.parse(readFileSync('src/data/social-links.json', 'utf8')))
-const all = [...routeList(c).map((r) => r.path), '/admin', '/does-not-exist']
-const shotRoutes = ['/', '/ads', '/ads/30-sec', '/websites', '/websites/health', '/websites/p/indus-crop-care', '/websites/p/rebuild-womens', '/software', '/software/school', '/social', '/social/plus', '/clients', '/clients/jemini-tiffins', '/clients/standard-elevators', '/clients/lk-chemicals', '/design', '/offers', '/offers/branding-kit', '/admin', '/does-not-exist']
+const all = [...routeList(c, JSON.parse(readFileSync('src/data/video-cats.json', 'utf8'))).map((r) => r.path), '/admin', '/does-not-exist']
+const shotRoutes = ['/', '/ads', '/ads/30-sec', '/ads/videos', '/ads/videos/jewellery', '/websites', '/websites/health', '/websites/p/indus-crop-care', '/websites/p/rebuild-womens', '/software', '/software/school', '/social', '/social/plus', '/clients', '/clients/jemini-tiffins', '/clients/standard-elevators', '/clients/lk-chemicals', '/design', '/offers', '/offers/branding-kit', '/admin', '/does-not-exist']
 const widths = quick ? [390, 1440] : [360, 390, 430, 768, 1440]
 const only = (process.argv.find((a) => a.startsWith('--engine=')) || '').split('=')[1]
 const engines = (quick ? [['chromium', chromium]] : [['chromium', chromium], ['webkit', webkit]]).filter(([n]) => !only || n === only)

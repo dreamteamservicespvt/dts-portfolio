@@ -1,6 +1,7 @@
 // End-to-end checks against the built site (vite preview on :4173). Run: node tests/e2e.mjs
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 const BASE = process.env.BASE || 'http://localhost:4173'
 const results = []
@@ -51,7 +52,7 @@ async function run(engineName, engine) {
     assert.ok(text.includes(`${BASE}/ads/45-sec`), text)
     assert.match(text, /99599 35203/)
     assert.equal(await page.getByTestId('share-url').textContent(), `${BASE}/ads/45-sec`)
-    assert.ok(await page.locator('img[alt^="QR:"]').count())
+    await page.locator('img[alt^="QR:"]').first().waitFor({ timeout: 8000 })
     await page.keyboard.press('Escape')
     await page.getByTestId('share-wa').waitFor({ state: 'detached' })
     ok(`${engineName}: share sheet WhatsApp text, deep link, QR, Esc closes`)
@@ -245,6 +246,65 @@ async function run(engineName, engine) {
     const href = await page.getByTestId('open-profile').first().getAttribute('href')
     assert.match(href, /^https:\/\/(www\.)?(instagram|facebook|youtube)\.com\//)
     ok(`${engineName}: /social picker, accounts, reviews`)
+    await ctx.close()
+  }
+
+  // 10. Ad videos: lazy JSON, newest first, category counts = data, lightbox deep link + next/prev + Esc
+  {
+    const cats = JSON.parse(readFileSync('src/data/video-cats.json', 'utf8'))
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+    await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
+    const page = await ctx.newPage()
+    const jsonReq = []
+    page.on('request', (r) => r.url().includes('/data/videos.json') && jsonReq.push(r.url()))
+    await page.goto(BASE + '/')
+    await page.waitForTimeout(800)
+    assert.equal(jsonReq.length, 0, 'videos.json must not load on Home')
+    await page.goto(BASE + '/ads/videos')
+    await page.getByTestId('video-grid').waitFor()
+    assert.equal(Number(await page.getByTestId('video-grid').getAttribute('data-count')), cats.total)
+    assert.equal(await page.getByTestId('video-card').count(), 24, 'first page = 24')
+    assert.equal(await page.locator('iframe').count(), 0, 'no iframes before a tap')
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="video-card"]').length >= 48, null, { timeout: 8000 })
+    ok(`${engineName}: /ads/videos lazy JSON, ${cats.total} videos, 24 per page + infinite scroll`)
+    const months = await page.evaluate(async () => (await (await fetch('/data/videos.json')).json()).map((v) => v.date || ''))
+    for (let i = 1; i < months.length; i++) assert.ok(months[i - 1] >= months[i] || !months[i], `newest first at ${i}`)
+    for (const c of cats.categories.slice(0, 4)) {
+      await page.getByTestId(`video-chip-${c.slug}`).click()
+      await page.waitForURL(`**/ads/videos/${c.slug}`)
+      await page.waitForFunction((n) => document.querySelector('[data-testid="video-grid"]')?.getAttribute('data-count') === String(n), c.count)
+    }
+    ok(`${engineName}: category chips filter with matching counts (newest first)`)
+    await page.getByTestId('video-search').fill('jewel')
+    assert.equal(await page.getByTestId('video-chip-jewellery').count(), 1)
+    assert.equal(await page.getByTestId('video-chip-education').count(), 0)
+    await page.getByTestId('video-chip-all').click()
+    await page.waitForURL('**/ads/videos')
+    await page.waitForFunction((n) => document.querySelector('[data-testid="video-grid"]')?.getAttribute('data-count') === String(n), cats.categories.find((x) => x.slug === 'jewellery').count)
+    await page.getByTestId('video-search').fill('')
+    ok(`${engineName}: search by business type`)
+    await page.getByTestId('video-card').first().click()
+    await page.getByTestId('video-lightbox').waitFor()
+    assert.match(page.url(), /[?&]v=/)
+    const first = new URL(page.url()).searchParams.get('v')
+    assert.equal(await page.locator('iframe').count(), 1, 'one iframe only')
+    assert.match(await page.getByTestId('video-iframe').getAttribute('src'), /drive\.google\.com\/file\/d\/.+\/preview/)
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden', 'scroll locked')
+    const box = await page.getByTestId('video-iframe').boundingBox()
+    assert.ok(box.width <= 390 && box.height > box.width * 1.6, `9:16 frame ${box.width}x${box.height}`)
+    await page.getByTestId('video-next').click()
+    await page.waitForFunction((f) => new URL(location.href).searchParams.get('v') !== f, first)
+    await page.keyboard.press('Escape')
+    await page.getByTestId('video-lightbox').waitFor({ state: 'detached' })
+    assert.equal(new URL(page.url()).searchParams.get('v'), null)
+    ok(`${engineName}: lightbox: 9:16 Drive iframe on tap, next, Esc closes, scroll lock`)
+    await page.goto(BASE + `/ads/videos?v=${first}`)
+    await page.getByTestId('video-lightbox').waitFor()
+    await page.locator('[data-share^="/ads/videos?v="]').first().click()
+    const wa = decodeURIComponent(await page.getByTestId('share-wa').getAttribute('href'))
+    assert.ok(wa.includes(`${BASE}/ads/videos?v=${first}`), wa)
+    ok(`${engineName}: shared ?v= link opens that video; share text has the link`)
     await ctx.close()
   }
   await browser.close()

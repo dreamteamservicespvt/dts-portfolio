@@ -1,0 +1,143 @@
+{
+ "total": 2096,
+ "categories": [
+  {
+   "category": "Food & Restaurant",
+   "slug": "food-restaurant",
+   "count": 234,
+   "latest": "2026-12-15"
+  },
+  {
+   "category": "Education",
+   "slug": "education",
+   "count": 166,
+   "latest": "2026-12-12"
+  },
+  {
+   "category": "Real Estate & Construction",
+   "slug": "real-estate-construction",
+   "count": 163,
+   "latest": "2026-12-11"
+  },
+  {
+   "category": "Home, Interiors & Hardware",
+   "slug": "home-interiors-hardware",
+   "count": 155,
+   "latest": "2026-12-12"
+  },
+  {
+   "category": "Clothing & Textiles",
+   "slug": "clothing-textiles",
+   "count": 149,
+   "latest": "2026-12-12"
+  },
+  {
+   "category": "Automobile",
+   "slug": "automobile",
+   "count": 133,
+   "latest": "2026-12-15"
+  },
+  {
+   "category": "Hospital & Health",
+   "slug": "hospital-health",
+   "count": 120,
+   "latest": "2026-12-12"
+  },
+  {
+   "category": "Solar, Water & Industrial",
+   "slug": "solar-water-industrial",
+   "count": 116,
+   "latest": "2026-12-14"
+  },
+  {
+   "category": "Events & Catering",
+   "slug": "events-catering",
+   "count": 103,
+   "latest": "2026-12-15"
+  },
+  {
+   "category": "Retail, Gifts & Crackers",
+   "slug": "retail-gifts-crackers",
+   "count": 99,
+   "latest": "2026-12-11"
+  },
+  {
+   "category": "Agriculture, Dairy & Aqua",
+   "slug": "agriculture-dairy-aqua",
+   "count": 94,
+   "latest": "2026-12-02"
+  },
+  {
+   "category": "Electronics & Mobiles",
+   "slug": "electronics-mobiles",
+   "count": 89,
+   "latest": "2026-12-11"
+  },
+  {
+   "category": "Software & Business Services",
+   "slug": "software-business-services",
+   "count": 81,
+   "latest": "2026-12-11"
+  },
+  {
+   "category": "Travel",
+   "slug": "travel",
+   "count": 79,
+   "latest": "2026-12-11"
+  },
+  {
+   "category": "Jewellery",
+   "slug": "jewellery",
+   "count": 61,
+   "latest": "2026-11-10"
+  },
+  {
+   "category": "Beauty & Salon",
+   "slug": "beauty-salon",
+   "count": 54,
+   "latest": "2026-12-12"
+  },
+  {
+   "category": "Insurance & Finance",
+   "slug": "insurance-finance",
+   "count": 54,
+   "latest": "2026-12-12"
+  },
+  {
+   "category": "Temple & Devotional",
+   "slug": "temple-devotional",
+   "count": 52,
+   "latest": "2026-12-10"
+  },
+  {
+   "category": "Gym & Fitness",
+   "slug": "gym-fitness",
+   "count": 32,
+   "latest": "2026-12-15"
+  },
+  {
+   "category": "Home Services & Cleaning",
+   "slug": "home-services-cleaning",
+   "count": 30,
+   "latest": "2026-12-15"
+  },
+  {
+   "category": "DTS Own Promos",
+   "slug": "dts-own-promos",
+   "count": 15,
+   "latest": "2026-12-15"
+  },
+  {
+   "category": "Hostel",
+   "slug": "hostel",
+   "count": 10,
+   "latest": "2026-12-11"
+  },
+  {
+   "category": "Marriage & Matrimony",
+   "slug": "marriage-matrimony",
+   "count": 7,
+   "latest": "2026-11-17"
+  }
+ ]
+}

@@ -1,37 +1,28 @@
 # DTS Portfolio - HANDOFF
 
-Last updated: 2026-12-17
+Last updated: 2026-12-17 (afternoon)
 
 ## Goal
-Client-facing portfolio + price site for Dream Team Services, built from scratch (founder rated earlier artifact drafts 0/10).
-Apple-grade premium UI, extremely simple for non-literate clients, English/Telugu, every service/package/sector/project has its own
-deep link + "Share on WhatsApp" for the sales team. Stack: React + Vite + TS + Tailwind, Firestore (later), Cloudinary, GitHub, Vercel.
+Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone-first, English/Telugu, deep links +
+"Share on WhatsApp" everywhere. Stack: Vite + React 18 + TS + Tailwind + motion, Firestore (pf_*), Cloudinary, Vercel.
 
 ## State
-- Content source of truth: `brief/data.json` (28 websites, 2 software, ad/social/design/combo prices in INR, 29 SMM clients). Phone 99599 35203.
-- Real assets: `assets-raw/` (DTS logo, client logos from their own sites, screenshots being captured by an agent -> `assets-raw/shots/`, `manifest.json`).
-- App BUILT (2026-12-17, local commits only): Vite+React18+TS+Tailwind+motion. Routes /, /ads(/:pkg), /websites(/:sector, /p/:slug), /software(/:slug), /social(/:pkg), /design, /offers(/:combo), /admin. EN/Telugu toggle, share sheet (wa.me + copy + QR, Web Share on phones), deep-link spotlight, intro, tab bar, back-to-top. App data = `src/data/data.json` (copy of brief minus anand-travels, logos from manifest) + `src/data/te.json` (Telugu).
-- Firebase project `dts-review` ("DTS Portfolio"): portfolio uses ONLY `pf_*` collections; `firestore.rules` has the pf_ block + placeholder for the old rules. Public reads use Firestore Lite; falls back to bundled data when empty/unreachable. Admin needs doc `pf_settings/admins {emails:[...]}`; seed via /admin "Import starter data" or `npm run seed`.
-- Cloudinary: 89 images uploaded, map in `src/data/cloudinary-map.json` (img() adds f_auto,q_auto,w_).
-- Tests: `npm run test:rules` (9/9, needs Java: portable JRE at D:/tools/jre21), `node tests/e2e.mjs` (30/30 Chromium+WebKit, needs `npx vite preview --port 4173`), `node tests/admin-e2e.mjs` (9/9 on emulators). Screenshots: `node scripts/screenshots.mjs [--engine=chromium|webkit]` -> `shots-review/` (git-ignored).
-- Set `VITE_SITE_URL` in Vercel to the final domain (canonical/sitemap/og default to https://dts-portfolio.vercel.app).
-- Cloudinary: account dvmrhs2ek (Dream Team Services Chrome, thedreamteamservicespvt@gmail.com). New unsigned preset `dts_portfolio` -> folder dts-portfolio. Test upload OK.
-- Firebase: DTS account (thedreamteamservicespvt) is at the project limit. Only DTS project = `dts-com` = LIVE company website backend (inquiries, projects, reviews, team-members, users). NOT touched. Site uses bundled data until founder approves either (a) adding portfolio collections + a merged rules block to dts-com, or (b) deleting an unused project to free a slot.
-- GitHub (gh login dreamteamservicespvt) and Vercel CLI (dreamteamservicespvt): to be used for repo `dreamteamservicespvt/dts-portfolio` (private) + Vercel project.
+- LIVE: https://dreamteamportfolio.vercel.app (Vercel project dts-portfolio; `vercel deploy --prod --yes`). GitHub dreamteamservicespvt/dts-portfolio (main). Siva (Satyanarayana2417) has write access.
+- 17 Dec afternoon (LOCAL commits, not pushed/deployed): light theme default + toggle (`dts.theme`, class `dark` on <html>, inline no-flash script); one-screen home hero (6 picture tiles + WhatsApp button, checked 360x640..1920x1080); Clients model + /clients, /clients/:slug; Social redesign; video testimonials; admin Clients editor.
+- Data: `src/data/data.json` `clients[]` (28 social clients; Car Cart/Cartz merged; website+social merged). `bundle.js buildClients` adds one profile per website not linked to a client (45 total). Testimonials per client; Jemini Tiffins = Cloudinary video `x3v4a1bznucotbtmhksl`.
+- Social pipeline: coordinator writes `assets-raw/social/social.json` + `<slug>-<ig|fb|yt>-<desktop|mobile>.webp`; `npm run sync-assets` -> `public/social/<clientSlug>-...` + `src/data/social-links.json` (matches slug / alias / website slug / name; prints unmatched). Then `npm run upload-cloudinary` (now includes /social) and build. UI shows a screenshot when present, else a link card (icon + handle + Open profile), else a name/logo tile.
+- Firestore: `pf_clients` replaces `pf_smmClients` in the app. Repo `firestore.rules` lists pf_clients but was NOT deployed. If the live rules (published via console) list collections by name, add `pf_clients` there by hand, else public reads of pf_clients fail (app falls back to bundled clients per collection, so the site never breaks). After that: /admin > "Import starter data" to seed pf_clients.
+- Tests (needs `npx vite preview --port 4173` after `npm run build`): `node tests/e2e.mjs` (40/40 Chromium+WebKit incl. theme, clients, testimonial plays with sound, social picker), `node tests/hero-fold.mjs [--shots]` (54/54), `node scripts/screenshots.mjs` (shots-review/, git-ignored), `node tests/admin-e2e.mjs` (emulators; updated for Clients editor), `npm run test:rules` (Java at D:/tools/jre21).
+- Cloudinary: account dvmrhs2ek, unsigned preset `dts_portfolio`; admin uploads images to dts-portfolio/uploads, videos to dts-portfolio/reviews.
 
 ## Next steps
-1. When build + assets agents finish: review screenshots (360/390/430/768/1440, light/dark, WebKit+Chromium), fix gaps.
-2. Upload assets to Cloudinary (`scripts/upload-cloudinary.mjs`), build.
-3. Create private GitHub repo, push, deploy to Vercel, open the live link on phone sizes, confirm content shows.
-4. Firebase decision (above), then seed Firestore + deploy rules + enable admin.
+1. When the coordinator's IG/FB screenshots land: `npm run sync-assets && npm run upload-cloudinary && npm run build`, re-run e2e + screenshots, commit `assets-raw/social` + `public/social` + maps.
+2. Founder OK -> push + `vercel deploy --prod --yes`; open live /, /social, /clients/jemini-tiffins on a real iPhone.
+3. Live Firestore rules: add pf_clients (console), then Import starter data in /admin.
 
 ## Gotchas
-- Old drafts (claude.ai artifact RrPAtTG79sjL15SymVnk2C and `d:/dts ads/portfolio-draft`) are superseded; do not reuse their design.
-- Ad sample videos: none exist on any website; empty state until the team adds links.
-- Logos missing/weak: jemini-foods, anusha-europe, airavath, rebuild-fitness, anand-travels (anandtravels.agency returns 403 / may redirect).
-
-## Live (17 Dec 2026)
-- LIVE: https://dreamteamportfolio.vercel.app (Vercel project dts-portfolio, team dream-team-services-projects; deploy with `vercel deploy --prod --yes` from D:/dts-portfolio). VITE_SITE_URL set in Vercel.
-- vercel.json rewrite destination must be "/" (not "/index.html") because cleanUrls is on, else /admin 404s.
-- Firebase dts-review: Google sign-in on, domain authorized, pf_settings/admins doc created, pf_ rules published via console (NEVER deploy repo firestore.rules: it lacks Ad Factory rules).
-- GitHub: pushed to dreamteamservicespvt/dts-portfolio (main). Siva (GitHub Satyanarayana2417) invited with write access 17 Dec; he continues development.
+- Never deploy repo firestore.rules (lacks Ad Factory rules in dts-review).
+- vercel.json rewrite destination must be "/" (cleanUrls).
+- Grids of cards need `grid-cols-[minmax(0,1fr)]` on phones, else long names overflow.
+- Home floating WhatsApp is hidden until the hero is scrolled away (hero has the big button).
+- Logos still missing: anusha-europe, most social-only clients (monograms shown). Jemini logo was cropped from the testimonial video ("Logo by Dream Team").
