@@ -1,11 +1,16 @@
-import { animate, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import { ArrowRight, ChevronRight, MessageCircleMore, PenLine, Phone as PhoneIcon, Rocket, Sparkles } from 'lucide-react'
+import { animate, motion, useInView, useReducedMotion } from 'motion/react'
+import { ArrowRight, ChevronRight, MapPin, MessageCircleMore, PenLine, Phone as PhoneIcon, Rocket, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AutoRail } from '../components/AutoRail'
-import { Laptop, Phone, ShotImage, desktopShot, mobileShot } from '../components/Media'
+import { ClientLogo, ShotImage, desktopShot } from '../components/Media'
+import { sortedSocial } from '../components/Clients'
+import { rankClients } from './Clients'
+import { Reviews } from './Social'
 import { ShareButton } from '../components/Share'
 import { Reveal, SectionHead, WaButton } from '../components/ui'
+import type { StringKey } from '../i18n/strings'
+import { BrandIcon, WhatsAppIcon } from '../lib/brandIcons'
 import { WebsiteCard } from '../components/WebsiteCard'
 import { ComboCard } from '../components/ComboCard'
 import { useContent } from '../data/content'
@@ -14,29 +19,28 @@ import { useLang } from '../i18n/lang'
 import { inr } from '../lib/format'
 import { hasAsset } from '../lib/img'
 import { lookFor } from '../lib/services'
-import { PHONE_DISPLAY, PHONE_TEL } from '../lib/site'
+import { PHONE_DISPLAY, PHONE_TEL, waTo } from '../lib/site'
 import { useSeo } from '../seo/useSeo'
 
-const HERO_PREF = ['sreerasthu-silvers', 'indus-crop-care', 'standard-elevators', 'brightix', 'liveteck']
+const RAIL_PREF = ['sreerasthu-silvers', 'indus-crop-care', 'standard-elevators', 'brightix', 'liveteck']
 
-function useFeatured(sites: Website[]) {
+function useRail(sites: Website[]) {
   return useMemo(() => {
-    const withShot = sites.filter((s) => hasAsset(desktopShot(s)) && !s.preferMobile)
-    const hero = HERO_PREF.map((sl) => withShot.find((s) => s.slug === sl)).find(Boolean) ?? withShot[0] ?? sites[0]
-    // carousel: sites with screenshots first, keep data order otherwise
-    const rail = [...withShot, ...sites.filter((s) => !withShot.includes(s))].slice(0, 12)
-    return { hero, rail }
+    const withShot = sites.filter((s) => hasAsset(desktopShot(s)))
+    const lead = RAIL_PREF.map((sl) => withShot.find((s) => s.slug === sl)).filter((s): s is Website => !!s)
+    // carousel: preferred first, then sites with screenshots, keep data order otherwise
+    return [...new Set([...lead, ...withShot, ...sites])].slice(0, 12)
   }, [sites])
 }
 
 export default function Home() {
   useSeo()
   const c = useContent()
-  const { hero, rail } = useFeatured(c.websites)
+  const rail = useRail(c.websites)
   return (
     <>
-      <Hero site={hero} />
-      <Services />
+      <Hero />
+      <Reviews className="pt-14 sm:pt-20" />
       <Work rail={rail} total={c.websites.length} />
       <AdsStrip />
       <SocialTeaser />
@@ -49,116 +53,102 @@ export default function Home() {
   )
 }
 
-function Hero({ site }: { site: Website }) {
-  const { t, tr, lang } = useLang()
+const HERO_SERVICES = ['ads', 'websites', 'social', 'software', 'design'] as const
+
+/** One screen, phone and desktop: who we are, what we do (pictures + prices), one WhatsApp button. */
+function Hero() {
+  const { t, lang } = useLang()
   const c = useContent()
   const reduce = useReducedMotion()
-  const ref = useRef<HTMLDivElement>(null)
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
-  const lift = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -60])
-  const tilt = useTransform(scrollYProgress, [0, 0.6], [reduce ? 0 : 14, 0])
-  const scale = useTransform(scrollYProgress, [0, 0.6], [reduce ? 1 : 0.94, 1])
-  const phoneY = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -120])
-  const trust = (lang === 'te' && c.company.trustLine_te ? c.company.trustLine_te : c.company.trustLine) as string[]
-
+  const price = (id: string) => c.services.find((s) => s.id === id)?.fromPrice ?? null
+  const logos = useMemo(() => rankClients(c.clients).filter((x) => x.logo || x.logoUrl).slice(0, 5), [c.clients])
+  const tiles = [
+    ...HERO_SERVICES.map((id) => ({ id: id as string, to: lookFor(id).to, look: lookFor(id), name: t(`svc.${id}` as StringKey), price: price(id), month: id === 'social' })),
+    { id: 'clients', to: '/clients', look: lookFor('clients'), name: t('hero.clients'), price: null as number | null, month: false },
+  ]
   return (
-    <section ref={ref} className="relative overflow-hidden pb-10 pt-8 sm:pt-14">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[-20%] -z-10 mx-auto h-[720px] max-w-[1200px] opacity-80" style={{ background: 'radial-gradient(40% 50% at 30% 40%, rgb(106 79 240 / 0.16), transparent 70%), radial-gradient(40% 50% at 72% 38%, rgb(18 181 208 / 0.16), transparent 70%)' }} />
-      <div className="container-x flex flex-col items-center text-center">
-        <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-[14px] font-semibold text-ink-2 shadow-card hairline">
-          <Sparkles size={16} className="text-accent" /> {t('home.eyebrow')}
-        </motion.p>
-        <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.05, ease: [0.23, 1, 0.32, 1] }} className="h-display mt-6 max-w-[14ch] text-balance">
-          {t('home.title1')} <span className="text-grad">{t('home.title2')}</span>
-        </motion.h1>
-        <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.15 }} className="lead mt-5 max-w-[36ch] text-pretty">
-          {t('home.sub')}
-        </motion.p>
-        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.25 }} className="mt-8 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center">
-          <WaButton size="lg" text="Hi Dream Team Services, I want to grow my business. Please share details." />
-          <Link to="/websites" className="btn-ghost min-h-[60px] px-7 text-[18px]">
-            {t('cta.seeWork')} <ArrowRight size={20} />
-          </Link>
-        </motion.div>
-        <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.45 }} className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[15px] font-medium text-ink-3">
-          {trust.map((x) => (
-            <li key={x} className="inline-flex items-center gap-2">
-              <span className="bg-grad h-1.5 w-1.5 rounded-full" /> {x}
-            </li>
-          ))}
-        </motion.ul>
-      </div>
-
-      <div className="container-x mt-12 sm:mt-16" style={{ perspective: 1600 }}>
-        <motion.div style={{ y: lift, rotateX: tilt, scale }} className="relative mx-auto w-full max-w-[980px] origin-top">
-          <Link to={`/websites/p/${site.slug}`} aria-label={`${site.name} – ${tr(site, 'kind')}`} className="block">
-            <Laptop className="mx-auto w-[92%] sm:w-[86%]" mask>
-              <ShotImage src={desktopShot(site)} alt={`${site.name} website made by Dream Team Services`} width={1440} height={900} sizes="(min-width: 1024px) 840px, 92vw" priority fallbackSite={site} />
-            </Laptop>
-          </Link>
-          <motion.div style={{ y: phoneY }} className="absolute -bottom-[6%] right-[1%] w-[25%] sm:right-[3%] sm:w-[19%]">
-            <Phone mask>
-              <ShotImage src={mobileShot(site)} alt={`${site.name} on a phone`} width={390} height={844} sizes="(min-width: 1024px) 190px, 25vw" priority fallbackSite={site} compact />
-            </Phone>
-          </motion.div>
-          <div className="absolute -bottom-[2%] left-[1%] hidden rounded-2xl bg-surface/90 px-4 py-3 text-left shadow-lift backdrop-blur hairline sm:block">
-            <p className="text-[13px] font-semibold text-ink-3">{t('label.live')}</p>
-            <p className="text-[16px] font-bold">{site.name}</p>
+    <section className="hero-screen relative flex flex-col justify-center overflow-hidden" data-testid="hero">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[-30%] -z-10 mx-auto h-[760px] max-w-[1200px]" style={{ background: 'radial-gradient(40% 50% at 25% 45%, rgb(106 79 240 / 0.13), transparent 70%), radial-gradient(40% 50% at 78% 40%, rgb(18 181 208 / 0.13), transparent 70%)' }} />
+      <div className="hero-grid container-x grid items-center lg:grid-cols-[1fr_1.1fr] lg:gap-14">
+        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+          <p className="hero-kicker inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-ink-2 shadow-card hairline sm:text-[14px]">
+            <MapPin size={14} className="text-accent" /> {t('home.eyebrow')}
+          </p>
+          <motion.h1 initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.23, 1, 0.32, 1] }} className="hero-title max-w-[16ch] text-balance font-bold">
+            {lang === 'te' ? t('hero.title') : (
+              <>
+                We grow your <span className="text-grad">business</span> online
+              </>
+            )}
+          </motion.h1>
+          <p className="hero-sub max-w-[34ch] text-pretty text-ink-2">{t('hero.sub')}</p>
+          <div className="hidden w-full flex-col gap-3 lg:mt-8 lg:flex">
+            <HeroWa />
+            <Link to="/clients" className="press group mt-2 flex items-center gap-3 self-start rounded-full py-1.5 pl-1.5 pr-4 hover:bg-surface-2">
+              <span className="flex -space-x-2.5">
+                {logos.map((x) => (
+                  <ClientLogo key={x.slug} site={x} size={40} className="ring-2 ring-canvas" />
+                ))}
+              </span>
+              <span className="text-[15px] font-semibold text-ink-2 group-hover:text-ink">
+                <span className="tabular-nums text-ink">{c.clients.length}</span> {t('hero.businesses')} · {t('hero.clients')}
+              </span>
+              <ChevronRight size={18} className="text-ink-3" />
+            </Link>
           </div>
-        </motion.div>
+        </div>
+        <ul className="hero-tiles grid w-full grid-cols-3 lg:grid-cols-2">
+          {tiles.map((x, i) => {
+            const Icon = x.look.icon
+            return (
+              <motion.li key={x.id} initial={reduce ? false : { opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 30, delay: 0.08 + i * 0.045 }}>
+                <Link to={x.to} className="hero-tile card press group relative flex h-full flex-col items-center overflow-hidden text-center lg:flex-col lg:items-start lg:text-left" data-testid={`hero-${x.id}`}>
+                  <span aria-hidden className="absolute inset-0" style={{ background: `radial-gradient(120% 100% at 100% 0%, ${x.look.tint.replace(/0\.0\d\)/, '0.14)')}, transparent 65%)` }} />
+                  <span className="hero-icon relative grid shrink-0 place-items-center text-white shadow-[0_10px_22px_-10px_rgb(0_0_0/0.5),inset_0_1px_0_rgb(255_255_255/0.3)]" style={{ background: x.look.tone }}>
+                    <Icon className="h-[52%] w-[52%]" strokeWidth={2} aria-hidden />
+                  </span>
+                  <span className="relative flex w-full min-w-0 flex-1 flex-col lg:w-full">
+                    <span className="hero-tile-name font-bold leading-tight tracking-[-0.01em]">{x.name}</span>
+                    <span className="hero-tile-price mt-0.5 flex flex-wrap items-baseline justify-center gap-x-1 font-bold tabular-nums tracking-[-0.02em] lg:justify-start">
+                      {x.id === 'clients' ? (
+                        <>
+                          {c.clients.length} <span className="hero-unit">{t('hero.businesses')}</span>
+                        </>
+                      ) : x.price == null ? (
+                        <span className="hero-ask text-accent-ink">{t('price.ask')}</span>
+                      ) : (
+                        <>
+                          {lang !== 'te' && <span className="hero-unit">{t('price.from')}</span>}
+                          {inr(x.price)}
+                          {(x.month || lang === 'te') && <span className="hero-unit">{x.month ? t('price.perMonth') : t('price.from')}</span>}
+                        </>
+                      )}
+                    </span>
+                  </span>
+                  <ChevronRight size={18} className="relative hidden shrink-0 text-ink-3 lg:absolute lg:block lg:right-4 lg:top-4" aria-hidden />
+                </Link>
+              </motion.li>
+            )
+          })}
+        </ul>
+        <div className="w-full lg:hidden">
+          <HeroWa />
+        </div>
       </div>
     </section>
   )
 }
 
-function Services() {
-  const { t, tr, lang } = useLang()
-  const c = useContent()
+function HeroWa() {
+  const { t } = useLang()
   return (
-    <section className="container-x pt-20 sm:pt-28" aria-labelledby="need">
-      <SectionHead eyebrow="Dream Team Services" title={<span id="need">{t('home.needTitle')}</span>} sub={t('home.needSub')} />
-      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:gap-5">
-        {c.services.map((s, i) => {
-          const look = lookFor(s.id)
-          const Icon = look.icon
-          const big = i < 2
-          return (
-            <Reveal as="li" key={s.id} delay={i * 0.05} className={big ? 'lg:col-span-3' : 'lg:col-span-2'}>
-              <Link to={look.to} className="card press group relative flex h-full min-h-[150px] items-center gap-5 overflow-hidden p-5 transition-shadow duration-300 hover:shadow-lift sm:min-h-[210px] sm:flex-col sm:items-start sm:p-7">
-                <span aria-hidden className="absolute inset-0 -z-0" style={{ background: `radial-gradient(120% 90% at 100% 0%, ${look.tint}, transparent 60%)` }} />
-                <span className="relative grid h-16 w-16 shrink-0 place-items-center rounded-[20px] text-white shadow-[0_10px_24px_-10px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.3)] sm:h-[72px] sm:w-[72px]" style={{ background: look.tone }}>
-                  <Icon size={32} strokeWidth={2} aria-hidden />
-                </span>
-                <span className="relative flex min-w-0 flex-1 flex-col sm:w-full">
-                  <span className="text-[22px] font-bold leading-tight tracking-[-0.02em] sm:text-[26px]">{tr(s, 'name')}</span>
-                  <span className="mt-1 text-[16px] leading-snug text-ink-2">{tr(s, 'short')}</span>
-                  <span className="mt-3 flex items-center justify-between gap-3">
-                    <span className="text-[15px] font-semibold text-ink-3">
-                      {s.fromPrice != null ? (
-                        lang === 'te' ? (
-                          <>
-                            <span className="text-[22px] font-bold tabular-nums tracking-[-0.02em] text-ink">{inr(s.fromPrice)}</span> {t('price.from')}
-                          </>
-                        ) : (
-                          <>
-                            {t('price.from')} <span className="text-[22px] font-bold tabular-nums tracking-[-0.02em] text-ink">{inr(s.fromPrice)}</span>
-                          </>
-                        )
-                      ) : (
-                        <span className="text-[17px] font-bold text-ink">{t('price.onRequest')}</span>
-                      )}
-                    </span>
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 transition-transform duration-300 group-hover:translate-x-1">
-                      <ChevronRight size={20} />
-                    </span>
-                  </span>
-                </span>
-              </Link>
-            </Reveal>
-          )
-        })}
-      </ul>
-    </section>
+    <a href={waTo('Hi Dream Team Services, I want to grow my business. Please share details.')} target="_blank" rel="noopener noreferrer" className="btn-wa hero-wa w-full gap-3 px-6 lg:w-auto lg:self-start lg:px-9" data-testid="hero-wa">
+      <WhatsAppIcon size={28} />
+      <span className="flex flex-col items-start leading-tight">
+        <span className="text-[18px] font-bold">{t('cta.whatsapp')}</span>
+        <span className="text-[14px] font-semibold tabular-nums text-white/85">{PHONE_DISPLAY}</span>
+      </span>
+    </a>
   )
 }
 
@@ -248,7 +238,42 @@ function SocialTeaser() {
           </Reveal>
         ))}
       </ul>
+      <SocialAccountsRow />
     </section>
+  )
+}
+
+function SocialAccountsRow() {
+  const { t } = useLang()
+  const c = useContent()
+  const smm = useMemo(() => rankClients(c.clients.filter((x) => x.services.includes('social'))), [c.clients])
+  const faces = smm.filter((x) => x.logo || x.logoUrl).slice(0, 6)
+  const platforms = (['instagram', 'facebook', 'youtube'] as const).filter((p) => smm.some((x) => sortedSocial(x).some((s) => s.platform === p)))
+  if (!smm.length) return null
+  return (
+    <Reveal className="mt-5">
+      <Link to="/social" className="card press group flex flex-col gap-4 p-5 transition-shadow hover:shadow-lift sm:flex-row sm:items-center sm:p-6" data-testid="home-accounts">
+        <span className="flex -space-x-3">
+          {faces.map((x) => (
+            <ClientLogo key={x.slug} site={x} size={48} className="ring-[3px] ring-surface" />
+          ))}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[19px] font-bold tracking-[-0.02em]">{t('social.accountsTitle')}</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink-3">
+            <span>
+              <span className="font-bold tabular-nums text-ink">{smm.length}</span> {t('clients.count')}
+            </span>
+            {platforms.map((p) => (
+              <BrandIcon key={p} name={p} size={18} brandColor />
+            ))}
+          </span>
+        </span>
+        <span className="btn-ghost min-h-[48px] self-start sm:self-auto">
+          {t('cta.seeAll')} <ArrowRight size={18} />
+        </span>
+      </Link>
+    </Reveal>
   )
 }
 
@@ -366,7 +391,7 @@ function Counts() {
   // Real counts only, computed from the data
   const items = [
     { n: c.websites.length, label: t('home.count.websites'), to: '/websites' },
-    { n: c.smmClients.length, label: t('home.count.smm'), to: '/social' },
+    { n: c.clients.filter((x) => x.services.includes('social')).length, label: t('home.count.smm'), to: '/social' },
     { n: c.software.length, label: t('home.count.software'), to: '/software' },
     { n: c.services.length, label: t('home.count.services'), to: '/' },
   ]

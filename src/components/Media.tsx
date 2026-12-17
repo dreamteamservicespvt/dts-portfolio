@@ -2,19 +2,21 @@ import { useState, type ReactNode } from 'react'
 import type { Website } from '../data/types'
 import { hasAsset, img, logoPath, shotPath, srcSet } from '../lib/img'
 
+type LogoLike = { name: string; logo?: string | null; logoUrl?: string; logoTile?: 'dark' | 'light' }
+
 export function Logo({ variant = 'full', className = '', alt = 'Dream Team Services' }: { variant?: 'full' | 'mark'; className?: string; alt?: string }) {
   const f = variant === 'full' ? 'logo' : 'mark'
   const [w, h] = variant === 'full' ? [368, 181] : [368, 120]
   return (
-    <picture className="contents">
-      <source srcSet={`/brand/${f}-on-dark.png`} media="(prefers-color-scheme: dark)" />
-      <img src={`/brand/${f}-on-light.png`} width={w} height={h} alt={alt} className={className} decoding="async" />
-    </picture>
+    <>
+      <img src={`/brand/${f}-on-light.png`} width={w} height={h} alt={alt} className={`dark:hidden ${className}`} decoding="async" />
+      <img src={`/brand/${f}-on-dark.png`} width={w} height={h} alt={alt} className={`hidden dark:block ${className}`} decoding="async" loading="lazy" />
+    </>
   )
 }
 
 /** Client logo, or a monogram when the logo file is missing. */
-export function ClientLogo({ site, size = 44, className = '' }: { site: Pick<Website, 'name' | 'logo' | 'logoUrl' | 'logoTile'>; size?: number; className?: string }) {
+export function ClientLogo({ site, size = 44, className = '' }: { site: LogoLike; size?: number; className?: string }) {
   const src = site.logoUrl || logoPath(site.logo)
   const [broken, setBroken] = useState(false)
   const ok = src && hasAsset(src) && !broken
@@ -43,7 +45,7 @@ export function ClientLogo({ site, size = 44, className = '' }: { site: Pick<Web
 }
 
 /** Honest fallback when a screenshot is missing: client logo (or DTS logo) on a soft gradient. */
-function ShotFallback({ site, compact }: { site?: Pick<Website, 'name' | 'logo' | 'logoUrl' | 'logoTile'>; compact?: boolean }) {
+function ShotFallback({ site, compact }: { site?: LogoLike; compact?: boolean }) {
   return (
     <div className="bg-grad-soft relative grid h-full w-full place-items-center bg-surface-2">
       <div className="flex flex-col items-center gap-3 px-4 text-center">
@@ -61,7 +63,7 @@ interface ShotProps {
   height: number
   sizes: string
   priority?: boolean
-  fallbackSite?: Pick<Website, 'name' | 'logo' | 'logoUrl' | 'logoTile'>
+  fallbackSite?: LogoLike
   compact?: boolean
 }
 

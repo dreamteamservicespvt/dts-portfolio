@@ -13,6 +13,7 @@ const Software = lazy(() => import('./pages/Software'))
 const Social = lazy(() => import('./pages/Social'))
 const Design = lazy(() => import('./pages/Design'))
 const Offers = lazy(() => import('./pages/Offers'))
+const Clients = lazy(() => import('./pages/Clients'))
 const Admin = lazy(() => import('./pages/Admin'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
@@ -54,7 +55,7 @@ function ScrollTop() {
 }
 
 /** route group so /ads -> /ads/30-sec does not replay the page transition */
-const group = (p: string) => (p.startsWith('/websites/p/') ? p : p.split('/').slice(0, 2).join('/') || '/')
+const group = (p: string) => (p.startsWith('/websites/p/') || p.startsWith('/clients/') ? p : p.split('/').slice(0, 2).join('/') || '/')
 
 function Shell() {
   const location = useLocation()
@@ -92,6 +93,8 @@ function Shell() {
                   <Route path="/design" element={<Design />} />
                   <Route path="/offers" element={<Offers />} />
                   <Route path="/offers/:combo" element={<Offers />} />
+                  <Route path="/clients" element={<Clients />} />
+                  <Route path="/clients/:slug" element={<Clients />} />
                   <Route path="/admin" element={<Admin />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>

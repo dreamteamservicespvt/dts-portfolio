@@ -91,7 +91,7 @@ function ShareSheet({ item, onClose }: { item: ShareItem | null; onClose: () => 
     if (!item) return
     setCopied(false)
     let alive = true
-    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const dark = document.documentElement.classList.contains('dark')
     import('qrcode').then((Q) =>
       Q.toDataURL(url, { margin: 1, width: 360, errorCorrectionLevel: 'M', color: { dark: dark ? '#f5f5f7' : '#1d1d1f', light: '#00000000' } }).then((d) => alive && setQr(d)),
     )

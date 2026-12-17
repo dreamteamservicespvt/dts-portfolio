@@ -146,6 +146,59 @@ const en = {
   'notfound.home': 'Go to Home',
   'error.title': 'Something went wrong',
   'error.reload': 'Reload',
+
+  // theme
+  'theme.switch': 'Light or dark screen',
+  'theme.toDark': 'Switch to dark screen',
+  'theme.toLight': 'Switch to light screen',
+  'nav.clients': 'Clients',
+
+  // hero (one screen)
+  'hero.title': 'We grow your business online',
+  'hero.sub': 'Tap a picture to see prices and our real work.',
+  'hero.clients': 'Our clients',
+  'hero.businesses': 'businesses',
+  'price.ask': 'Ask price',
+
+  // services (chips)
+  'svc.ads': 'Video ads',
+  'svc.websites': 'Website',
+  'svc.social': 'Social media',
+  'svc.software': 'Software',
+  'svc.design': 'Logo & design',
+
+  // reviews
+  'reviews.title': 'Client reviews',
+  'reviews.sub': 'Real business owners, in their own words.',
+  'reviews.play': 'Play video',
+  'reviews.tapSound': 'Tap to watch with sound',
+  'reviews.viewClient': 'see what we did',
+
+  // clients
+  'clients.title': 'Our clients',
+  'clients.sub': 'Every business we work for, and everything we did for them.',
+  'clients.all': 'All',
+  'clients.withReview': 'Video review',
+  'clients.reviews': 'Video reviews',
+  'clients.weDid': 'What we did',
+  'clients.websites': 'Website we built',
+  'clients.social': 'Social media we run',
+  'clients.software': 'Software we made',
+  'clients.review': 'Their review',
+  'clients.wantSame': 'I want the same',
+  'clients.back': 'All clients',
+  'clients.empty': 'No clients in this list yet.',
+  'clients.view': 'View',
+  'clients.count': 'businesses',
+
+  // social (redesign)
+  'social.pick': 'Pick a package',
+  'social.compare': 'Compare packages',
+  'social.metaAds': 'Meta ads',
+  'social.accountsTitle': 'Accounts we manage',
+  'social.accountsSub': 'Real pages of our clients. Open any of them.',
+  'social.openProfile': 'Open profile',
+  'social.moreClients': 'More businesses we manage',
 }
 
 export type StringKey = keyof typeof en
@@ -286,6 +339,53 @@ const te: Record<StringKey, string> = {
   'notfound.home': 'హోమ్‌కి వెళ్ళండి',
   'error.title': 'ఏదో పొరపాటు జరిగింది',
   'error.reload': 'మళ్ళీ లోడ్ చేయండి',
+
+  'theme.switch': 'లైట్ లేదా డార్క్ స్క్రీన్',
+  'theme.toDark': 'డార్క్ స్క్రీన్‌కి మార్చండి',
+  'theme.toLight': 'లైట్ స్క్రీన్‌కి మార్చండి',
+  'nav.clients': 'క్లయింట్స్',
+
+  'hero.title': 'మీ బిజినెస్‌ని ఆన్‌లైన్‌లో పెంచుతాం',
+  'hero.sub': 'ధరలు, మా పని చూడటానికి బొమ్మను నొక్కండి.',
+  'hero.clients': 'మా క్లయింట్స్',
+  'hero.businesses': 'బిజినెస్‌లు',
+  'price.ask': 'ధర అడగండి',
+
+  'svc.ads': 'వీడియో యాడ్స్',
+  'svc.websites': 'వెబ్‌సైట్',
+  'svc.social': 'సోషల్ మీడియా',
+  'svc.software': 'సాఫ్ట్‌వేర్',
+  'svc.design': 'లోగో & డిజైన్',
+
+  'reviews.title': 'క్లయింట్స్ ఏమంటున్నారు',
+  'reviews.sub': 'నిజమైన బిజినెస్ ఓనర్లు, వాళ్ళ మాటల్లోనే.',
+  'reviews.play': 'వీడియో ప్లే చేయండి',
+  'reviews.tapSound': 'సౌండ్‌తో చూడటానికి నొక్కండి',
+  'reviews.viewClient': 'మేము చేసిన పని చూడండి',
+
+  'clients.title': 'మా క్లయింట్స్',
+  'clients.sub': 'మేము పనిచేసే ప్రతి బిజినెస్, వాళ్ళకి మేము చేసిన పని అంతా.',
+  'clients.all': 'అన్నీ',
+  'clients.withReview': 'వీడియో రివ్యూ',
+  'clients.reviews': 'వీడియో రివ్యూలు',
+  'clients.weDid': 'మేము చేసింది',
+  'clients.websites': 'మేము చేసిన వెబ్‌సైట్',
+  'clients.social': 'మేము నడిపే సోషల్ మీడియా',
+  'clients.software': 'మేము చేసిన సాఫ్ట్‌వేర్',
+  'clients.review': 'వాళ్ళ రివ్యూ',
+  'clients.wantSame': 'నాకూ ఇలాంటిది కావాలి',
+  'clients.back': 'అందరు క్లయింట్స్',
+  'clients.empty': 'ఈ లిస్ట్‌లో ఇంకా ఎవరూ లేరు.',
+  'clients.view': 'చూడండి',
+  'clients.count': 'బిజినెస్‌లు',
+
+  'social.pick': 'ప్యాకేజీ ఎంచుకోండి',
+  'social.compare': 'ప్యాకేజీలు పోల్చి చూడండి',
+  'social.metaAds': 'Meta యాడ్స్',
+  'social.accountsTitle': 'మేము నడిపే అకౌంట్స్',
+  'social.accountsSub': 'మా క్లయింట్ల నిజమైన పేజీలు. ఏదైనా ఓపెన్ చేసి చూడండి.',
+  'social.openProfile': 'ప్రొఫైల్ ఓపెన్ చేయండి',
+  'social.moreClients': 'మేము చూసుకునే ఇంకా బిజినెస్‌లు',
 }
 
 export const dict = { en, te }

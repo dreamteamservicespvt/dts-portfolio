@@ -1,22 +1,23 @@
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
-import { ArrowUp, ArrowUpRight, Clapperboard, House, LayoutDashboard, MapPin, Megaphone, MonitorSmartphone, Phone as PhoneIcon } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, Clapperboard, House, MapPin, Megaphone, MonitorSmartphone, Moon, Phone as PhoneIcon, Sun, UsersRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useContent } from '../data/content'
 import { useLang } from '../i18n/lang'
 import { BrandIcon, WhatsAppIcon, type BrandName } from '../lib/brandIcons'
 import { PHONE_DISPLAY, PHONE_TEL, waTo } from '../lib/site'
+import { useTheme } from '../lib/theme'
 import { Logo } from './Media'
 import type { StringKey } from '../i18n/strings'
 
 const NAV: { to: string; key: StringKey }[] = [
-  { to: '/', key: 'nav.home' },
   { to: '/ads', key: 'nav.ads' },
   { to: '/websites', key: 'nav.websites' },
   { to: '/software', key: 'nav.software' },
   { to: '/social', key: 'nav.social' },
   { to: '/design', key: 'nav.design' },
   { to: '/offers', key: 'nav.offers' },
+  { to: '/clients', key: 'nav.clients' },
 ]
 
 const isActive = (pathname: string, to: string) => (to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`))
@@ -40,6 +41,29 @@ export function LangToggle({ className = '' }: { className?: string }) {
         </button>
       ))}
     </div>
+  )
+}
+
+export function ThemeToggle({ className = '' }: { className?: string }) {
+  const { t } = useLang()
+  const { theme, toggle } = useTheme()
+  const dark = theme === 'dark'
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-pressed={dark}
+      aria-label={dark ? t('theme.toLight') : t('theme.toDark')}
+      title={t('theme.switch')}
+      className={`press relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2 text-ink hairline ${className}`}
+      data-testid="theme-toggle"
+    >
+      <AnimatePresence initial={false} mode="wait">
+        <motion.span key={theme} initial={{ rotate: -90, opacity: 0, scale: 0.6 }} animate={{ rotate: 0, opacity: 1, scale: 1 }} exit={{ rotate: 90, opacity: 0, scale: 0.6 }} transition={{ type: 'spring', stiffness: 420, damping: 28 }} className="grid place-items-center">
+          {dark ? <Moon size={19} strokeWidth={2.2} /> : <Sun size={20} strokeWidth={2.2} />}
+        </motion.span>
+      </AnimatePresence>
+    </button>
   )
 }
 
@@ -75,8 +99,9 @@ export function TopBar() {
           </ul>
         </nav>
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           <LangToggle />
-          <a href={waTo('Hi Dream Team Services, I want to know more.')} target="_blank" rel="noopener noreferrer" className="btn-wa hidden min-h-[44px] px-5 text-[15px] lg:inline-flex">
+          <a href={waTo('Hi Dream Team Services, I want to know more.')} target="_blank" rel="noopener noreferrer" className="btn-wa hidden min-h-[44px] px-5 text-[15px] xl:inline-flex">
             <WhatsAppIcon size={19} /> {t('cta.whatsappShort')}
           </a>
         </div>
@@ -89,8 +114,8 @@ const TABS: { to: string; key: StringKey; icon: typeof House }[] = [
   { to: '/', key: 'nav.home', icon: House },
   { to: '/ads', key: 'nav.ads', icon: Clapperboard },
   { to: '/websites', key: 'nav.websites', icon: MonitorSmartphone },
-  { to: '/software', key: 'nav.software', icon: LayoutDashboard },
   { to: '/social', key: 'nav.social', icon: Megaphone },
+  { to: '/clients', key: 'nav.clients', icon: UsersRound },
 ]
 
 export function TabBar() {
@@ -123,12 +148,15 @@ export function FloatingActions() {
   const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 30, restDelta: 0.001 })
   const dash = useTransform(progress, (v) => `${Math.max(0.001, v) * 113.1} 113.1`)
   const [show, setShow] = useState(false)
+  const { pathname } = useLocation()
+  const home = pathname === '/'
   useEffect(() => {
     const on = () => setShow(window.scrollY > 600)
     on()
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
+  // Home hero already has the big WhatsApp button: the floating one appears once the hero is scrolled away
   return (
     <div className="pointer-events-none fixed bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+14px)] right-4 z-40 flex flex-col items-center gap-3 sm:right-6 lg:bottom-6">
       <AnimatePresence>
@@ -153,7 +181,10 @@ export function FloatingActions() {
           </motion.button>
         )}
       </AnimatePresence>
+      <AnimatePresence>
+      {(!home || show) && (
       <motion.a
+        key="wa"
         href={waTo('Hi Dream Team Services, I want to know more.')}
         target="_blank"
         rel="noopener noreferrer"
@@ -162,10 +193,13 @@ export function FloatingActions() {
         whileTap={{ scale: 0.92 }}
         initial={reduce ? false : { scale: 0, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 380, damping: 24, delay: 0.4 }}
       >
         <WhatsAppIcon size={32} />
       </motion.a>
+      )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -204,6 +238,11 @@ export function Footer() {
             <li>
               <Link to="/offers" className="inline-flex min-h-[44px] items-center text-[16px] font-medium text-ink-2 hover:text-ink">
                 {t('nav.offers')}
+              </Link>
+            </li>
+            <li>
+              <Link to="/clients" className="inline-flex min-h-[44px] items-center text-[16px] font-medium text-ink-2 hover:text-ink">
+                {t('nav.clients')}
               </Link>
             </li>
           </ul>

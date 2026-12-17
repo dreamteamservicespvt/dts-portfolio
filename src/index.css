@@ -53,23 +53,21 @@
     --tabbar-h: 0px;
     color-scheme: light;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --canvas: 0 0 0;
-      --surface: 22 22 24;
-      --surface-2: 30 30 33;
-      --ink: 245 245 247;
-      --ink-2: 190 190 196;
-      --ink-3: 161 161 166;
-      --line: 255 255 255;
-      --line-a: 0.10;
-      --accent: 104 140 255;
-      --accent-ink: 138 166 255;
-      --grad: linear-gradient(100deg, #8a74ff 0%, #5b8cff 48%, #33d0e6 100%);
-      --grad-soft: linear-gradient(140deg, rgb(138 116 255 / 0.16), rgb(51 208 230 / 0.12));
-      --bar: 22 22 24;
-      color-scheme: dark;
-    }
+  html.dark {
+    --canvas: 0 0 0;
+    --surface: 22 22 24;
+    --surface-2: 30 30 33;
+    --ink: 245 245 247;
+    --ink-2: 190 190 196;
+    --ink-3: 161 161 166;
+    --line: 255 255 255;
+    --line-a: 0.10;
+    --accent: 104 140 255;
+    --accent-ink: 138 166 255;
+    --grad: linear-gradient(100deg, #8a74ff 0%, #5b8cff 48%, #33d0e6 100%);
+    --grad-soft: linear-gradient(140deg, rgb(138 116 255 / 0.16), rgb(51 208 230 / 0.12));
+    --bar: 22 22 24;
+    color-scheme: dark;
   }
   @media (max-width: 1023px) {
     :root { --tabbar-h: 76px; }
@@ -238,5 +236,71 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Home hero: everything above the fold, 360x640 up to 1920x1080 (top bar 64px, phone tab bar --tabbar-h). */
+@layer components {
+  .hero-screen {
+    min-height: calc(100vh - 64px - var(--tabbar-h) - env(safe-area-inset-bottom));
+    padding-block: clamp(10px, 2.2vh, 32px);
+  }
+  @supports (height: 100svh) {
+    .hero-screen { min-height: calc(100svh - 64px - var(--tabbar-h) - env(safe-area-inset-bottom)); }
+  }
+  .hero-grid { row-gap: clamp(12px, 2.4vh, 26px); }
+  .hero-title {
+    font-size: clamp(25px, min(7.6vw, 4.6vh), 40px);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin-top: clamp(6px, 1.4vh, 18px);
+  }
+  .hero-sub {
+    font-size: clamp(15px, min(4.2vw, 2.4vh), 18px);
+    line-height: 1.4;
+    margin-top: clamp(4px, 1vh, 12px);
+  }
+  .hero-tiles { gap: clamp(8px, 1.3vh, 14px); }
+  .hero-tile {
+    gap: 6px;
+    padding: clamp(8px, 1.4vh, 14px) 4px;
+    border-radius: 22px;
+    justify-content: center;
+  }
+  .hero-icon {
+    width: clamp(40px, 7vh, 56px);
+    height: clamp(40px, 7vh, 56px);
+    border-radius: 16px;
+  }
+  .hero-tile-name { font-size: 14px; }
+  .hero-tile-price { font-size: 16px; }
+  .hero-unit { font-size: 11px; font-weight: 600; letter-spacing: 0; color: rgb(var(--ink-3)); }
+  .hero-ask { font-size: 14px; }
+  .hero-wa { min-height: clamp(56px, 8.4vh, 64px); }
+  html[data-lang='te'] .hero-title { line-height: 1.3; font-size: clamp(23px, min(6.6vw, 4.1vh), 36px); }
+  html[data-lang='te'] .hero-tile-name { font-size: 13px; }
+  @media (max-height: 700px) and (max-width: 1023px) {
+    .hero-kicker { display: none !important; }
+  }
+  @media (min-width: 640px) {
+    .hero-tile { padding: 18px 10px; gap: 10px; }
+    .hero-icon { width: 60px; height: 60px; border-radius: 18px; }
+    .hero-unit { font-size: 12px; }
+    .hero-tile-name { font-size: 17px; }
+    .hero-tile-price { font-size: 21px; }
+  }
+  @media (min-width: 1024px) {
+    .hero-screen { padding-block: clamp(20px, 4vh, 56px); }
+    .hero-title { font-size: clamp(44px, min(4.6vw, 7.4vh), 76px); line-height: 1.02; letter-spacing: -0.038em; }
+    html[data-lang='te'] .hero-title { font-size: clamp(36px, min(3.6vw, 6vh), 58px); line-height: 1.22; }
+    .hero-sub { font-size: clamp(18px, 1.5vw, 22px); }
+    .hero-tiles { gap: clamp(12px, 1.8vh, 20px); }
+    .hero-tile { min-height: clamp(150px, 22vh, 210px); padding: clamp(16px, 2.4vh, 26px); gap: clamp(12px, 2vh, 20px); border-radius: 28px; justify-content: space-between; }
+    .hero-icon { width: clamp(52px, 8vh, 72px); height: clamp(52px, 8vh, 72px); border-radius: 20px; }
+    .hero-tile-name { font-size: clamp(18px, 1.5vw, 22px); }
+    html[data-lang='te'] .hero-tile-name { font-size: clamp(17px, 1.3vw, 20px); }
+    .hero-tile-price { font-size: clamp(24px, 2.1vw, 32px); }
+    .hero-unit { font-size: 14px; }
+    .hero-ask { font-size: 18px; }
   }
 }

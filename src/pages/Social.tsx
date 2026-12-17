@@ -1,18 +1,37 @@
-import { Clapperboard, Image as ImageIcon, LayoutGrid, Megaphone, Star, Timer } from 'lucide-react'
-import { useLocation, useParams } from 'react-router-dom'
+import { Check, Clapperboard, Image as ImageIcon, LayoutGrid, Megaphone, Star, Timer } from 'lucide-react'
+import { motion } from 'motion/react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ClientTile, SocialClientCard, TestimonialCard, clientHasShots, useTestimonials } from '../components/Clients'
 import { PageHero } from '../components/PageHero'
 import { ShareButton } from '../components/Share'
 import { Reveal, SectionHead, WaButton, useSpotlight } from '../components/ui'
 import { useContent } from '../data/content'
-import type { SmmClient, SocialPackage } from '../data/types'
+import type { Client, SocialPackage } from '../data/types'
 import { useLang } from '../i18n/lang'
-import { BrandIcon } from '../lib/brandIcons'
 import { inr } from '../lib/format'
-import { img } from '../lib/img'
 import { useSeo } from '../seo/useSeo'
 import NotFound from './NotFound'
 
 const ICONS = [Clapperboard, ImageIcon, LayoutGrid, Timer, Megaphone]
+
+export function useWide(q = '(min-width: 1024px)') {
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => {
+    const m = window.matchMedia(q)
+    const f = () => setOn(m.matches)
+    f()
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [q])
+  return on
+}
+
+/** "4 Videos" -> [4, "Videos"] */
+const split = (s: string) => {
+  const m = /^(\d+)\s+(.*)$/.exec(s)
+  return m ? ([Number(m[1]), m[2]] as const) : null
+}
 
 export default function Social() {
   useSeo()
@@ -20,23 +39,71 @@ export default function Social() {
   const c = useContent()
   const { pkg } = useParams()
   const loc = useLocation()
+  const nav = useNavigate()
+  const wide = useWide()
   const fromUi = (loc.state as { ui?: boolean } | null)?.ui
   useSpotlight(pkg && !fromUi ? `pkg-${pkg}` : undefined, [pkg])
-  if (pkg && !c.socialPackages.some((p) => p.id === pkg)) return <NotFound />
+  const pkgs = c.socialPackages
+  const sel = pkgs.find((p) => p.id === pkg) ?? pkgs.find((p) => p.best) ?? pkgs[0]
+  if (pkg && !pkgs.some((p) => p.id === pkg)) return <NotFound />
   return (
     <>
-      <PageHero service="social" title={t('social.title')} sub={t('social.sub')} share={{ path: '/social', title: 'Social Media Management – Dream Team Services', price: `from ${inr(Math.min(...c.socialPackages.map((p) => p.price)))} / month` }} />
-      <section className="container-x">
-        <ul className="mx-auto grid max-w-[1040px] gap-5 md:grid-cols-2">
-          {c.socialPackages.map((p, i) => (
-            <Reveal as="li" key={p.id} delay={i * 0.05} className="h-full">
-              <PackageCard p={p} focus={p.id === pkg} />
-            </Reveal>
-          ))}
-        </ul>
+      <PageHero service="social" title={t('social.title')} sub={t('social.sub')} share={{ path: '/social', title: 'Social Media Management – Dream Team Services', price: `from ${inr(Math.min(...pkgs.map((p) => p.price)))} / month` }} />
+
+      <section className="container-x" aria-label={t('social.pick')}>
+        {wide ? (
+          <ul className="grid grid-cols-4 gap-4 xl:gap-5">
+            {pkgs.map((p, i) => (
+              <Reveal as="li" key={p.id} delay={i * 0.05} className="h-full">
+                <PackageCard p={p} focus={p.id === pkg} />
+              </Reveal>
+            ))}
+          </ul>
+        ) : (
+          <div className="mx-auto max-w-[560px]">
+            <p className="eyebrow mb-3 text-center">{t('social.pick')}</p>
+            <div role="radiogroup" aria-label={t('social.pick')} className="grid grid-cols-4 gap-1 rounded-[22px] bg-surface-2 p-1 hairline">
+              {pkgs.map((p) => {
+                const on = p.id === sel.id
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => nav(`/social/${p.id}`, { replace: true, state: { ui: true } })}
+                    className={`relative flex min-h-[64px] flex-col items-center justify-center rounded-[18px] px-1 text-center transition-colors ${on ? 'text-ink' : 'text-ink-3'}`}
+                    data-testid={`pick-${p.id}`}
+                  >
+                    {on && <motion.span layoutId="social-pick" className="absolute inset-0 rounded-[18px] bg-surface shadow-card" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+                    <PickLabel p={p} />
+                  </button>
+                )
+              })}
+            </div>
+            <div className="mt-4">
+              <PackageCard p={sel} focus={sel.id === pkg} />
+            </div>
+          </div>
+        )}
       </section>
-      <Clients list={c.smmClients} />
+
+      {!wide && <Compare pkgs={pkgs} sel={sel.id} />}
+
+      <Reviews />
+      <Accounts clients={c.clients} />
     </>
+  )
+}
+
+function PickLabel({ p }: { p: SocialPackage }) {
+  const { tr } = useLang()
+  return (
+    <span className="relative flex flex-col items-center">
+      <span className="text-[14px] font-bold leading-tight">{tr(p, 'name')}</span>
+      <span className="mt-0.5 text-[12px] font-semibold tabular-nums opacity-80">{inr(p.price)}</span>
+      {p.best && <Star size={11} fill="currentColor" className="absolute -right-3 -top-1 text-accent" aria-hidden />}
+    </span>
   )
 }
 
@@ -45,26 +112,26 @@ function PackageCard({ p, focus }: { p: SocialPackage; focus: boolean }) {
   const items = lang === 'te' && p.items_te?.length ? p.items_te : p.items
   const best = !!p.best
   return (
-    <article id={`pkg-${p.id}`} className={`relative flex h-full flex-col overflow-hidden rounded-[30px] p-6 sm:p-7 ${best ? 'bg-[#0b0b10] text-white shadow-lift ring-2 ring-[rgb(var(--accent))]' : 'card'} ${focus ? 'spotlight' : ''}`} data-testid={`social-${p.id}`}>
+    <article id={`pkg-${p.id}`} className={`relative flex h-full flex-col overflow-hidden rounded-[30px] p-6 ${best ? 'bg-[#0b0b10] text-white shadow-lift ring-2 ring-[rgb(var(--accent))]' : 'card'} ${focus ? 'spotlight' : ''}`} data-testid={`social-${p.id}`}>
       {best && <div aria-hidden className="absolute -right-32 -top-36 h-96 w-96 rounded-full opacity-60" style={{ background: 'radial-gradient(closest-side, #5b6cf5, rgb(18 181 208 / 0.35) 60%, transparent)' }} />}
       <div className="relative flex min-h-[32px] items-center justify-between gap-2">
         <h2 className="text-[24px] font-bold tracking-[-0.02em]">{tr(p, 'name')}</h2>
         <ShareButton item={{ path: `/social/${p.id}`, title: `${p.name} Social Media Package`, price: `${inr(p.price)} / month` }} variant="icon" className={`shrink-0 ${best ? '!bg-white/15 !text-white' : ''}`} />
       </div>
       {best && (
-        <span className="badge bg-grad relative mt-2 self-start text-white">
+        <span className="badge bg-grad relative mt-1 self-start text-white">
           <Star size={14} fill="currentColor" /> {t('badge.best')}
         </span>
       )}
-      {best && p.badge && <p className="relative mt-2 text-[15px] font-medium text-white/75">{tr(p, 'badge')}</p>}
-      <p className="relative mt-5 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-[44px] font-bold leading-none tabular-nums tracking-[-0.04em]">{inr(p.price)}</span>
+      <p className="relative mt-4 flex flex-wrap items-baseline gap-x-1.5">
+        <span className="text-[42px] font-bold leading-none tabular-nums tracking-[-0.04em]">{inr(p.price)}</span>
         <span className={`text-[16px] font-semibold ${best ? 'text-white/70' : 'text-ink-3'}`}>{t('price.perMonth')}</span>
       </p>
-      <p className={`relative mt-6 text-[13px] font-semibold uppercase tracking-[0.08em] ${best ? 'text-white/60' : 'text-ink-3'}`}>{t('social.includes')}</p>
+      {best && p.badge && <p className="relative mt-2 text-[14px] font-medium text-white/75">{tr(p, 'badge')}</p>}
+      <p className={`relative mt-5 text-[13px] font-semibold uppercase tracking-[0.08em] ${best ? 'text-white/60' : 'text-ink-3'}`}>{t('social.includes')}</p>
       <ul className="relative mt-3 grid gap-2.5">
         {items.map((it, i) => {
-          const m = /^(\d+)\s+(.*)$/.exec(it)
+          const m = split(it)
           const Icon = ICONS[Math.min(i, ICONS.length - 1)]
           return (
             <li key={it} className="flex items-center gap-3">
@@ -73,7 +140,7 @@ function PackageCard({ p, focus }: { p: SocialPackage; focus: boolean }) {
               </span>
               {m ? (
                 <span className="text-[17px] font-medium">
-                  <span className="text-[21px] font-bold tabular-nums">{m[1]}</span> {m[2]}
+                  <span className="text-[22px] font-bold tabular-nums">{m[0]}</span> {m[1]}
                 </span>
               ) : (
                 <span className="text-[15px] font-medium leading-snug">{it}</span>
@@ -82,53 +149,143 @@ function PackageCard({ p, focus }: { p: SocialPackage; focus: boolean }) {
           )
         })}
       </ul>
-      <div className="relative mt-auto flex gap-2 pt-7">
+      <div className="relative mt-auto pt-7">
         <WaButton className="w-full" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want the ${p.name} social media package (${inr(p.price)}/month).`} />
       </div>
     </article>
   )
 }
 
-function Clients({ list }: { list: SmmClient[] }) {
-  const { t } = useLang()
-  const anyLinks = list.some((c) => c.instagram || c.facebook)
+/** Phone: every package side by side, picture + number per row. */
+function Compare({ pkgs, sel }: { pkgs: SocialPackage[]; sel: string }) {
+  const { t, tr, lang } = useLang()
+  const nav = useNavigate()
+  const rows = useMemo(() => {
+    const first = (lang === 'te' && pkgs[0]?.items_te?.length ? pkgs[0].items_te : pkgs[0]?.items) ?? []
+    return first.map((it, i) => ({ i, label: split(it)?.[1] })).filter((r): r is { i: number; label: string } => !!r.label)
+  }, [pkgs, lang])
+  const cols = `minmax(0,1.25fr) repeat(${pkgs.length}, minmax(0,1fr))`
+  const on = (id: string) => (id === sel ? 'bg-[rgb(var(--accent)/0.1)] text-accent-ink' : '')
   return (
-    <section className="container-x pt-20 sm:pt-28">
-      <SectionHead title={t('social.clientsTitle')} sub={t('social.clientsSub')} align="center" />
-      <p className="mb-8 text-center">
-        <span className="text-grad text-[64px] font-bold leading-none tracking-[-0.04em] tabular-nums">{list.length}</span>
-      </p>
-      <ul className="mx-auto flex max-w-[1040px] flex-wrap justify-center gap-2.5">
-        {list.map((c, i) => (
-          <Reveal as="li" key={c.id} delay={Math.min(i * 0.015, 0.3)} y={8}>
-            <ClientPill c={c} />
-          </Reveal>
-        ))}
-      </ul>
-      {!anyLinks && <p className="mt-6 text-center text-[15px] font-medium text-ink-3">{t('social.linksSoon')}</p>}
+    <section className="container-x pt-10" aria-labelledby="cmp">
+      <Reveal className="card mx-auto max-w-[560px] overflow-hidden p-2 sm:p-3">
+        <h2 id="cmp" className="px-3 pb-2 pt-3 text-[20px] font-bold tracking-[-0.02em]">
+          {t('social.compare')}
+        </h2>
+        <div role="table" aria-labelledby="cmp" className="text-center">
+          <div role="row" className="grid items-end gap-1" style={{ gridTemplateColumns: cols }}>
+            <span role="columnheader" className="text-left">
+              <span className="sr-only">{t('social.includes')}</span>
+            </span>
+            {pkgs.map((p) => (
+              <span role="columnheader" key={p.id} className={`rounded-t-[16px] ${on(p.id)}`}>
+                <button type="button" onClick={() => nav(`/social/${p.id}`, { replace: true, state: { ui: true } })} className="press flex min-h-[56px] w-full flex-col items-center justify-end px-0.5 pb-2 pt-2">
+                  <span className="text-[13px] font-bold leading-tight">{tr(p, 'name')}</span>
+                  <span className="mt-0.5 text-[12px] font-semibold tabular-nums text-ink-2">{inr(p.price)}</span>
+                </button>
+              </span>
+            ))}
+          </div>
+          {rows.map((r) => {
+            const Icon = ICONS[Math.min(r.i, ICONS.length - 1)]
+            return (
+              <div role="row" key={r.i} className="grid items-stretch gap-1 border-t border-[rgb(var(--line)/var(--line-a))]" style={{ gridTemplateColumns: cols }}>
+                <span role="rowheader" className="flex min-h-[52px] items-center gap-2 pl-2 text-left text-[13px] font-semibold leading-tight text-ink-2">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-ink">
+                    <Icon size={16} aria-hidden />
+                  </span>
+                  <span className="min-w-0 break-words">{r.label}</span>
+                </span>
+                {pkgs.map((p) => (
+                  <span role="cell" key={p.id} className={`grid min-h-[52px] place-items-center text-[20px] font-bold tabular-nums ${on(p.id)}`}>
+                    {split(p.items[r.i] ?? '')?.[0] ?? '–'}
+                  </span>
+                ))}
+              </div>
+            )
+          })}
+          <div role="row" className="grid items-stretch gap-1 border-t border-[rgb(var(--line)/var(--line-a))]" style={{ gridTemplateColumns: cols }}>
+            <span role="rowheader" className="flex min-h-[52px] items-center gap-2 pl-2 text-left text-[13px] font-semibold leading-tight text-ink-2">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-ink">
+                <Megaphone size={16} aria-hidden />
+              </span>
+              {t('social.metaAds')}
+            </span>
+            {pkgs.map((p) => (
+              <span role="cell" key={p.id} className={`grid min-h-[52px] place-items-center rounded-b-[16px] ${on(p.id) || 'text-[#0b8045] dark:text-[#4ade80]'}`}>
+                <Check size={20} strokeWidth={3} aria-label="✓" />
+              </span>
+            ))}
+          </div>
+        </div>
+      </Reveal>
     </section>
   )
 }
 
-function ClientPill({ c }: { c: SmmClient }) {
-  const initials = c.name.replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
-  const link = c.instagram || c.facebook
-  const inner = (
-    <>
-      <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2 text-[13px] font-bold text-ink-2">
-        {c.logoUrl ? <img src={img(c.logoUrl, 96)} alt="" width={36} height={36} loading="lazy" className="h-full w-full object-cover" /> : initials}
-      </span>
-      <span className="text-[16px] font-semibold">{c.name}</span>
-      {c.instagram && <BrandIcon name="instagram" size={18} brandColor />}
-      {!c.instagram && c.facebook && <BrandIcon name="facebook" size={18} brandColor />}
-    </>
+export function Reviews({ className = 'pt-20 sm:pt-28' }: { className?: string }) {
+  const { t } = useLang()
+  const list = useTestimonials()
+  if (!list.length) return null
+  return (
+    <section className={`container-x ${className}`} aria-labelledby="reviews">
+      <SectionHead title={<span id="reviews">{t('reviews.title')}</span>} sub={t('reviews.sub')} />
+      <ul className={`no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 sm:mx-0 sm:px-0 ${list.length === 1 ? 'justify-center sm:justify-start' : ''}`}>
+        {list.map(({ t: item, client }) => (
+          <li key={item.id} className="w-[74%] max-w-[300px] shrink-0 snap-start sm:w-[280px]">
+            <TestimonialCard item={item} client={client} />
+          </li>
+        ))}
+      </ul>
+    </section>
   )
-  const cls = 'flex min-h-[52px] items-center gap-3 rounded-full bg-surface py-1.5 pl-1.5 pr-5 shadow-card hairline'
-  return link ? (
-    <a href={link} target="_blank" rel="noopener noreferrer" className={`press ${cls} hover:shadow-lift`}>
-      {inner}
-    </a>
-  ) : (
-    <div className={cls}>{inner}</div>
+}
+
+const socialRank = (a: Client, b: Client) => (clientHasShots(b) ? 1 : 0) - (clientHasShots(a) ? 1 : 0) || b.social.length - a.social.length || a.order - b.order
+
+function Accounts({ clients }: { clients: Client[] }) {
+  const { t } = useLang()
+  const smm = clients.filter((c) => c.services.includes('social'))
+  const linked = smm.filter((c) => c.social.length).sort(socialRank)
+  const rest = smm.filter((c) => !c.social.length)
+  return (
+    <>
+      {linked.length > 0 && (
+        <section id="accounts" className="container-x pt-20 sm:pt-28" aria-labelledby="acc">
+          <SectionHead title={<span id="acc">{t('social.accountsTitle')}</span>} sub={t('social.accountsSub')} />
+          <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {linked.map((c, i) => (
+              <Reveal as="li" key={c.slug} delay={Math.min(i * 0.04, 0.2)}>
+                <SocialClientCard c={c} />
+              </Reveal>
+            ))}
+          </ul>
+        </section>
+      )}
+      {rest.length > 0 && (
+        <section className="container-x pt-16 sm:pt-20" aria-labelledby="more-smm">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <h2 id="more-smm" className="text-[26px] font-bold tracking-[-0.02em] sm:text-[32px]">
+              {linked.length ? t('social.moreClients') : t('social.accountsTitle')}
+            </h2>
+            <p className="text-[15px] font-semibold text-ink-3">
+              <span className="text-grad text-[28px] font-bold tabular-nums">{smm.length}</span> {t('clients.count')}
+            </p>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {rest.map((c) => (
+              <li key={c.slug}>
+                <ClientTile c={c} />
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 text-center">
+            <Link to="/clients?s=social" className="btn-ghost">
+              {t('clients.title')}
+            </Link>
+          </p>
+        </section>
+      )}
+    </>
   )
 }
