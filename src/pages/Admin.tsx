@@ -5,7 +5,7 @@ import { bundled } from '../data/content'
 import { adminEmails, col, COLLECTIONS, firebaseEnabled, getAuthMod, getDb, type CollectionName } from '../lib/firebase'
 import { img } from '../lib/img'
 
-type FieldType = 'text' | 'textarea' | 'number' | 'bool' | 'select' | 'image' | 'list' | 'url'
+type FieldType = 'text' | 'textarea' | 'number' | 'bool' | 'select' | 'image' | 'list' | 'url' | 'multiselect' | 'social' | 'testimonials'
 interface Field {
   key: string
   label: string
@@ -56,17 +56,25 @@ const SCHEMAS: Partial<Record<CollectionName, Schema>> = {
       { key: 'client', label: 'Client name', type: 'text' },
     ],
   },
-  smmClients: {
-    title: 'Social media clients',
-    idKey: 'id',
+  clients: {
+    title: 'Clients',
+    idKey: 'slug',
     titleKey: 'name',
     fields: [
-      { key: 'id', label: 'ID (e.g. lk-chemicals)', type: 'text', required: true },
+      { key: 'slug', label: 'Slug (URL name, e.g. jemini-tiffins)', type: 'text', required: true },
       { key: 'name', label: 'Business name', type: 'text', required: true },
-      { key: 'instagram', label: 'Instagram link', type: 'url' },
-      { key: 'facebook', label: 'Facebook link', type: 'url' },
+      { key: 'name_te', label: 'Business name (Telugu, optional)', type: 'text' },
+      { key: 'kind', label: 'Business type (English, e.g. Tiffin centre)', type: 'text' },
+      { key: 'kind_te', label: 'Business type (Telugu)', type: 'text' },
+      { key: 'city', label: 'City (English)', type: 'text' },
+      { key: 'city_te', label: 'City (Telugu)', type: 'text' },
       { key: 'logoUrl', label: 'Logo', type: 'image' },
-      { key: 'shotUrl', label: 'Profile screenshot', type: 'image' },
+      { key: 'services', label: 'What we did for them', type: 'multiselect', options: ['websites', 'social', 'ads', 'software', 'design'] },
+      { key: 'websites', label: 'Websites we built (website slugs, one per line)', type: 'list', hint: `Website slugs: ${bundled.websites.map((w) => w.slug).join(', ')}` },
+      { key: 'software', label: 'Software (software slugs, one per line)', type: 'list', hint: `Software slugs: ${bundled.software.map((w) => w.slug).join(', ')}` },
+      { key: 'social', label: 'Social accounts we manage', type: 'social' },
+      { key: 'testimonials', label: 'Video testimonials', type: 'testimonials' },
+      { key: 'aliases', label: 'Other slugs (old links, one per line)', type: 'list' },
     ],
   },
   adPackages: {
@@ -140,6 +148,14 @@ const SCHEMAS: Partial<Record<CollectionName, Schema>> = {
   },
 }
 const TABS = Object.keys(SCHEMAS) as CollectionName[]
+
+/** Firestore rejects undefined anywhere in a document: drop it at every depth. */
+function deepClean(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(deepClean)
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype)
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined).map(([k, x]) => [k, deepClean(x)]))
+  return v
+}
 
 type Row = Record<string, unknown> & { order: number; active: boolean }
 
@@ -305,7 +321,7 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
 
   const write = async (id: string, data: Record<string, unknown>) => {
     const { db, fs } = await getDb()
-    const clean = Object.fromEntries(Object.entries(data).filter(([k, v]) => k !== '_id' && v !== undefined))
+    const clean = deepClean(Object.fromEntries(Object.entries(data).filter(([k, v]) => k !== '_id' && v !== undefined))) as Record<string, unknown>
     await fs.setDoc(fs.doc(db, col(name), id), { ...clean, updatedAt: fs.serverTimestamp() })
   }
   const run = async (fn: () => Promise<void>, ok = 'Saved') => {
@@ -418,13 +434,13 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
   )
 }
 
-const defined = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
+const defined = (o: Record<string, unknown>) => deepClean(o) as Record<string, unknown>
 
 /** Writes the bundled data.json into every pf_* collection. Idempotent: doc ids are the slugs/ids. */
 export async function importStarterData() {
   const { db, fs } = await getDb()
   const all = bundled as unknown as Record<string, Record<string, unknown>[]>
-  const idKey = (c: CollectionName) => (c === 'websites' || c === 'software' ? 'slug' : 'id')
+  const idKey = (c: CollectionName) => (c === 'websites' || c === 'software' || c === 'clients' ? 'slug' : 'id')
   let n = 0
   for (const c of COLLECTIONS) {
     const list = all[c] ?? []
@@ -531,6 +547,23 @@ function FieldInput({ f, value, onChange, disabled }: { f: Field; value: unknown
       </label>
     )
   const id = `f-${f.key}`
+  if (f.type === 'multiselect') {
+    const cur = Array.isArray(value) ? (value as string[]) : []
+    return (
+      <fieldset>
+        <legend className="text-[14px] font-semibold text-ink-2">{f.label}</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {(f.options ?? []).map((o) => (
+            <label key={o} className={`chip cursor-pointer ${cur.includes(o) ? 'bg-ink text-canvas' : 'bg-surface-2 text-ink-2'}`}>
+              <input type="checkbox" className="sr-only" checked={cur.includes(o)} onChange={(e) => onChange(e.target.checked ? [...cur, o] : cur.filter((x) => x !== o))} /> {o}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    )
+  }
+  if (f.type === 'social') return <SocialListInput label={f.label} value={value} onChange={onChange} />
+  if (f.type === 'testimonials') return <TestimonialListInput label={f.label} value={value} onChange={onChange} />
   return (
     <div>
       <label htmlFor={id} className="text-[14px] font-semibold text-ink-2">
@@ -583,15 +616,121 @@ function FieldInput({ f, value, onChange, disabled }: { f: Field; value: unknown
   )
 }
 
-async function uploadToCloudinary(file: File): Promise<string> {
+type Obj = Record<string, string>
+const asList = (v: unknown): Obj[] => (Array.isArray(v) ? (v as Obj[]) : [])
+
+function ListShell({ label, children, onAdd, addLabel }: { label: string; children: React.ReactNode; onAdd: () => void; addLabel: string }) {
+  return (
+    <fieldset className="rounded-[20px] bg-surface-2/60 p-4 hairline">
+      <legend className="px-1 text-[14px] font-semibold text-ink-2">{label}</legend>
+      <div className="grid gap-3">{children}</div>
+      <button type="button" onClick={onAdd} className="btn-ghost mt-3 min-h-[40px] px-4 text-[14px]">
+        <Plus size={16} /> {addLabel}
+      </button>
+    </fieldset>
+  )
+}
+
+function SubRow({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
+  return (
+    <div className="relative grid gap-2 rounded-[16px] bg-surface p-3 pr-14 shadow-card">
+      {children}
+      <button type="button" onClick={onRemove} aria-label="Remove" className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-full bg-surface-2">
+        <Trash2 size={16} />
+      </button>
+    </div>
+  )
+}
+
+const subInput = 'w-full rounded-[12px] bg-surface-2 px-3 py-2.5 text-[15px] outline-none ring-1 ring-[rgb(var(--line)/0.1)] focus:ring-2 focus:ring-[rgb(var(--accent))]'
+
+function SocialListInput({ label, value, onChange }: { label: string; value: unknown; onChange: (v: unknown) => void }) {
+  const list = asList(value)
+  const set = (i: number, k: string, v: string) => onChange(list.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
+  return (
+    <ListShell label={label} addLabel="Add account" onAdd={() => onChange([...list, { platform: 'instagram', url: '' }])}>
+      {list.map((x, i) => (
+        <SubRow key={i} onRemove={() => onChange(list.filter((_, j) => j !== i))}>
+          <select className={subInput} value={x.platform ?? 'instagram'} onChange={(e) => set(i, 'platform', e.target.value)} aria-label="Platform">
+            <option value="instagram">Instagram</option>
+            <option value="facebook">Facebook</option>
+            <option value="youtube">YouTube</option>
+          </select>
+          <input className={subInput} type="url" placeholder="Profile link https://…" value={x.url ?? ''} onChange={(e) => set(i, 'url', e.target.value)} aria-label="Profile link" />
+          <input className={subInput} placeholder="Handle, e.g. @jeminitiffins (optional)" value={x.handle ?? ''} onChange={(e) => set(i, 'handle', e.target.value)} aria-label="Handle" />
+          <UrlUpload label="Laptop screenshot" value={x.shotDesktop ?? ''} onChange={(v) => set(i, 'shotDesktop', v)} kind="image" />
+          <UrlUpload label="Phone screenshot" value={x.shotMobile ?? ''} onChange={(v) => set(i, 'shotMobile', v)} kind="image" />
+        </SubRow>
+      ))}
+    </ListShell>
+  )
+}
+
+function TestimonialListInput({ label, value, onChange }: { label: string; value: unknown; onChange: (v: unknown) => void }) {
+  const list = asList(value)
+  const set = (i: number, k: string, v: string) => onChange(list.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
+  return (
+    <ListShell label={label} addLabel="Add video testimonial" onAdd={() => onChange([...list, { id: `review-${Date.now().toString(36)}`, title: '', videoUrl: '', lang: 'te' }])}>
+      {list.map((x, i) => (
+        <SubRow key={i} onRemove={() => onChange(list.filter((_, j) => j !== i))}>
+          <UrlUpload label="Video (mp4) *" value={x.videoUrl ?? ''} onChange={(v) => set(i, 'videoUrl', v)} kind="video" />
+          <UrlUpload label="Poster image (empty = frame from the video)" value={x.poster ?? ''} onChange={(v) => set(i, 'poster', v)} kind="image" />
+          <input className={subInput} placeholder="Title (English) *" value={x.title ?? ''} onChange={(e) => set(i, 'title', e.target.value)} aria-label="Title" />
+          <input className={subInput} placeholder="Title (Telugu)" value={x.title_te ?? ''} onChange={(e) => set(i, 'title_te', e.target.value)} aria-label="Title Telugu" />
+          <input className={subInput} placeholder="Person, e.g. Kiran Kumar" value={x.person ?? ''} onChange={(e) => set(i, 'person', e.target.value)} aria-label="Person" />
+          <input className={subInput} placeholder="Role, e.g. Owner, Jemini Tiffins, Kakinada" value={x.role ?? ''} onChange={(e) => set(i, 'role', e.target.value)} aria-label="Role" />
+          <input className={subInput} placeholder="Role (Telugu)" value={x.role_te ?? ''} onChange={(e) => set(i, 'role_te', e.target.value)} aria-label="Role Telugu" />
+          <select className={subInput} value={x.lang ?? 'te'} onChange={(e) => set(i, 'lang', e.target.value)} aria-label="Language">
+            <option value="te">Telugu</option>
+            <option value="en">English</option>
+            <option value="hi">Hindi</option>
+          </select>
+        </SubRow>
+      ))}
+    </ListShell>
+  )
+}
+
+function UrlUpload({ label, value, onChange, kind }: { label: string; value: string; onChange: (v: string) => void; kind: 'image' | 'video' }) {
+  const [up, setUp] = useState('')
+  return (
+    <div>
+      <p className="text-[13px] font-semibold text-ink-3">{label}</p>
+      <div className="mt-1 flex items-center gap-2">
+        <input className={subInput} type="url" placeholder="https://res.cloudinary.com/…" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} />
+        <label className="btn-ghost min-h-[42px] shrink-0 cursor-pointer px-3 text-[13px]">
+          <ImagePlus size={15} /> {up || 'Upload'}
+          <input
+            type="file"
+            accept={kind === 'video' ? 'video/mp4,video/*' : 'image/*'}
+            className="sr-only"
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              if (!file) return
+              setUp('Uploading…')
+              try {
+                onChange(await uploadToCloudinary(file, kind))
+                setUp('Uploaded')
+              } catch (err) {
+                setUp(`Failed: ${(err as Error).message}`)
+              }
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  )
+}
+
+async function uploadToCloudinary(file: File, kind: 'image' | 'video' = 'image'): Promise<string> {
   const cloud = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string | undefined
   const preset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string | undefined
   if (!cloud || !preset) throw new Error('Cloudinary not configured')
   const body = new FormData()
   body.append('file', file)
   body.append('upload_preset', preset)
-  body.append('folder', 'dts-portfolio/uploads')
-  const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: 'POST', body })
+  body.append('folder', kind === 'video' ? 'dts-portfolio/reviews' : 'dts-portfolio/uploads')
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/${kind}/upload`, { method: 'POST', body })
   const j = (await r.json()) as { secure_url?: string; error?: { message: string } }
   if (!r.ok || !j.secure_url) throw new Error(j.error?.message || `HTTP ${r.status}`)
   return j.secure_url
