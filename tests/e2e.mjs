@@ -113,13 +113,13 @@ async function run(engineName, engine) {
     const page = await ctx.newPage()
     await page.goto(BASE + '/')
     await page.getByRole('radio', { name: 'తెలుగు' }).click()
-    await page.getByRole('heading', { name: 'మీకు ఏం కావాలి?' }).waitFor()
+    await page.getByRole('heading', { name: 'మీ బిజినెస్‌ని ఆన్‌లైన్‌లో పెంచుతాం' }).waitFor()
     assert.equal(await page.evaluate(() => localStorage.getItem('dts.lang')), 'te')
     await page.reload()
-    await page.getByRole('heading', { name: 'మీకు ఏం కావాలి?' }).waitFor()
+    await page.getByRole('heading', { name: 'మీ బిజినెస్‌ని ఆన్‌లైన్‌లో పెంచుతాం' }).waitFor()
     assert.equal(await page.evaluate(() => document.documentElement.lang), 'te')
     await page.getByRole('radio', { name: 'EN' }).click()
-    await page.getByRole('heading', { name: 'What do you need?' }).waitFor()
+    await page.getByRole('heading', { name: 'We grow your business online' }).waitFor()
     ok(`${engineName}: language toggle + remembered`)
     await ctx.close()
   }
@@ -167,6 +167,84 @@ async function run(engineName, engine) {
     const x2 = await rail.evaluate((e) => e.scrollLeft)
     assert.notEqual(x2, x1, 'resumes after touch')
     ok(`${engineName}: carousel auto-advance + resume after touch`)
+    await ctx.close()
+  }
+
+  // 7. Light theme by default (even when the phone is in dark mode), toggle remembered
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+    await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
+    const page = await ctx.newPage()
+    await page.goto(BASE + '/')
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), false, 'first visit must be light')
+    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    assert.equal(bg, 'rgb(251, 251, 253)')
+    await page.getByTestId('theme-toggle').click()
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'))
+    await page.reload()
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), true, 'dark remembered')
+    await page.getByTestId('theme-toggle').click()
+    assert.equal(await page.evaluate(() => localStorage.getItem('dts.theme')), 'light')
+    ok(`${engineName}: light by default, theme toggle remembered`)
+    await ctx.close()
+  }
+
+  // 8. Clients: tab, filter, profile, share, testimonial video plays with sound on tap
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+    await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
+    const page = await ctx.newPage()
+    await page.goto(BASE + '/')
+    await page.getByRole('navigation', { name: 'Tabs' }).getByRole('link', { name: 'Clients' }).click()
+    await page.waitForURL('**/clients')
+    await page.getByTestId('client-filter-social').click()
+    await page.waitForURL('**/clients?s=social')
+    await page.waitForTimeout(500)
+    const n = (await page.getByTestId('client-card').count()) + (await page.getByTestId('client-tile').count())
+    assert.equal(n, 28, `social clients ${n}`)
+    ok(`${engineName}: /clients filter Social media -> 28`)
+
+    await page.goto(BASE + '/clients/jemini-tiffins')
+    assert.equal((await page.getByTestId('client-name').textContent()).trim(), 'Jemini Tiffins')
+    assert.ok(await page.locator('a[href="/websites/p/jemini-foods"]').count(), 'links the Jemini website')
+    await page.locator('[data-share="/clients/jemini-tiffins"]').first().click()
+    // phones use Web Share when present; headless has none -> our sheet
+    const wa = await page.getByTestId('share-wa').getAttribute('href')
+    assert.ok(decodeURIComponent(wa).includes(`${BASE}/clients/jemini-tiffins`))
+    await page.keyboard.press('Escape')
+    ok(`${engineName}: client profile + share link`)
+
+    const v = page.locator('[data-testid="testimonial"] video').first()
+    assert.equal(await v.getAttribute('preload'), 'none')
+    assert.equal(await v.evaluate((e) => e.autoplay || !e.paused), false, 'no autoplay')
+    await page.getByTestId('testimonial-play').first().click()
+    const r = await page.waitForFunction(() => {
+      const e = document.querySelector('[data-testid="testimonial"] video')
+      return e && (e.currentTime > 0.3 || e.error) ? { t: e.currentTime, muted: e.muted, err: e.error && e.error.code } : null
+    }, null, { timeout: 25000 }).then((h) => h.jsonValue())
+    if (r.err) console.log(`  note ${engineName}: video error code ${r.err} (codec support of this headless build)`)
+    else {
+      assert.equal(r.muted, false, 'plays with sound')
+      ok(`${engineName}: testimonial plays with sound after tap (t=${r.t.toFixed(1)}s)`)
+    }
+    await ctx.close()
+  }
+
+  // 9. Social: package picker on phones updates URL; accounts + reviews render
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+    await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
+    const page = await ctx.newPage()
+    await page.goto(BASE + '/social')
+    await page.getByTestId('pick-ultra-pro').click()
+    await page.waitForURL('**/social/ultra-pro')
+    await page.locator('#pkg-ultra-pro').waitFor()
+    assert.match(await page.locator('#pkg-ultra-pro').textContent(), /₹30,000/)
+    assert.ok((await page.getByTestId('social-account').count()) >= 1, 'accounts we manage')
+    assert.ok((await page.getByTestId('testimonial').count()) >= 1, 'client reviews strip')
+    const href = await page.getByTestId('open-profile').first().getAttribute('href')
+    assert.match(href, /^https:\/\/(www\.)?(instagram|facebook|youtube)\.com\//)
+    ok(`${engineName}: /social picker, accounts, reviews`)
     await ctx.close()
   }
   await browser.close()

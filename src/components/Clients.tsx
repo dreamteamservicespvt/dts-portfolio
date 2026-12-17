@@ -110,26 +110,26 @@ export function TestimonialCard({ item, client, className = '' }: { item: Testim
         {!started && (
           <button type="button" onClick={start} className="group absolute inset-0 flex flex-col justify-end text-left text-white" aria-label={`${t('reviews.play')}: ${item.person ?? tr(item, 'title')}`} data-testid="testimonial-play">
             {poster ? <img src={poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" /> : <span className="bg-grad absolute inset-0" />}
-            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/0" />
+            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/0 to-black/0" />
             <span className="absolute left-1/2 top-1/2 grid h-[76px] w-[76px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-[#0b0b10] shadow-[0_18px_40px_-10px_rgb(0_0_0/0.6)] transition-transform duration-300 group-hover:scale-105 group-active:scale-95">
               <Play size={32} fill="currentColor" className="ml-1" aria-hidden />
             </span>
-            <span className="relative p-5">
-              {item.lang === 'te' && <span className="badge mb-2 bg-white/20 text-white backdrop-blur">తెలుగు</span>}
-              {item.person && <span className="block text-[19px] font-bold leading-tight">{item.person}</span>}
-              {(item.role || item.role_te) && <span className="mt-0.5 block text-[14px] font-medium leading-snug text-white/80">{tr(item, 'role')}</span>}
-              <span className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-white/75">{t('reviews.tapSound')}</span>
-            </span>
+            <span className="relative mb-4 self-center rounded-full bg-black/55 px-3.5 py-1.5 text-[13px] font-semibold text-white backdrop-blur">{t('reviews.tapSound')}</span>
           </button>
         )}
       </div>
-      {client && (
-        <figcaption className="mt-3">
-          <Link to={`/clients/${client.slug}`} className="press inline-flex min-h-[44px] items-center gap-1 text-[15px] font-semibold text-accent-ink" lang={lang}>
+      <figcaption className="mt-3 px-1">
+        <span className="flex flex-wrap items-center gap-2">
+          {item.person && <span className="text-[18px] font-bold leading-tight tracking-[-0.01em]">{item.person}</span>}
+          {item.lang === 'te' && <span className="badge bg-surface-2 py-0.5 text-[12px] text-ink-2">తెలుగు</span>}
+        </span>
+        {(item.role || item.role_te) && <span className="mt-0.5 block text-[14px] font-medium leading-snug text-ink-3">{tr(item, 'role')}</span>}
+        {client && (
+          <Link to={`/clients/${client.slug}`} className="press -ml-1 mt-1 inline-flex min-h-[44px] items-center gap-1 px-1 text-[15px] font-semibold text-accent-ink" lang={lang}>
             {client.name} · {t('reviews.viewClient')} <ChevronRight size={17} />
           </Link>
-        </figcaption>
-      )}
+        )}
+      </figcaption>
     </figure>
   )
 }
@@ -282,7 +282,7 @@ export function SocialClientCard({ c, showClientLink = true }: { c: Client; show
 
 /** Small honest tile for clients whose pages we run but have no screenshot/link yet. */
 export function ClientTile({ c }: { c: Client }) {
-  const { tr } = useLang()
+  const { t, tr } = useLang()
   return (
     <Link to={`/clients/${c.slug}`} className="press flex min-h-[64px] items-center gap-3 rounded-[20px] bg-surface p-2.5 pr-4 shadow-card hairline hover:shadow-lift" data-testid="client-tile">
       <ClientLogo site={c} size={44} />
@@ -290,11 +290,18 @@ export function ClientTile({ c }: { c: Client }) {
         <span className="block truncate text-[16px] font-semibold leading-tight">{c.name}</span>
         {(c.kind || c.kind_te) && <span className="block truncate text-[13px] font-medium text-ink-3">{tr(c, 'kind')}</span>}
       </span>
-      <span className="flex shrink-0 gap-1">
-        {sortedSocial(c).map((s) => (
-          <BrandIcon key={s.platform} name={s.platform} size={16} brandColor />
-        ))}
+      <span className="flex shrink-0 -space-x-1.5" aria-label={c.services.map((s) => t(SVC_KEY[s])).join(', ')}>
+        {SERVICE_IDS.filter((s) => c.services.includes(s)).map((s) => {
+          const look = lookFor(s)
+          const Icon = look.icon
+          return (
+            <span key={s} className="grid h-7 w-7 place-items-center rounded-full text-white ring-2 ring-surface" style={{ background: look.tone }} title={t(SVC_KEY[s])}>
+              <Icon size={14} aria-hidden />
+            </span>
+          )
+        })}
       </span>
+      <ChevronRight size={18} className="shrink-0 text-ink-3" aria-hidden />
     </Link>
   )
 }

@@ -9,7 +9,7 @@ const BASE = process.env.BASE || 'http://localhost:4173'
 const quick = process.argv.includes('--quick')
 const c = buildContent(JSON.parse(readFileSync('src/data/data.json', 'utf8')), JSON.parse(readFileSync('src/data/te.json', 'utf8')), JSON.parse(readFileSync('src/data/social-links.json', 'utf8')))
 const all = [...routeList(c).map((r) => r.path), '/admin', '/does-not-exist']
-const shotRoutes = ['/', '/ads', '/ads/30-sec', '/websites', '/websites/health', '/websites/p/indus-crop-care', '/websites/p/rebuild-womens', '/software', '/software/school', '/social', '/social/plus', '/design', '/offers', '/offers/branding-kit', '/admin', '/does-not-exist']
+const shotRoutes = ['/', '/ads', '/ads/30-sec', '/websites', '/websites/health', '/websites/p/indus-crop-care', '/websites/p/rebuild-womens', '/software', '/software/school', '/social', '/social/plus', '/clients', '/clients/jemini-tiffins', '/clients/standard-elevators', '/clients/lk-chemicals', '/design', '/offers', '/offers/branding-kit', '/admin', '/does-not-exist']
 const widths = quick ? [390, 1440] : [360, 390, 430, 768, 1440]
 const only = (process.argv.find((a) => a.startsWith('--engine=')) || '').split('=')[1]
 const engines = (quick ? [['chromium', chromium]] : [['chromium', chromium], ['webkit', webkit]]).filter(([n]) => !only || n === only)
@@ -53,7 +53,10 @@ for (const [ename, engine] of engines) {
   for (const scheme of schemes) {
     for (const w of widths) {
       const ctx = await browser.newContext({ viewport: { width: w, height: w < 768 ? 844 : 900 }, colorScheme: scheme, deviceScaleFactor: 1, isMobile: ename === 'chromium' && w < 768, hasTouch: w < 768 })
-      await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
+      await ctx.addInitScript((sc) => {
+        sessionStorage.setItem('dts.intro', '1')
+        localStorage.setItem('dts.theme', sc)
+      }, scheme)
       const page = await ctx.newPage()
       const routes = quick || ename === 'webkit' || scheme === 'dark' || (w !== 360 && w !== 1440) ? shotRoutes : all
       for (const route of routes) {

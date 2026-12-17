@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowUpRight, ChevronRight, MapPin } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ClientCard, SERVICE_IDS, ServiceChips, SocialClientCard, TestimonialCard, clientHasShots } from '../components/Clients'
+import { ClientCard, ClientTile, SERVICE_IDS, ServiceChips, SocialClientCard, TestimonialCard, clientHasShots } from '../components/Clients'
 import { ClientLogo } from '../components/Media'
 import { PageHero } from '../components/PageHero'
 import { ShareButton } from '../components/Share'
@@ -13,6 +13,7 @@ import type { Client, ServiceId } from '../data/types'
 import { useLang } from '../i18n/lang'
 import { dict, type StringKey } from '../i18n/strings'
 import { lookFor } from '../lib/services'
+import { hasAsset, shotPath } from '../lib/img'
 import { useSeo } from '../seo/useSeo'
 import NotFound from './NotFound'
 
@@ -36,6 +37,10 @@ function ClientList() {
   const all = useMemo(() => rankClients(c.clients), [c.clients])
   const filters = [...SERVICE_IDS.filter((s) => c.clients.some((x) => x.services.includes(s))), ...(c.clients.some((x) => x.testimonials.length) ? (['reviews'] as const) : [])]
   const list = f === 'reviews' ? all.filter((x) => x.testimonials.length) : f ? all.filter((x) => x.services.includes(f as ServiceId)) : all
+  // clients with a picture (review video, website or profile screenshot) get a big card; the rest a compact row
+  const pictured = (x: Client) => x.testimonials.length > 0 || clientHasShots(x) || x.websites.some((w) => hasAsset(shotPath(w, 'desktop')))
+  const rich = list.filter(pictured)
+  const plain = list.filter((x) => !pictured(x))
   return (
     <>
       <PageHero service="clients" title={t('clients.title')} sub={t('clients.sub')} share={{ path: '/clients', title: `${c.clients.length} businesses we work for – Dream Team Services` }} />
@@ -58,13 +63,26 @@ function ClientList() {
           })}
         </div>
         {list.length ? (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5" id="client-grid">
-            {list.map((x, i) => (
-              <Reveal as="li" key={x.slug} delay={Math.min(i * 0.03, 0.24)}>
-                <ClientCard c={x} websites={c.websites} />
-              </Reveal>
-            ))}
-          </ul>
+          <div id="client-grid">
+            {rich.length > 0 && (
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+                {rich.map((x, i) => (
+                  <Reveal as="li" key={x.slug} delay={Math.min(i * 0.03, 0.24)}>
+                    <ClientCard c={x} websites={c.websites} />
+                  </Reveal>
+                ))}
+              </ul>
+            )}
+            {plain.length > 0 && (
+              <ul className={`grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3 ${rich.length ? 'mt-8' : ''}`}>
+                {plain.map((x) => (
+                  <li key={x.slug}>
+                    <ClientTile c={x} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         ) : (
           <p className="py-16 text-center text-ink-3">{t('clients.empty')}</p>
         )}
@@ -132,7 +150,7 @@ function ClientProfile({ slug }: { slug: string }) {
       {sites.length > 0 && (
         <section className="container-x pt-16 sm:pt-24" aria-labelledby="c-web">
           <SectionHead title={<span id="c-web">{t('clients.websites')}</span>} />
-          <ul className="grid gap-5 md:grid-cols-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
             {sites.map((w) => (
               <li key={w.slug}>
                 <WebsiteCard site={w} />
@@ -154,7 +172,7 @@ function ClientProfile({ slug }: { slug: string }) {
       {soft.length > 0 && (
         <section className="container-x pt-16 sm:pt-24" aria-labelledby="c-soft">
           <SectionHead title={<span id="c-soft">{t('clients.software')}</span>} />
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
             {soft.map((s) => (
               <li key={s.slug}>
                 <Link to={`/software/${s.slug}`} className="card press flex items-center justify-between gap-4 p-6">

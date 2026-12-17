@@ -164,7 +164,7 @@ function Compare({ pkgs, sel }: { pkgs: SocialPackage[]; sel: string }) {
     const first = (lang === 'te' && pkgs[0]?.items_te?.length ? pkgs[0].items_te : pkgs[0]?.items) ?? []
     return first.map((it, i) => ({ i, label: split(it)?.[1] })).filter((r): r is { i: number; label: string } => !!r.label)
   }, [pkgs, lang])
-  const cols = `minmax(0,1.25fr) repeat(${pkgs.length}, minmax(0,1fr))`
+  const cols = `minmax(0,1.15fr) repeat(${pkgs.length}, minmax(0,1fr))`
   const on = (id: string) => (id === sel ? 'bg-[rgb(var(--accent)/0.1)] text-accent-ink' : '')
   return (
     <section className="container-x pt-10" aria-labelledby="cmp">
@@ -190,14 +190,14 @@ function Compare({ pkgs, sel }: { pkgs: SocialPackage[]; sel: string }) {
             const Icon = ICONS[Math.min(r.i, ICONS.length - 1)]
             return (
               <div role="row" key={r.i} className="grid items-stretch gap-1 border-t border-[rgb(var(--line)/var(--line-a))]" style={{ gridTemplateColumns: cols }}>
-                <span role="rowheader" className="flex min-h-[52px] items-center gap-2 pl-2 text-left text-[13px] font-semibold leading-tight text-ink-2">
+                <span role="rowheader" className="flex min-h-[60px] flex-col items-center justify-center gap-1 py-1.5 text-center text-[12px] font-semibold leading-tight text-ink-2">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-ink">
                     <Icon size={16} aria-hidden />
                   </span>
-                  <span className="min-w-0 break-words">{r.label}</span>
+                  {r.label}
                 </span>
                 {pkgs.map((p) => (
-                  <span role="cell" key={p.id} className={`grid min-h-[52px] place-items-center text-[20px] font-bold tabular-nums ${on(p.id)}`}>
+                  <span role="cell" key={p.id} className={`grid min-h-[60px] place-items-center text-[20px] font-bold tabular-nums ${on(p.id)}`}>
                     {split(p.items[r.i] ?? '')?.[0] ?? '–'}
                   </span>
                 ))}
@@ -205,14 +205,14 @@ function Compare({ pkgs, sel }: { pkgs: SocialPackage[]; sel: string }) {
             )
           })}
           <div role="row" className="grid items-stretch gap-1 border-t border-[rgb(var(--line)/var(--line-a))]" style={{ gridTemplateColumns: cols }}>
-            <span role="rowheader" className="flex min-h-[52px] items-center gap-2 pl-2 text-left text-[13px] font-semibold leading-tight text-ink-2">
+            <span role="rowheader" className="flex min-h-[60px] flex-col items-center justify-center gap-1 py-1.5 text-center text-[12px] font-semibold leading-tight text-ink-2">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-ink">
                 <Megaphone size={16} aria-hidden />
               </span>
               {t('social.metaAds')}
             </span>
             {pkgs.map((p) => (
-              <span role="cell" key={p.id} className={`grid min-h-[52px] place-items-center rounded-b-[16px] ${on(p.id) || 'text-[#0b8045] dark:text-[#4ade80]'}`}>
+              <span role="cell" key={p.id} className={`grid min-h-[60px] place-items-center rounded-b-[16px] ${on(p.id) || 'text-[#0b8045] dark:text-[#4ade80]'}`}>
                 <Check size={20} strokeWidth={3} aria-label="✓" />
               </span>
             ))}
@@ -253,7 +253,7 @@ function Accounts({ clients }: { clients: Client[] }) {
       {linked.length > 0 && (
         <section id="accounts" className="container-x pt-20 sm:pt-28" aria-labelledby="acc">
           <SectionHead title={<span id="acc">{t('social.accountsTitle')}</span>} sub={t('social.accountsSub')} />
-          <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2 lg:grid-cols-3">
             {linked.map((c, i) => (
               <Reveal as="li" key={c.slug} delay={Math.min(i * 0.04, 0.2)}>
                 <SocialClientCard c={c} />
@@ -272,7 +272,7 @@ function Accounts({ clients }: { clients: Client[] }) {
               <span className="text-grad text-[28px] font-bold tabular-nums">{smm.length}</span> {t('clients.count')}
             </p>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {rest.map((c) => (
               <li key={c.slug}>
                 <ClientTile c={c} />
