@@ -104,13 +104,53 @@ export interface SocialPackage extends Base {
   items_te?: string[]
 }
 
-export interface SmmClient extends Base {
+export type ServiceId = 'ads' | 'websites' | 'software' | 'social' | 'design'
+export type SocialPlatform = 'instagram' | 'facebook' | 'youtube'
+
+export interface ClientSocial {
+  platform: SocialPlatform
+  url: string
+  /** shown under the platform name, e.g. @jeminitiffins */
+  handle?: string
+  /** optional Cloudinary URLs set from /admin; otherwise /social/<slug>-<ig|fb|yt>-<desktop|mobile>.webp */
+  shotDesktop?: string
+  shotMobile?: string
+}
+
+export interface Testimonial {
   id: string
+  title: string
+  title_te?: string
+  /** Cloudinary mp4 (or any mp4) */
+  videoUrl: string
+  poster?: string
+  person?: string
+  role?: string
+  role_te?: string
+  lang?: string
+}
+
+/** One profile per client business: everything we did for them. */
+export interface Client extends Base {
+  slug: string
   name: string
-  instagram?: string
-  facebook?: string
+  name_te?: string
+  kind?: string
+  kind_te?: string
+  city?: string
+  city_te?: string
+  logo?: string | null
   logoUrl?: string
-  shotUrl?: string
+  logoTile?: 'dark' | 'light'
+  services: ServiceId[]
+  /** website slugs (Content.websites) */
+  websites: string[]
+  /** software slugs (Content.software) */
+  software: string[]
+  social: ClientSocial[]
+  testimonials: Testimonial[]
+  /** other slugs this client is known by (old links, screenshot file names) */
+  aliases?: string[]
 }
 
 export interface DesignItem extends Base {
@@ -140,7 +180,7 @@ export interface Content {
   websites: Website[]
   software: Software[]
   socialPackages: SocialPackage[]
-  smmClients: SmmClient[]
+  clients: Client[]
   designItems: DesignItem[]
   combos: Combo[]
 }

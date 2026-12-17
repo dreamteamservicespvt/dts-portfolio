@@ -12,10 +12,14 @@ export async function fetchContent(fallback: Content): Promise<Content | null> {
     try { fs.connectFirestoreEmulator(db, '127.0.0.1', 8080) } catch { /* already connected */ }
   }
   const read = async (name: CollectionName) => {
-    const snap = await fs.getDocs(fs.query(fs.collection(db, col(name)), fs.where('active', '==', true)))
-    return snap.docs
-      .map((d) => ({ ...(d.data() as Doc), _id: d.id }))
-      .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+    try {
+      const snap = await fs.getDocs(fs.query(fs.collection(db, col(name)), fs.where('active', '==', true)))
+      return snap.docs
+        .map((d) => ({ ...(d.data() as Doc), _id: d.id }))
+        .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+    } catch {
+      return [] as Doc[] // one unreadable collection (e.g. rules not yet updated) must not hide the rest
+    }
   }
   const [companySnap, ...lists] = await Promise.all([
     fs.getDoc(fs.doc(db, col('settings'), 'company')),
@@ -35,8 +39,13 @@ export async function fetchContent(fallback: Content): Promise<Content | null> {
     websites: pick('websites'),
     software: pick('software'),
     socialPackages: pick('socialPackages'),
-    smmClients: pick('smmClients'),
+    clients: normClients(pick('clients')),
     designItems: pick('designItems'),
     combos: pick('combos'),
   }
+}
+
+/** Firestore docs may miss array fields: never let the UI see undefined. */
+function normClients(list: Content['clients']): Content['clients'] {
+  return list.map((c) => ({ ...c, services: c.services ?? [], websites: c.websites ?? [], software: c.software ?? [], social: c.social ?? [], testimonials: c.testimonials ?? [] }))
 }

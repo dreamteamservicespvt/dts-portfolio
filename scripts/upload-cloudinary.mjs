@@ -11,7 +11,7 @@ const MAP_FILE = 'src/data/cloudinary-map.json'
 const map = existsSync(MAP_FILE) ? JSON.parse(readFileSync(MAP_FILE, 'utf8')) : {}
 
 const files = []
-for (const dir of ['shots', 'logos']) {
+for (const dir of ['shots', 'logos', 'social']) {
   if (!existsSync(`public/${dir}`)) continue
   for (const f of readdirSync(`public/${dir}`)) if (/\.(png|jpe?g|webp|svg|ico)$/i.test(f)) files.push(`/${dir}/${f}`)
 }

@@ -17,13 +17,14 @@ const env = Object.fromEntries(
 const SITE = (process.env.VITE_SITE_URL || env.VITE_SITE_URL || 'https://dts-portfolio.vercel.app').replace(/\/+$/, '')
 const raw = JSON.parse(readFileSync('src/data/data.json', 'utf8'))
 const te = JSON.parse(readFileSync('src/data/te.json', 'utf8'))
-const content = buildContent(raw, te)
+const links = JSON.parse(readFileSync('src/data/social-links.json', 'utf8'))
+const content = buildContent(raw, te, links)
 const routes = routeList(content)
 const base = readFileSync('dist/index.html', 'utf8')
 const cmap = JSON.parse(readFileSync('src/data/cloudinary-map.json', 'utf8'))
 // Link-preview image: Cloudinary JPEG 1200x630 crop of the screenshot (WhatsApp/Facebook handle JPEG best)
 const ogFor = (local) =>
-  cmap[local] ? { url: cmap[local].replace('/image/upload/', '/image/upload/f_jpg,q_80,w_1200,h_630,c_fill,g_north/').replace(/\.webp$/, '.jpg'), w: 1200, h: 630 } : { url: `${SITE}${local}`, w: 1440, h: 900 }
+  /^https?:\/\//.test(local) ? { url: local, w: 1200, h: 630 } : cmap[local] ? { url: cmap[local].replace('/image/upload/', '/image/upload/f_jpg,q_80,w_1200,h_630,c_fill,g_north/').replace(/\.webp$/, '.jpg'), w: 1200, h: 630 } : { url: `${SITE}${local}`, w: 1440, h: 900 }
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 function page(r) {
@@ -88,6 +89,9 @@ ${c.combos.map((k) => `- [${k.name}](${SITE}/offers/${k.id}): ${k.items}. ${inr(
 
 ## Websites built (${c.websites.length})
 ${c.websites.map((w) => `- [${w.name}](${SITE}/websites/p/${w.slug}) – ${w.kind}: ${w.desc} Live: ${w.url}`).join('\n')}
+
+## Clients (${c.clients.length})
+${c.clients.map((x) => `- [${x.name}](${SITE}/clients/${x.slug})${x.kind ? ` – ${x.kind}` : ''}: ${x.services.join(', ')}${x.social.length ? `. Social: ${x.social.map((s) => s.url).join(', ')}` : ''}${x.testimonials.length ? `. Video review: ${x.testimonials[0].videoUrl}` : ''}`).join('\n')}
 
 ## Software
 ${c.software.map((s) => `- [${s.name}](${SITE}/software/${s.slug}): ${s.desc}`).join('\n')}

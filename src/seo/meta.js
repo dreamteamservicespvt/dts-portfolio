@@ -3,6 +3,12 @@
 
 const inr = (n) => '₹' + new Intl.NumberFormat('en-IN').format(n)
 const BRAND = 'Dream Team Services'
+const SVC = { websites: 'Website', social: 'Social media', ads: 'Video ads', software: 'Software', design: 'Logo & design' }
+/** 1200x630 JPEG link preview from a Cloudinary video testimonial (frame at 2 s) */
+const posterOg = (t) => {
+  const src = t.poster || t.videoUrl.replace(/\.(mp4|mov|webm)$/i, '.jpg').replace('/video/upload/', '/video/upload/so_2/')
+  return src.includes('res.cloudinary.com/') ? src.replace(/\/video\/upload\/(so_[^/,]+)?\/?/, (_m, so) => `/video/upload/${so ? so + ',' : ''}w_1200,h_630,c_fill,g_auto,q_auto/`) : src
+}
 
 /** @param {import('../data/types').Content} c */
 export function routeList(c) {
@@ -17,6 +23,17 @@ export function routeList(c) {
     ...c.software.map((s) => ({ path: `/software/${s.slug}`, title: `${s.name} | ${BRAND}`, description: s.desc })),
     { path: '/social', title: `Social Media Management from ${inr(10000)}/month – ${BRAND}`, description: `Monthly videos, posters, posts, stories and Meta ads management. Starter ${inr(10000)}, Plus ${inr(14999)}, Pro ${inr(20000)}, Ultra Pro ${inr(30000)} per month.` },
     ...c.socialPackages.map((p) => ({ path: `/social/${p.id}`, title: `${p.name} Social Media Package – ${inr(p.price)}/month | ${BRAND}`, description: `${p.name}: ${p.items.join(', ')}. ${inr(p.price)} per month.` })),
+    { path: '/clients', title: `Our Clients – ${c.clients.length} businesses | ${BRAND}`, description: `Websites, social media, video ads and software we made for ${c.clients.length} businesses in Andhra Pradesh. See each client and their video reviews.` },
+    ...c.clients.map((cl) => {
+      const did = cl.services.map((s) => SVC[s] || s).join(', ')
+      const review = cl.testimonials[0]
+      return {
+        path: `/clients/${cl.slug}`,
+        title: `${cl.name} – ${did} by ${BRAND}`,
+        description: `${cl.name}${cl.kind ? ` (${cl.kind}${cl.city ? `, ${cl.city}` : ''})` : ''}: ${did} by Dream Team Services.${review ? ` Watch ${review.person || 'the owner'}'s video review.` : ''}`,
+        image: review ? posterOg(review) : cl.websites[0] ? `/shots/${cl.websites[0]}-desktop.webp` : undefined,
+      }
+    }),
     { path: '/design', title: `Logo, Poster & Visiting Card Design from ${inr(249)} – ${BRAND}`, description: c.designItems.map((d) => `${d.name} ${inr(d.price)}`).join(' · ') },
     { path: '/offers', title: `Special Combo Offers – ${BRAND}`, description: c.combos.map((k) => `${k.name} ${inr(k.now)} (was ${inr(k.was)})`).join(' · ') },
     ...c.combos.map((k) => ({ path: `/offers/${k.id}`, title: `${k.name} – ${inr(k.now)} (save ${inr(k.was - k.now)}) | ${BRAND}`, description: `${k.items}. Now ${inr(k.now)}, was ${inr(k.was)}.` })),

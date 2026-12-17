@@ -29,7 +29,8 @@ db.settings({ ignoreUndefinedProperties: true })
 
 const raw = JSON.parse(readFileSync('src/data/data.json', 'utf8'))
 const te = JSON.parse(readFileSync('src/data/te.json', 'utf8'))
-const c = buildContent(raw, te)
+const links = JSON.parse(readFileSync('src/data/social-links.json', 'utf8'))
+const c = buildContent(raw, te, links)
 const envProd = (() => {
   try {
     return readFileSync('.env.production', 'utf8')
@@ -42,7 +43,7 @@ const emails = (process.env.ADMIN_EMAILS || /VITE_ADMIN_EMAILS=(.*)/.exec(envPro
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean)
 
-const cols = { services: 'id', adPackages: 'id', adSamples: 'id', websites: 'slug', software: 'slug', socialPackages: 'id', smmClients: 'id', designItems: 'id', combos: 'id' }
+const cols = { services: 'id', adPackages: 'id', adSamples: 'id', websites: 'slug', software: 'slug', socialPackages: 'id', clients: 'slug', designItems: 'id', combos: 'id' }
 let n = 0
 for (const [name, key] of Object.entries(cols)) {
   const batch = db.batch()

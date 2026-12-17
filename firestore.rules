@@ -30,13 +30,13 @@ service cloud.firestore {
     // Content: anyone may read ACTIVE docs (queries must filter active == true); admins read and write everything.
     match /{coll}/{id} {
       allow read: if coll in ['pf_services', 'pf_adPackages', 'pf_adSamples', 'pf_websites', 'pf_software',
-                              'pf_socialPackages', 'pf_smmClients', 'pf_designItems', 'pf_combos']
+                              'pf_socialPackages', 'pf_smmClients', 'pf_clients', 'pf_designItems', 'pf_combos']
                   && (resource.data.active == true || pfIsAdmin());
       allow create, update: if coll in ['pf_services', 'pf_adPackages', 'pf_adSamples', 'pf_websites', 'pf_software',
-                              'pf_socialPackages', 'pf_smmClients', 'pf_designItems', 'pf_combos']
+                              'pf_socialPackages', 'pf_smmClients', 'pf_clients', 'pf_designItems', 'pf_combos']
                   && pfIsAdmin() && pfValid();
       allow delete: if coll in ['pf_services', 'pf_adPackages', 'pf_adSamples', 'pf_websites', 'pf_software',
-                              'pf_socialPackages', 'pf_smmClients', 'pf_designItems', 'pf_combos']
+                              'pf_socialPackages', 'pf_smmClients', 'pf_clients', 'pf_designItems', 'pf_combos']
                   && pfIsAdmin();
     }
     // === DTS PORTFOLIO (pf_*) – end ===

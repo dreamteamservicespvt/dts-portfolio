@@ -14,7 +14,7 @@
     },
     "trustLine": [
       "27 live websites",
-      "29 brands on social media",
+      "28 brands on social media",
       "Based in Kakinada"
     ]
   },
@@ -458,36 +458,275 @@
       "desc": "Members, fees, GST bills, fingerprint attendance and WhatsApp reminders. Laptop and phone."
     }
   ],
-  "smmClients": [
-    "Mee Developers",
-    "MS Study Abroad",
-    "Brightix",
-    "Sri Mahalaxmi Jewellerys",
-    "Lakshmi Green Meadows Phase-2",
-    "Ensustain",
-    "LiveTeck",
-    "Dhana Lakshmi",
-    "Car Cart India",
-    "Sreerasthu Silvers",
-    "Rebuild Fitness",
-    "Rebuild Women's",
-    "SLN Builders",
-    "Dr. Ramesh Babu Mutiki (Neurologist)",
-    "AIRAVATH",
-    "Mandira by Manepally",
-    "Nookalamma Temple, Ippilivanipalem",
-    "Gayatri Associates",
-    "Car Cartz India",
-    "Tata Life Insurance",
-    "LK Chemicals",
-    "Cognizant Institute",
-    "Srisaila Bhavan",
-    "Standard Elevators",
-    "Gaja Enterprises (Temple Ghee)",
-    "Javani Spiritual Hub",
-    "Khansa's Paradise Perfumes",
-    "Jemini Tiffins",
-    "Swamy Real Estate"
+  "clients": [
+    {
+      "slug": "jemini-tiffins",
+      "name": "Jemini Tiffins",
+      "services": [
+        "social",
+        "design"
+      ],
+      "aliases": [
+        "jemini-foods"
+      ],
+      "city": "Kakinada",
+      "websites": [
+        "jemini-foods"
+      ],
+      "kind": "Tiffin centre",
+      "testimonials": [
+        {
+          "id": "jemini-kiran",
+          "title": "Kiran Kumar on working with Dream Team",
+          "videoUrl": "https://res.cloudinary.com/dvmrhs2ek/video/upload/v1797492000/x3v4a1bznucotbtmhksl.mp4",
+          "poster": "https://res.cloudinary.com/dvmrhs2ek/video/upload/so_2/v1797492000/x3v4a1bznucotbtmhksl.jpg",
+          "person": "Kiran Kumar",
+          "role": "Owner, Jemini Tiffins, Kakinada",
+          "lang": "te"
+        }
+      ]
+    },
+    {
+      "slug": "mee-developers",
+      "name": "Mee Developers",
+      "services": [
+        "social"
+      ]
+    },
+    {
+      "slug": "ms-study-abroad",
+      "name": "MS Study Abroad",
+      "services": [
+        "social"
+      ],
+      "kind": "Study abroad"
+    },
+    {
+      "slug": "brightix",
+      "name": "Brightix",
+      "services": [
+        "social"
+      ],
+      "websites": [
+        "brightix"
+      ]
+    },
+    {
+      "slug": "sri-mahalaxmi-jewellerys",
+      "name": "Sri Mahalaxmi Jewellerys",
+      "services": [
+        "social"
+      ],
+      "kind": "Jewellery"
+    },
+    {
+      "slug": "lakshmi-green-meadows-phase-2",
+      "name": "Lakshmi Green Meadows Phase-2",
+      "services": [
+        "social"
+      ],
+      "kind": "Real estate"
+    },
+    {
+      "slug": "ensustain",
+      "name": "Ensustain",
+      "services": [
+        "social"
+      ]
+    },
+    {
+      "slug": "liveteck",
+      "name": "LiveTeck",
+      "services": [
+        "social"
+      ],
+      "websites": [
+        "liveteck"
+      ]
+    },
+    {
+      "slug": "dhana-lakshmi",
+      "name": "Dhana Lakshmi",
+      "services": [
+        "social"
+      ]
+    },
+    {
+      "slug": "car-cart-india",
+      "name": "Car Cart India",
+      "services": [
+        "social"
+      ],
+      "aliases": [
+        "car-cartz-india"
+      ],
+      "kind": "Cars"
+    },
+    {
+      "slug": "sreerasthu-silvers",
+      "name": "Sreerasthu Silvers",
+      "services": [
+        "social"
+      ],
+      "websites": [
+        "sreerasthu-silvers"
+      ]
+    },
+    {
+      "slug": "rebuild-fitness",
+      "name": "Rebuild Fitness",
+      "services": [
+        "social"
+      ],
+      "websites": [
+        "rebuild-fitness"
+      ]
+    },
+    {
+      "slug": "rebuild-womens",
+      "name": "Rebuild Women's",
+      "services": [
+        "social"
+      ],
+      "websites": [
+        "rebuild-womens"
+      ]
+    },
+    {
+      "slug": "sln-builders",
+      "name": "SLN Builders",
+      "services": [
+        "social"
+      ],
+      "kind": "Construction"
+    },
+    {
+      "slug": "dr-ramesh-babu-mutiki-neurologist",
+      "name": "Dr. Ramesh Babu Mutiki (Neurologist)",
+      "services": [
+        "social"
+      ],
+      "kind": "Doctor",
+      "aliases": [
+        "dr-ramesh-babu-mutiki"
+      ]
+    },
+    {
+      "slug": "airavath",
+      "name": "AIRAVATH",
+      "services": [
+        "social"
+      ],
+      "websites": [
+        "airavath"
+      ]
+    },
+    {
+      "slug": "mandira-by-manepally",
+      "name": "Mandira by Manepally",
+      "services": [
+        "social"
+      ]
+    },
+    {
+      "slug": "nookalamma-temple-ippilivanipalem",
+      "name": "Nookalamma Temple, Ippilivanipalem",
+      "services": [
+        "social"
+      ],
+      "kind": "Temple"
+    },
+    {
+      "slug": "gayatri-associates",
+      "name": "Gayatri Associates",
+      "services": [
+        "social"
+      ]
+    },
+    {
+      "slug": "tata-life-insurance",
+      "name": "Tata Life Insurance",
+      "services": [
+        "social"
+      ],
+      "kind": "Insurance"
+    },
+    {
+      "slug": "lk-chemicals",
+      "name": "LK Chemicals",
+      "services": [
+        "social"
+      ],
+      "kind": "Water treatment chemicals"
+    },
+    {
+      "slug": "cognizant-institute",
+      "name": "Cognizant Institute",
+      "services": [
+        "social"
+      ],
+      "kind": "Institute"
+    },
+    {
+      "slug": "srisaila-bhavan",
+      "name": "Srisaila Bhavan",
+      "services": [
+        "social"
+      ]
+    },
+    {
+      "slug": "standard-elevators",
+      "name": "Standard Elevators",
+      "services": [
+        "social"
+      ],
+      "websites": [
+        "standard-elevators"
+      ]
+    },
+    {
+      "slug": "gaja-enterprises-temple-ghee",
+      "name": "Gaja Enterprises (Temple Ghee)",
+      "services": [
+        "social"
+      ],
+      "kind": "Temple ghee",
+      "aliases": [
+        "gaja-enterprises"
+      ]
+    },
+    {
+      "slug": "javani",
+      "name": "Javani Spiritual Hub",
+      "services": [
+        "social"
+      ],
+      "websites": [
+        "javani"
+      ]
+    },
+    {
+      "slug": "khansa-s-paradise-perfumes",
+      "name": "Khansa's Paradise Perfumes",
+      "services": [
+        "social"
+      ],
+      "kind": "Perfumes"
+    },
+    {
+      "slug": "swamy-real-estate",
+      "name": "Swamy Real Estate",
+      "services": [
+        "social"
+      ],
+      "aliases": [
+        "swamy-reality"
+      ],
+      "websites": [
+        "swamy-reality"
+      ],
+      "kind": "Real estate"
+    }
   ],
-  "smmClientsNote": "Instagram links not collected yet; admin panel must allow adding an Instagram/Facebook link + profile screenshot per client later."
+  "clientsNote": "One profile per client business. Website-only clients are added automatically from websites[]. Social links: assets-raw/social/social.json -> npm run sync-assets -> src/data/social-links.json. Edit live data in /admin > Clients."
 }

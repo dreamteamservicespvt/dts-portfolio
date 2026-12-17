@@ -55,7 +55,7 @@ export const COLLECTIONS = [
   'websites',
   'software',
   'socialPackages',
-  'smmClients',
+  'clients',
   'designItems',
   'combos',
 ] as const

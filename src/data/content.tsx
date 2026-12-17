@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import raw from './data.json'
 import te from './te.json'
+import links from './social-links.json'
 import { buildContent } from './bundle.js'
 import type { Content } from './types'
 import { firebaseEnabled } from '../lib/firebase'
 
-export const bundled: Content = buildContent(raw, te)
-const CACHE_KEY = 'dts.content.v1'
+export const bundled: Content = buildContent(raw, te, links)
+const CACHE_KEY = 'dts.content.v2'
 
 function cached(): Content | null {
   if (!firebaseEnabled) return null
@@ -14,7 +15,7 @@ function cached(): Content | null {
     const s = localStorage.getItem(CACHE_KEY)
     if (!s) return null
     const c = JSON.parse(s) as Content
-    return c && Array.isArray(c.websites) && c.websites.length ? c : null
+    return c && Array.isArray(c.websites) && c.websites.length && Array.isArray(c.clients) ? c : null
   } catch {
     return null
   }
