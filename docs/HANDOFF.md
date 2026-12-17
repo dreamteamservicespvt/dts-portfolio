@@ -29,3 +29,9 @@ deep link + "Share on WhatsApp" for the sales team. Stack: React + Vite + TS + T
 - Old drafts (claude.ai artifact RrPAtTG79sjL15SymVnk2C and `d:/dts ads/portfolio-draft`) are superseded; do not reuse their design.
 - Ad sample videos: none exist on any website; empty state until the team adds links.
 - Logos missing/weak: jemini-foods, anusha-europe, airavath, rebuild-fitness, anand-travels (anandtravels.agency returns 403 / may redirect).
+
+## Live (17 Dec 2026)
+- LIVE: https://dreamteamportfolio.vercel.app (Vercel project dts-portfolio, team dream-team-services-projects; deploy with `vercel deploy --prod --yes` from D:/dts-portfolio). VITE_SITE_URL set in Vercel.
+- vercel.json rewrite destination must be "/" (not "/index.html") because cleanUrls is on, else /admin 404s.
+- Firebase dts-review: Google sign-in on, domain authorized, pf_settings/admins doc created, pf_ rules published via console (NEVER deploy repo firestore.rules: it lacks Ad Factory rules).
+- NOT done: GitHub push (auto-mode blocked using owner gh token; needs user OK or GCM login for dreamteamservicespvt); /admin "Import starter data" (site runs fine on bundled data).
