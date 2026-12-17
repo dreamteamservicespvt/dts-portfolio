@@ -1,0 +1,182 @@
+{
+ "indus-crop-care": {
+  "desktop": "shots/indus-crop-care-desktop.webp",
+  "mobile": "shots/indus-crop-care-mobile.webp",
+  "logo": "logos/indus-crop-care.png",
+  "notes": ""
+ },
+ "brightix": {
+  "desktop": "shots/brightix-desktop.webp",
+  "mobile": "shots/brightix-mobile.webp",
+  "logo": "logos/brightix.webp",
+  "notes": ""
+ },
+ "standard-elevators": {
+  "desktop": "shots/standard-elevators-desktop.webp",
+  "mobile": "shots/standard-elevators-mobile.webp",
+  "logo": "logos/standard-elevator.png",
+  "notes": ""
+ },
+ "ocean-prime": {
+  "desktop": "shots/ocean-prime-desktop.webp",
+  "mobile": "shots/ocean-prime-mobile.webp",
+  "logo": "logos/ocean-prime.png",
+  "notes": ""
+ },
+ "liveteck": {
+  "desktop": "shots/liveteck-desktop.webp",
+  "mobile": "shots/liveteck-mobile.webp",
+  "logo": "logos/liveteck.svg",
+  "notes": ""
+ },
+ "sri-pavan-computers": {
+  "desktop": "shots/sri-pavan-computers-desktop.webp",
+  "mobile": "shots/sri-pavan-computers-mobile.webp",
+  "logo": "logos/sri-pavan.png",
+  "notes": ""
+ },
+ "suresh-enterprises": {
+  "desktop": "shots/suresh-enterprises-desktop.webp",
+  "mobile": "shots/suresh-enterprises-mobile.webp",
+  "logo": "logos/suresh-enterprises.png",
+  "notes": ""
+ },
+ "swamy-reality": {
+  "desktop": "shots/swamy-reality-desktop.webp",
+  "mobile": "shots/swamy-reality-mobile.webp",
+  "logo": "logos/swamy.png",
+  "notes": ""
+ },
+ "grt-packers": {
+  "desktop": "shots/grt-packers-desktop.webp",
+  "mobile": "shots/grt-packers-mobile.webp",
+  "logo": "logos/grt.png",
+  "notes": ""
+ },
+ "airavath": {
+  "desktop": "shots/airavath-desktop.webp",
+  "mobile": "shots/airavath-mobile.webp",
+  "logo": "logos/airavath.png",
+  "notes": ""
+ },
+ "srinivasa-steel": {
+  "desktop": "shots/srinivasa-steel-desktop.webp",
+  "mobile": "shots/srinivasa-steel-mobile.webp",
+  "logo": "logos/srinivasa-steel.svg",
+  "notes": ""
+ },
+ "iconoiq": {
+  "desktop": "shots/iconoiq-desktop.webp",
+  "mobile": "shots/iconoiq-mobile.webp",
+  "logo": "logos/iconoiq.webp",
+  "notes": "Logo is black version (light backgrounds); old iconoiq.png 48px favicon left in place"
+ },
+ "ishaputra": {
+  "desktop": "shots/ishaputra-desktop.webp",
+  "mobile": "shots/ishaputra-mobile.webp",
+  "logo": "logos/ishaputra.png",
+  "notes": ""
+ },
+ "jemini-foods": {
+  "desktop": "shots/jemini-foods-desktop.webp",
+  "mobile": "shots/jemini-foods-mobile.webp",
+  "logo": null,
+  "notes": "No standalone logo file: header brand is inline icon+text; logo null"
+ },
+ "sreerasthu-silvers": {
+  "desktop": "shots/sreerasthu-silvers-desktop.webp",
+  "mobile": "shots/sreerasthu-silvers-mobile.webp",
+  "logo": "logos/sreerasthu.png",
+  "notes": ""
+ },
+ "swethas-couture": {
+  "desktop": "shots/swethas-couture-desktop.webp",
+  "mobile": "shots/swethas-couture-mobile.webp",
+  "logo": "logos/swethas-couture.png",
+  "notes": ""
+ },
+ "javani": {
+  "desktop": "shots/javani-desktop.webp",
+  "mobile": "shots/javani-mobile.webp",
+  "logo": "logos/javani.webp",
+  "notes": "Logo is the WHITE version (for dark backgrounds)"
+ },
+ "hem-medstaff": {
+  "desktop": "shots/hem-medstaff-desktop.webp",
+  "mobile": "shots/hem-medstaff-mobile.webp",
+  "logo": "logos/hem-medstaff.png",
+  "notes": ""
+ },
+ "gt-grounds": {
+  "desktop": "shots/gt-grounds-desktop.webp",
+  "mobile": "shots/gt-grounds-mobile.webp",
+  "logo": "logos/gt-grounds.png",
+  "notes": ""
+ },
+ "rebuild-fitness": {
+  "desktop": "shots/rebuild-fitness-desktop.webp",
+  "mobile": "shots/rebuild-fitness-mobile.webp",
+  "logo": "logos/rebuild-fitness.png",
+  "notes": "Logo is yellow on transparent (dark backgrounds)"
+ },
+ "rebuild-womens": {
+  "desktop": "shots/rebuild-womens-desktop.webp",
+  "mobile": "shots/rebuild-womens-mobile.webp",
+  "logo": "logos/rebuild-womens.png",
+  "notes": "Free-session popup modal over page in both shots (Escape did not close it)"
+ },
+ "rpc-adoni": {
+  "desktop": "shots/rpc-adoni-desktop.webp",
+  "mobile": "shots/rpc-adoni-mobile.webp",
+  "logo": "logos/rpc.webp",
+  "notes": ""
+ },
+ "chaitanya-school": {
+  "desktop": "shots/chaitanya-school-desktop.webp",
+  "mobile": "shots/chaitanya-school-mobile.webp",
+  "logo": "logos/chaitanya.jpeg",
+  "notes": ""
+ },
+ "manaclg": {
+  "desktop": "shots/manaclg-desktop.webp",
+  "mobile": "shots/manaclg-mobile.webp",
+  "logo": "logos/manaclg.png",
+  "notes": "Shot shows empty academic-profile card (app state), usable but sparse"
+ },
+ "manaclg-levelup": {
+  "desktop": "shots/manaclg-levelup-desktop.webp",
+  "mobile": "shots/manaclg-levelup-mobile.webp",
+  "logo": "logos/manaclg.png",
+  "notes": "Uses manaclg.png logo (shared with manaclg)"
+ },
+ "anusha-europe": {
+  "desktop": "shots/anusha-europe-desktop.webp",
+  "mobile": "shots/anusha-europe-mobile.webp",
+  "logo": null,
+  "notes": "No logo: text wordmark only, favicon is a wallpaper photo; logo null"
+ },
+ "donation-connect": {
+  "desktop": "shots/donation-connect-desktop.webp",
+  "mobile": "shots/donation-connect-mobile.webp",
+  "logo": "logos/donation-connect.png",
+  "notes": ""
+ },
+ "anand-travels": {
+  "desktop": "shots/anand-travels-desktop.webp",
+  "mobile": "shots/anand-travels-desktop.webp",
+  "logo": null,
+  "notes": "BROKEN: redirects to expireddomains.com domain-sale page; screenshots show that page, not a real site; no logo saved"
+ },
+ "software-school": {
+  "desktop": "shots/software-school-desktop.webp",
+  "mobile": "shots/software-school-mobile.webp",
+  "logo": null,
+  "notes": ""
+ },
+ "software-gym": {
+  "desktop": "shots/software-gym-desktop.webp",
+  "mobile": "shots/software-gym-mobile.webp",
+  "logo": null,
+  "notes": ""
+ }
+}

@@ -1,0 +1,95 @@
+{
+  "company": {
+    "name": "Dream Team Services",
+    "tagline": "Just dream big, we build it",
+    "whatsapp": "919959935203",
+    "phoneDisplay": "99599 35203",
+    "city": "Kakinada, Andhra Pradesh",
+    "website": "https://www.thedreamteamservices.com",
+    "social": {
+      "instagram": "https://www.instagram.com/dreamteamservicespvt/",
+      "facebook": "https://www.facebook.com/profile.php?id=61579313139498",
+      "youtube": "https://www.youtube.com/@DREAMTEAMSERVICES",
+      "linkedin": "https://www.linkedin.com/in/dreamteamservices/"
+    },
+    "trustLine": ["100% satisfaction", "Fast delivery", "Trusted by businesses"]
+  },
+  "currency": "INR",
+  "services": [
+    {"id": "ads", "name": "Video Ads", "fromPrice": 499, "blurb": "AI video ads for your business. Every ad includes 1 FREE poster."},
+    {"id": "websites", "name": "Websites", "fromPrice": 4999, "blurb": "Professional design, mobile friendly, SEO optimised, WhatsApp chat button."},
+    {"id": "software", "name": "Custom Software", "fromPrice": null, "blurb": "Software made for your business. Price depends on what you need."},
+    {"id": "social", "name": "Social Media", "fromPrice": 10000, "blurb": "Monthly posting, videos, posters, stories and Meta ads management."},
+    {"id": "design", "name": "Design & Branding", "fromPrice": 249, "blurb": "Logo, posters, visiting card, Google Business Profile and social accounts setup."}
+  ],
+  "adPackages": [
+    {"id": "15-sec", "duration": "15 sec", "promotional": 499, "cinematic": 999},
+    {"id": "30-sec", "duration": "30 sec", "promotional": 999, "cinematic": 1999, "popular": true},
+    {"id": "45-sec", "duration": "45 sec", "promotional": 1499, "cinematic": 2999},
+    {"id": "1-min", "duration": "1 min", "promotional": 1999, "cinematic": 3999}
+  ],
+  "adBulkOffer": "5 videos = 5% OFF, 10 videos = 10% OFF",
+  "adSamples": "NONE YET - show an honest 'sample videos coming soon' state; the team will add YouTube/Cloudinary video links from the admin panel",
+  "socialPackages": [
+    {"id": "starter", "name": "Starter", "price": 10000, "items": ["4 Videos", "4 Posters", "8 Posts", "8 Stories", "Standard Meta Ads management"]},
+    {"id": "plus", "name": "Plus", "price": 14999, "best": true, "badge": "Best value - most businesses choose this", "items": ["6 Videos", "6 Posters", "12 Posts", "12 Stories", "Full-month Meta Ads management"]},
+    {"id": "pro", "name": "Pro", "price": 20000, "items": ["8 Videos", "8 Posters", "16 Posts", "16 Stories", "Advanced Meta Ads & campaign optimisation"]},
+    {"id": "ultra-pro", "name": "Ultra Pro", "price": 30000, "items": ["12 Videos", "12 Posters", "24 Posts", "24 Stories", "Elite Meta Ads strategy & global campaign management"]}
+  ],
+  "designItems": [
+    {"name": "Logo Design", "price": 499},
+    {"name": "Poster Design", "price": 249, "unit": "each"},
+    {"name": "Visiting Card (front + back, print-ready file)", "price": 999},
+    {"name": "Google Business Profile setup (listing + verification + optimisation)", "price": 1500},
+    {"name": "Social Media business accounts setup (Gmail, YouTube, Instagram, Facebook)", "price": 999}
+  ],
+  "combos": [
+    {"id": "branding-kit", "name": "Branding Kit", "items": "Logo + Visiting Card + WhatsApp Business setup + Social Media kit", "was": 2500, "now": 1999},
+    {"id": "business-starter", "name": "Business Starter Pack", "items": "Logo + Google Business Profile + Social Accounts setup + 5 Posters", "was": 5200, "now": 3999}
+  ],
+  "websiteSectors": [
+    {"id": "business", "name": "Business & Manufacturing"},
+    {"id": "shops", "name": "Shops & Brands"},
+    {"id": "health", "name": "Health & Fitness"},
+    {"id": "education", "name": "Schools & Education"},
+    {"id": "services", "name": "Social Impact & Travel"}
+  ],
+  "websites": [
+    {"slug": "indus-crop-care", "name": "Indus Crop Care", "sector": "business", "kind": "Agriculture", "url": "https://www.induscropcare.in/", "logo": "induscropcare.png", "desc": "Corporate website with crop-protection product catalogue, seeds and WhatsApp enquiry."},
+    {"slug": "brightix", "name": "Brightix Cleaning Solutions", "sector": "business", "kind": "Cleaning products", "url": "https://www.brightixclean.com/", "logo": "brightix.webp", "desc": "Product catalogue, bulk enquiry and quotation system."},
+    {"slug": "standard-elevators", "name": "Standard Engineering Works - Elevators", "sector": "business", "kind": "Engineering", "url": "https://www.standardelevatorworks.com/", "logo": "standard-elevator.png", "desc": "Premium corporate site for an elevator company with quote requests."},
+    {"slug": "ocean-prime", "name": "Ocean Prime - Seafood Exports", "sector": "business", "kind": "Export", "url": "https://oceanprime.surge.sh/", "logo": "ocean-prime.png", "desc": "Export website for frozen seafood, made for international buyers."},
+    {"slug": "liveteck", "name": "LiveTeck Plywood & Boards", "sector": "business", "kind": "Building materials", "url": "https://www.liveteckply.com/", "logo": "liveteck.svg", "desc": "Plywood and building-materials showroom with WhatsApp enquiries."},
+    {"slug": "sri-pavan-computers", "name": "Sri Pavan Computers", "sector": "business", "kind": "IT solutions", "url": "https://www.sripavancomputers.com/", "logo": "sri-pavan.png", "desc": "Retail and service platform for a computer business."},
+    {"slug": "suresh-enterprises", "name": "Suresh Enterprises KKD", "sector": "business", "kind": "Industrial supply", "url": "https://www.sureshenterpriseskkd.com/", "logo": "suresh-enterprises.png", "desc": "Supplier to the oil & gas industry in Kakinada."},
+    {"slug": "swamy-reality", "name": "SWAMY Reality Developers", "sector": "business", "kind": "Real estate", "url": "https://www.swamyrealitydevelopers.com/", "logo": "swamy.png", "desc": "Real-estate projects, property highlights and enquiries."},
+    {"slug": "grt-packers", "name": "GRT Packers & Movers", "sector": "business", "kind": "Transport", "url": "https://www.grtpackersandmovers.com/", "logo": "grt.png", "desc": "Packing, moving and relocation services."},
+    {"slug": "airavath", "name": "AIRAVATH", "sector": "business", "kind": "Urban air mobility", "url": "https://airavath.in/", "logo": null, "desc": "On-demand urban air mobility network."},
+    {"slug": "srinivasa-steel", "name": "Srinivasa Steel Corporation", "sector": "business", "kind": "Steel supplier", "url": "https://www.srinivasasteels.com/", "logo": "srinivasa-steel.svg", "desc": "TMT bars, structural steel and wire products in Vijayawada and Vizag."},
+    {"slug": "iconoiq", "name": "ICONOIQ", "sector": "shops", "kind": "Online shop", "url": "https://iconoiq.com/", "logo": "iconoiq.png", "desc": "Indian iconography learning kits, stencils, books and games."},
+    {"slug": "ishaputra", "name": "Ishaputra Botanicals", "sector": "shops", "kind": "Online shop", "url": "https://ishaputra.in/", "logo": "ishaputra.png", "desc": "Premium Ayurvedic and personal-care store."},
+    {"slug": "jemini-foods", "name": "Jemini Foods", "sector": "shops", "kind": "Online shop", "url": "https://jeminifoods.vercel.app/", "logo": null, "desc": "Organic and grocery store with cart, checkout and payments."},
+    {"slug": "sreerasthu-silvers", "name": "Sreerasthu Silvers", "sector": "shops", "kind": "Jewellery store", "url": "https://www.sreerasthusilvers.com/", "logo": "sreerasthu.png", "desc": "Silver jewellery, gifts and pooja items with online payments."},
+    {"slug": "swethas-couture", "name": "Swetha's Couture", "sector": "shops", "kind": "Fashion & tailoring", "url": "https://www.swethacoutures.com/", "logo": "swetha.ico", "desc": "Bespoke fashion and tailoring brand in Kakinada."},
+    {"slug": "javani", "name": "Javani Spiritual Hub", "sector": "shops", "kind": "Spiritual", "url": "https://www.javanilife.com/", "logo": "javani.png", "desc": "Learning community with payments and WhatsApp."},
+    {"slug": "hem-medstaff", "name": "HEM MedStaff Solutions", "sector": "health", "kind": "Healthcare staffing", "url": "https://hem-medstaff.surge.sh/", "logo": "hem-medstaff.png", "desc": "Healthcare staffing with candidate and hospital pathways, two languages."},
+    {"slug": "gt-grounds", "name": "Jilani's GT Grounds & Gardens", "sector": "health", "kind": "Sports booking", "url": "https://www.gtgrounds.com/", "logo": "gt-grounds.png", "desc": "Book box cricket, volleyball, badminton and event venues online."},
+    {"slug": "rebuild-fitness", "name": "Rebuild Fitness", "sector": "health", "kind": "Gym", "url": "https://rebuildfitnesskkd.vercel.app/", "logo": null, "desc": "Gym website with membership enquiries and a content dashboard."},
+    {"slug": "rebuild-womens", "name": "Rebuild Women's", "sector": "health", "kind": "Women's gym", "url": "https://rebuild-womens.vercel.app/", "logo": "rebuild-womens.png", "desc": "Women-only gym with UPI pricing, coupons and admin dashboard."},
+    {"slug": "rpc-adoni", "name": "Real Point Computer Education", "sector": "education", "kind": "Computer training", "url": "https://rpcadoni.com/", "logo": "rpc.webp", "desc": "Course catalogue, achievements and student enquiries."},
+    {"slug": "chaitanya-school", "name": "Chaitanya EM High School", "sector": "education", "kind": "School", "url": "https://www.chaitanyaemschool.com/", "logo": "chaitanya.jpeg", "desc": "Academics, facilities, gallery and admissions."},
+    {"slug": "manaclg", "name": "ManaClg", "sector": "education", "kind": "Student platform", "url": "https://manaclg.com/", "logo": "manaclg.png", "desc": "Educational platform for JNTUK students."},
+    {"slug": "manaclg-levelup", "name": "ManaClg LevelUp", "sector": "education", "kind": "Job training", "url": "https://manaclg.com/levelup", "logo": "manaclg.png", "desc": "Three-level job-readiness training programme."},
+    {"slug": "anusha-europe", "name": "Anusha Europe", "sector": "education", "kind": "Study abroad", "url": "https://anusha-europee.vercel.app/", "logo": null, "desc": "Guidance for Indian students going to Germany."},
+    {"slug": "donation-connect", "name": "Donation Connect", "sector": "services", "kind": "Social impact", "url": "https://www.donationsconnect.com/", "logo": "donation-connect.png", "desc": "Donation and volunteering platform for schools and welfare homes."},
+    {"slug": "anand-travels", "name": "Anand Travel Agency", "sector": "services", "kind": "Travel", "url": "https://www.anandtravels.agency/", "logo": null, "desc": "Tatkal train, bus, flight bookings and tour packages."}
+  ],
+  "software": [
+    {"slug": "school", "name": "Dream Team Education - School Management Software", "url": "https://dream-team-education.vercel.app/", "shot": "school-software.jpg", "desc": "Attendance, fees, notices and report cards in one app. Parents get it all on WhatsApp. English + Telugu."},
+    {"slug": "gym", "name": "Dream Team Fit - Gym Management Software", "url": "https://dreamteamfit-app.vercel.app/", "shot": "gym-software.jpg", "desc": "Members, fees, GST bills, fingerprint attendance and WhatsApp reminders. Laptop and phone."}
+  ],
+  "smmClients": [
+    "Mee Developers", "MS Study Abroad", "Brightix", "Sri Mahalaxmi Jewellerys", "Lakshmi Green Meadows Phase-2", "Ensustain", "LiveTeck", "Dhana Lakshmi", "Car Cart India", "Sreerasthu Silvers", "Rebuild Fitness", "Rebuild Women's", "SLN Builders", "Dr. Ramesh Babu Mutiki (Neurologist)", "AIRAVATH", "Mandira by Manepally", "Nookalamma Temple, Ippilivanipalem", "Gayatri Associates", "Car Cartz India", "Tata Life Insurance", "LK Chemicals", "Cognizant Institute", "Srisaila Bhavan", "Standard Elevators", "Gaja Enterprises (Temple Ghee)", "Javani Spiritual Hub", "Khansa's Paradise Perfumes", "Jemini Tiffins", "Swamy Real Estate"
+  ],
+  "smmClientsNote": "Instagram links not collected yet; admin panel must allow adding an Instagram/Facebook link + profile screenshot per client later."
+}

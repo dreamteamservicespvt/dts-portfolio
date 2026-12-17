@@ -1,0 +1,120 @@
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { Component, lazy, Suspense, useLayoutEffect, type ReactNode } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
+import { ContentProvider } from './data/content'
+import { LangProvider, useLang } from './i18n/lang'
+import { FloatingActions, Footer, Intro, TabBar, TopBar } from './components/Chrome'
+import Home from './pages/Home'
+
+const Ads = lazy(() => import('./pages/Ads'))
+const Websites = lazy(() => import('./pages/Websites'))
+const WebsiteProject = lazy(() => import('./pages/WebsiteProject'))
+const Software = lazy(() => import('./pages/Software'))
+const Social = lazy(() => import('./pages/Social'))
+const Design = lazy(() => import('./pages/Design'))
+const Offers = lazy(() => import('./pages/Offers'))
+const Admin = lazy(() => import('./pages/Admin'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+
+class Boundary extends Component<{ children: ReactNode }, { err: boolean }> {
+  state = { err: false }
+  static getDerivedStateFromError() {
+    return { err: true }
+  }
+  render() {
+    if (this.state.err) return <ErrorView />
+    return this.props.children
+  }
+}
+function ErrorView() {
+  const { t } = useLang()
+  return (
+    <div className="container-x grid min-h-[60vh] place-items-center text-center">
+      <div>
+        <h1 className="h-section">{t('error.title')}</h1>
+        <button className="btn-primary mt-8" onClick={() => window.location.reload()}>
+          {t('error.reload')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function PageFallback() {
+  return <div className="min-h-[80vh]" aria-busy="true" />
+}
+
+function ScrollTop() {
+  const { pathname } = useLocation()
+  const g = group(pathname)
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [g])
+  return null
+}
+
+/** route group so /ads -> /ads/30-sec does not replay the page transition */
+const group = (p: string) => (p.startsWith('/websites/p/') ? p : p.split('/').slice(0, 2).join('/') || '/')
+
+function Shell() {
+  const location = useLocation()
+  const admin = location.pathname.startsWith('/admin')
+  return (
+    <>
+      {!admin && <Intro />}
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-full focus:bg-surface focus:px-5 focus:py-3 focus:shadow-lift">
+        Skip to content
+      </a>
+      <TopBar />
+      <ScrollTop />
+      <main id="main" className="min-h-[70vh]">
+        <Boundary>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={group(location.pathname)}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 32, mass: 0.8, opacity: { duration: 0.22 } }}
+            >
+              <Suspense fallback={<PageFallback />}>
+                <Routes location={location}>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/ads" element={<Ads />} />
+                  <Route path="/ads/:pkg" element={<Ads />} />
+                  <Route path="/websites" element={<Websites />} />
+                  <Route path="/websites/p/:slug" element={<WebsiteProject />} />
+                  <Route path="/websites/:sector" element={<Websites />} />
+                  <Route path="/software" element={<Software />} />
+                  <Route path="/software/:slug" element={<Software />} />
+                  <Route path="/social" element={<Social />} />
+                  <Route path="/social/:pkg" element={<Social />} />
+                  <Route path="/design" element={<Design />} />
+                  <Route path="/offers" element={<Offers />} />
+                  <Route path="/offers/:combo" element={<Offers />} />
+                  <Route path="/admin" element={<Admin />} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
+            </motion.div>
+          </AnimatePresence>
+        </Boundary>
+      </main>
+      {!admin && <Footer />}
+      {!admin && <FloatingActions />}
+      <TabBar />
+    </>
+  )
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <LangProvider>
+        <ContentProvider>
+          <Shell />
+        </ContentProvider>
+      </LangProvider>
+    </MotionConfig>
+  )
+}

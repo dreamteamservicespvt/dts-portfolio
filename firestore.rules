@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Firebase project: dts-review ("DTS Portfolio").
+// The portfolio website owns ONLY the pf_* collections below.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // === DTS PORTFOLIO (pf_*) – start ===
+    function pfAdmins() {
+      return get(/databases/$(database)/documents/pf_settings/admins).data.emails;
+    }
+    function pfIsAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/pf_settings/admins)
+        && request.auth.token.email.lower() in pfAdmins();
+    }
+    function pfValid() {
+      let d = request.resource.data;
+      return d.order is int && d.active is bool && d.size() < 60;
+    }
+
+    // Company settings: public read. Admin list: never readable by the public, never writable from the app
+    // (edit pf_settings/admins.emails in the Firebase console or with scripts/seed-firestore.mjs).
+    match /pf_settings/{id} {
+      allow read: if id != 'admins' || pfIsAdmin();
+      allow write: if id != 'admins' && pfIsAdmin();
+    }
+
+    // Content: anyone may read ACTIVE docs (queries must filter active == true); admins read and write everything.
+    match /{coll}/{id} {
+      allow read: if coll in ['pf_services', 'pf_adPackages', 'pf_adSamples', 'pf_websites', 'pf_software',
+                              'pf_socialPackages', 'pf_smmClients', 'pf_designItems', 'pf_combos']
+                  && (resource.data.active == true || pfIsAdmin());
+      allow create, update: if coll in ['pf_services', 'pf_adPackages', 'pf_adSamples', 'pf_websites', 'pf_software',
+                              'pf_socialPackages', 'pf_smmClients', 'pf_designItems', 'pf_combos']
+                  && pfIsAdmin() && pfValid();
+      allow delete: if coll in ['pf_services', 'pf_adPackages', 'pf_adSamples', 'pf_websites', 'pf_software',
+                              'pf_socialPackages', 'pf_smmClients', 'pf_designItems', 'pf_combos']
+                  && pfIsAdmin();
+    }
+    // === DTS PORTFOLIO (pf_*) – end ===
+
+    // === EXISTING RULES FOR OLD COLLECTIONS (kept as-is) ===
+    // Paste the project's current rules for reviews (+ events), team, teamJobs, teamPresence here.
+    // Do not change them. Note: the pf_ wildcard match above only grants access to pf_* names,
+    // so it does not open or close anything for these collections.
+  }
+}

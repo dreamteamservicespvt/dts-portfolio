@@ -1,0 +1,31 @@
+// Route -> title/description. Plain JS: used by the app (useSeo) and by scripts/postbuild.mjs
+// (static per-route HTML so WhatsApp/Google previews show the right title without JS).
+
+const inr = (n) => '₹' + new Intl.NumberFormat('en-IN').format(n)
+const BRAND = 'Dream Team Services'
+
+/** @param {import('../data/types').Content} c */
+export function routeList(c) {
+  const routes = [
+    { path: '/', title: `${BRAND} – Video Ads, Websites, Software & Social Media in Kakinada`, description: `AI video ads from ${inr(499)}, business websites from ${inr(4999)}, school & gym software, social media management and branding. Dream Team Services, Kakinada. WhatsApp 99599 35203.` },
+    { path: '/ads', title: `AI Video Ads from ${inr(499)} – ${BRAND}`, description: `Promotional and cinematic AI video ads: 15 sec, 30 sec, 45 sec and 1 min. Every ad includes 1 free poster. ${c.company.adBulkOffer}.` },
+    ...c.adPackages.map((p) => ({ path: `/ads/${p.id}`, title: `${p.duration} Video Ad – ${inr(p.promotional)} Promotional, ${inr(p.cinematic)} Cinematic | ${BRAND}`, description: `${p.duration} AI video ad for your business: Promotional ${inr(p.promotional)}, Cinematic ${inr(p.cinematic)}. 1 free poster with every ad.` })),
+    { path: '/websites', title: `Business Websites from ${inr(4999)} – ${c.websites.length} live websites | ${BRAND}`, description: `See ${c.websites.length} real websites we built for businesses, shops, gyms, schools and services. Professional design, mobile friendly, SEO, WhatsApp button. From ${inr(4999)}.` },
+    ...c.company.websiteSectors.map((s) => ({ path: `/websites/${s.id}`, title: `${s.name} Websites – ${BRAND}`, description: `Websites we built for ${s.name.toLowerCase()} businesses. Want one like these? Starting at ${inr(4999)}.` })),
+    ...c.websites.map((w) => ({ path: `/websites/p/${w.slug}`, title: `${w.name} – Website by ${BRAND}`, description: `${w.desc} ${w.kind} website built by Dream Team Services. Want a website like this? From ${inr(4999)}.`, image: `/shots/${w.slug}-desktop.webp` })),
+    { path: '/software', title: `School & Gym Management Software – ${BRAND}`, description: 'Ready software for schools and gyms, or custom software built for your business. Ask the price on WhatsApp.' },
+    ...c.software.map((s) => ({ path: `/software/${s.slug}`, title: `${s.name} | ${BRAND}`, description: s.desc })),
+    { path: '/social', title: `Social Media Management from ${inr(10000)}/month – ${BRAND}`, description: `Monthly videos, posters, posts, stories and Meta ads management. Starter ${inr(10000)}, Plus ${inr(14999)}, Pro ${inr(20000)}, Ultra Pro ${inr(30000)} per month.` },
+    ...c.socialPackages.map((p) => ({ path: `/social/${p.id}`, title: `${p.name} Social Media Package – ${inr(p.price)}/month | ${BRAND}`, description: `${p.name}: ${p.items.join(', ')}. ${inr(p.price)} per month.` })),
+    { path: '/design', title: `Logo, Poster & Visiting Card Design from ${inr(249)} – ${BRAND}`, description: c.designItems.map((d) => `${d.name} ${inr(d.price)}`).join(' · ') },
+    { path: '/offers', title: `Special Combo Offers – ${BRAND}`, description: c.combos.map((k) => `${k.name} ${inr(k.now)} (was ${inr(k.was)})`).join(' · ') },
+    ...c.combos.map((k) => ({ path: `/offers/${k.id}`, title: `${k.name} – ${inr(k.now)} (save ${inr(k.was - k.now)}) | ${BRAND}`, description: `${k.items}. Now ${inr(k.now)}, was ${inr(k.was)}.` })),
+  ]
+  return routes
+}
+
+/** @param {import('../data/types').Content} c  @param {string} path */
+export function metaFor(c, path) {
+  const list = routeList(c)
+  return list.find((r) => r.path === path) || list[0]
+}

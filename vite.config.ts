@@ -1,0 +1,40 @@
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
+import { buildContent } from './src/data/bundle.js'
+import { jsonLd } from './scripts/jsonld.mjs'
+
+function seoHtml(site: string): Plugin {
+  return {
+    name: 'dts-seo-html',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+      const raw = JSON.parse(readFileSync('src/data/data.json', 'utf8'))
+      const te = JSON.parse(readFileSync('src/data/te.json', 'utf8'))
+      const ld = JSON.stringify(jsonLd(buildContent(raw, te), site)).replace(/</g, '\\u003c')
+      return html.replaceAll('%SITE_URL%', site).replace('%JSON_LD%', ld)
+      },
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  const site = (env.VITE_SITE_URL || 'https://dts-portfolio.vercel.app').replace(/\/+$/, '')
+  return {
+    plugins: [react(), seoHtml(site)],
+    build: {
+      target: 'es2020',
+      cssCodeSplit: true,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) return 'motion'
+            if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) return 'react'
+          },
+        },
+      },
+    },
+  }
+})
