@@ -13,3 +13,5 @@ shots-review/
 test-results/
 service-account*.json
 .vercel
+
+.vercel
