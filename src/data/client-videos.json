@@ -1,0 +1,148 @@
+{
+ "_note": "Client videos shown by the Play button in the /clients popup (Google Drive file ids, best first), found by Drive file name 21 Dec 2026. 'videos' = link-shared (anyone with the link) so they play for everyone. 'pendingShare' = still PRIVATE in Drive (website launch videos, old uploads): share each 'Anyone with the link', then move its id into 'videos'.",
+ "videos": {
+  "mandira-by-manepally": [
+   "14LlpL51ZgGJb3FbwYw45ZNSx9UQ41FyE",
+   "1_uwB76qGQ7zlG1JBDBfiy2hZvRzraJc6",
+   "1h-sMFyayRteI5aYR27JH6kNzynAjKIry",
+   "1ix3Y3TcknZX1CpWqJbanaELLozpg0Dpv",
+   "19rrJgzHgE_4RC-d_cXPGzMHAIFcZh6oa"
+  ],
+  "jemini-tiffins": [
+   "1bF27JJs2u5xLeKiRNgAq4bS_FnhHS0wa",
+   "18FOu0RQt8z1XhbM_vOf61zIIESFYpNI-",
+   "1rWRiFp4n4cCdnFUMl1IqxB7hzQMjVSHP"
+  ],
+  "brightix": [
+   "1zb1299e1bJZcr10OxFH2mo79-4fKQW6L"
+  ],
+  "dhana-lakshmi": [
+   "1jIzlwou8FbQOG7ga-y9Ht-iX0hxgrbwt",
+   "1n4Aj_Ka8QBmcxJp7pqpTHKlhp_4Faejx",
+   "1isbHilkTVqwAc3M14fU5auT2-GbnlBxw",
+   "1Y9AkIaMXoltXTZT4gdfvWA-9ELlhzc3A",
+   "1icWIg5oHMZaVMhswC61THzd0Iqkqm_8q",
+   "1bmU7SAd3B5lcJP0SHT2gxdG-n_BA8V9Z",
+   "1LJ179k_-kz96kdBN4aY1txMU5Rwqlkel",
+   "17ekmGZNl-aeADEHKXpDBUoWe0_BzkBUS",
+   "1LcYRjKk1EpbXW1teMIZimCYidF59Av9X"
+  ],
+  "rebuild-fitness": [
+   "1wCO3DoBLdCrDoGdGhb6HJHTieTr4ia-K",
+   "1TItkCN5AkXDEtFPQNFWhBxjJD1MI1_BI",
+   "1o3FxdT0d3f_OIgKB3YRE9wGaJiH1dkfD",
+   "1uZXyES3HU3k3InQ0vkWAzjyhb8YKEIFy",
+   "1nd8rOoOP4ijybjVFdrD3GiEtrtYqUZcS"
+  ],
+  "rebuild-womens": [
+   "1UQFV8wvO682HMhhZdC34uqpdsKuCvy1D"
+  ],
+  "dr-ramesh-babu-mutiki-neurologist": [
+   "1bZ68-SidHFBbfmZ9mqPzJoaozmaTCslZ"
+  ],
+  "airavath": [
+   "1gUs-8yqwdu75HBX-Cl-qdn2KdX3oifGz"
+  ],
+  "gayatri-associates": [
+   "1X9mr9pDmEbzmyEsseyyjaFjFGM7rqrCt"
+  ],
+  "tata-life-insurance": [
+   "1LiHXhKcCRvb5MRPDwZuyJIpZq1RV12gn",
+   "1vgTMKrMj6gYmWx27kgF8mH2s8z0e0Flt",
+   "1htyOESok8iPtuLNaAQ6Dkqj5etS4SBPf",
+   "1YzVlJsMp64hWfnYlipfwRv5Sy6dfQUgd",
+   "1THNx_PATcLwHljwnTEOfaJcc9rfFx9GV"
+  ],
+  "lk-chemicals": [
+   "14WIzMVVpsRU1bRAqV9MmtG9uhu3tHFbg",
+   "1kBMxJmGB0FER9NUDvslXE7FaAYBMR7va"
+  ],
+  "cognizant-institute": [
+   "1tOmeLqhBGi3jwqy1ZLm8xTb_PPcE1_vx",
+   "1gR8F4-7WVXI8GmQZ2MNybLBaS_atas8J",
+   "1dp31HqC1zrTivkGPtZ2R3RvMGRe9JGLy",
+   "1V4wGX9oQ41dxwp4QjH2Ek5ZIDPSLubFw",
+   "1iCIDVg0EnGyER_RWri9p4i4_N2hQl-3P"
+  ],
+  "srisaila-bhavan": [
+   "1f2aLN3et40Es34ZIK35Ll_Nqirfdkz6p",
+   "1nLlSoaa9KZ1zZS7JO3YrIvdN2lMtaFoS"
+  ],
+  "standard-elevators": [
+   "1m_862frbnwJrWhDurEWcxMY36l51Z5p7",
+   "1e8KufPDc7dAEwmFqmISctk1kyQPrqKdv",
+   "1iNhMA7oLS7yUJIQ_ghuSWLIZHay-Yuds"
+  ],
+  "javani": [
+   "1K0NczViMLRZm4vKh5q7xLW92A31lrYPr",
+   "1F2JPstm_Wje4mOdgXHF-bsTdkzyRMSzu",
+   "1BxNYOfP-6vm8ckijCadsv25LYNhRL6_T",
+   "1yZ-OkKrumqg9hgWTbRIi3jpb5fSSVwkn",
+   "1qz___67cSz6Ap6CyqJD_P-lO9Mk7xLAB",
+   "1Rt3_ih0QCRNteC9ojilG7BVrc5CLnIgM"
+  ],
+  "swamy-real-estate": [
+   "1rKFA4bBH7GuKZ5_00cN1Qyvcc6EPpkCr",
+   "1kNU5H341HYqlx7vSobtEvUMP6pNK7M2T",
+   "171erf9UuT6bTSeFD4SxqCuVH92f7Ryqr",
+   "1JLpSyF-p2zaaeX_exSy4jb0LId8dCX5_",
+   "1GY3fGiPRozt7HeTlwp-zsie6LKtqiQF9"
+  ],
+  "indus-crop-care": [
+   "1DD5fgP3b3SRt7d_Q7CofUOJAPeqZtslQ",
+   "15vVvNFr6lL8RUyP695_A0_MHLBuc4D1v",
+   "17fZFWg5DwLxOLLQXF7RRWPt4je1ikpYF"
+  ],
+  "rpc-adoni": [
+   "120RKc2dUjcjgQiEDQxK7R2LJYyoFw7Xu",
+   "1J1ZVUkkkTJfj51M_Pa_kt-etzQVCIhvz"
+  ],
+  "chaitanya-school": [
+   "1RumiRYeUyA5UC-Cg1ajWm6OQyA99BpSB"
+  ],
+  "swethas-couture": [
+   "1oybzB0rQQLKvMQJd_dx38OZ21afznZpT"
+  ],
+  "manaclg": [
+   "1W4Thn_i3iLOj_4vPo_w35YIYrhMXb_Yu"
+  ],
+  "manaclg-levelup": [
+   "1TN9nGR65bmK49PPzBnYF3rmDe9t5ft0k"
+  ]
+ },
+ "pendingShare": {
+  "brightix": [
+   "1LnYQxGF9t4Uxn-mYH-bQS4W6J8fj8XAP"
+  ],
+  "liveteck": [
+   "17WrsOEt5mcqU8m21hzeG_JRQLkU44GYp"
+  ],
+  "sreerasthu-silvers": [
+   "1mK-jAb1OxPYV97DFDBCCZ7h7uATO5j9A",
+   "1HYIsgCv2wTYcGW_B5HLbWsueP1ZaG1lg",
+   "1US_xa_2EF1_BjlTcCv5nZHUp0naxI84k"
+  ],
+  "rebuild-womens": [
+   "1cV2HlIXoK71IVtmL87wGvvOU-8d5BYDy",
+   "17z53ZS-0jgg8CNZrkAdKVpHWQ00CvWfQ"
+  ],
+  "javani": [
+   "1MiDONrLq5CzdCpydd9467Of_ydo41adM"
+  ],
+  "swamy-real-estate": [
+   "1KjvUe-0cp06ClrOVN1CR1bLvquP7lc-i"
+  ],
+  "grt-packers": [
+   "14Pmy1IJIcMnBeVs3I7H2nQstvKGPArKp"
+  ],
+  "sri-pavan-computers": [
+   "1rCINu-Fs_rKjQB-37fcXzuYUZeYWXjJf"
+  ],
+  "suresh-enterprises": [
+   "1WqUpX0Ex87EaLHLx8CwfM_H0Ndn_SCOo"
+  ],
+  "swethas-couture": [
+   "1tZ01VWv3OZD8Rz0C-HLZQn9mXiQAO0JH"
+  ]
+ }
+}

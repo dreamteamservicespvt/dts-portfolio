@@ -7,6 +7,7 @@ import { PageHero } from '../components/PageHero'
 import { CatArt } from '../components/VideoArt'
 import { ShareButton } from '../components/Share'
 import { WaButton } from '../components/ui'
+import { absUrl } from '../lib/site'
 import te from '../data/te.json'
 import { useLang } from '../i18n/lang'
 import { type AdVideo, VIDEO_CATS, catBySlug, driveView, loadVideos, monthLabel } from '../lib/videos'
@@ -326,7 +327,7 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
               <ChevronRight size={24} />
             </button>
           </div>
-          <WaButton className="w-full" label={t('videos.wantThis')} text={`Hi Dream Team Services, I saw your ${v.category} ad video. I want an ad like this for my business.`} />
+          <WaButton className="w-full" label={t('videos.wantThis')} text={`Hi Dream Team Services, I saw your ${v.category} ad video. I want an ad like this for my business.\n\nVideo: ${absUrl(`/ads/videos?v=${v.id}`)}`} data-testid="video-wa" />
           <a href={driveView(v.id)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[40px] items-center justify-center gap-1.5 text-[13px] font-semibold text-white/60 hover:text-white">
             {t('videos.openDrive')} <ExternalLink size={14} />
           </a>

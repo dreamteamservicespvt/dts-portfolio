@@ -1,13 +1,14 @@
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
-import { ArrowUp, ArrowUpRight, Clapperboard, House, MapPin, Megaphone, MonitorSmartphone, Moon, Phone as PhoneIcon, Sun, UsersRound } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowUp, Moon, Sun } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useContent } from '../data/content'
 import { useLang } from '../i18n/lang'
-import { BrandIcon, WhatsAppIcon, type BrandName } from '../lib/brandIcons'
-import { PHONE_DISPLAY, PHONE_TEL, waTo } from '../lib/site'
+import { WhatsAppIcon, type BrandName } from '../lib/brandIcons'
+import { DTS_MAP_LINK, PHONE_DISPLAY, PHONE_TEL, waTo } from '../lib/site'
 import { useTheme } from '../lib/theme'
 import { Logo } from './Media'
+import { MenuButton, MobileMenu } from './MobileMenu'
 import type { StringKey } from '../i18n/strings'
 
 const NAV: { to: string; key: StringKey }[] = [
@@ -51,7 +52,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
   const { theme, toggle } = useTheme()
   const dark = theme === 'dark'
   return (
-    <button
+    <button data-theme-toggle
       type="button"
       onClick={toggle}
       aria-pressed={dark}
@@ -73,14 +74,34 @@ export function TopBar() {
   const { t } = useLang()
   const { pathname } = useLocation()
   const [scrolled, setScrolled] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const closeMenu = useCallback(() => setMenu(false), [])
+  // founder 21 Dec: on phones the bar slides away while reading down the page and comes back on the way up
+  const [hidden, setHidden] = useState(false)
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 8)
+    let last = window.scrollY
+    const on = () => {
+      const y = window.scrollY
+      // phones on Home / Ads: the bar stays see-through over the hero, glass only after it
+      const heroPage = window.location.pathname === '/' || window.location.pathname.startsWith('/ads')
+      const phone = window.matchMedia('(max-width: 767px)').matches
+      setScrolled(y > (heroPage && phone ? window.innerHeight * 0.85 : 8))
+      const d = y - last
+      if (Math.abs(d) < 6) return
+      last = y
+      setHidden(d > 0 && y > 96)
+    }
     on()
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
+  useEffect(() => setHidden(false), [pathname])
+  const hide = hidden && !menu
   return (
-    <header className={`sticky top-0 z-50 transition-[background-color,border-color] duration-300 ${scrolled ? 'glass hairline-b' : 'border-b border-transparent bg-canvas/0'}`}>
+    <header
+      data-hidden={hide || undefined}
+      onFocusCapture={() => setHidden(false)}
+      className={`sticky top-0 transition-[background-color,border-color,transform] duration-300 ease-out ${hide ? 'max-md:-translate-y-full' : ''} ${menu ? 'z-[80] border-b border-transparent bg-canvas/0' : scrolled ? 'z-50 glass hairline-b' : 'z-50 border-b border-transparent bg-canvas/0'}`}>
       <div className="container-x flex h-[64px] items-center justify-between gap-4">
         <Link to="/" className="press -ml-1 flex items-center rounded-xl p-1" aria-label="Dream Team Services – Home">
           <Logo variant="mark" className="h-[26px] w-auto sm:h-[30px]" />
@@ -101,45 +122,17 @@ export function TopBar() {
           </ul>
         </nav>
         <div className="flex items-center gap-2">
-          <ThemeToggle />
+          {/* very small phones: the theme switch lives in the menu */}
+          <ThemeToggle className="max-[379px]:hidden" />
           <LangToggle />
+          <MenuButton open={menu} onClick={() => setMenu((o) => !o)} />
           <a href={waTo('Hi Dream Team Services, I want to know more.')} target="_blank" rel="noopener noreferrer" className="btn-wa hidden min-h-[44px] px-5 text-[15px] xl:inline-flex">
             <WhatsAppIcon size={19} /> {t('cta.whatsappShort')}
           </a>
         </div>
       </div>
+      <MobileMenu open={menu} onClose={closeMenu} />
     </header>
-  )
-}
-
-const TABS: { to: string; key: StringKey; icon: typeof House }[] = [
-  { to: '/', key: 'nav.home', icon: House },
-  { to: '/ads', key: 'nav.ads', icon: Clapperboard },
-  { to: '/websites', key: 'nav.websites', icon: MonitorSmartphone },
-  { to: '/social', key: 'nav.social', icon: Megaphone },
-  { to: '/clients', key: 'nav.clients', icon: UsersRound },
-]
-
-export function TabBar() {
-  const { t } = useLang()
-  const { pathname } = useLocation()
-  return (
-    <nav aria-label="Tabs" className="glass hairline-t fixed inset-x-0 bottom-0 z-50 pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <ul className="mx-auto grid h-[66px] max-w-[560px] grid-cols-5 px-1">
-        {TABS.map(({ to, key, icon: Icon }) => {
-          const on = to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
-          return (
-            <li key={to}>
-              <NavLink to={to} className={`press relative flex h-full flex-col items-center justify-center gap-1 rounded-2xl text-[12px] font-semibold leading-none transition-colors ${on ? 'text-accent-ink' : 'text-ink-3'}`} aria-current={on ? 'page' : undefined}>
-                {on && <motion.span layoutId="tab-dot" className="absolute top-1 h-[3px] w-6 rounded-full bg-grad" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
-                <Icon size={24} strokeWidth={on ? 2.3 : 1.9} aria-hidden />
-                <span className="max-w-full truncate px-0.5">{t(key)}</span>
-              </NavLink>
-            </li>
-          )
-        })}
-      </ul>
-    </nav>
   )
 }
 
@@ -150,17 +143,28 @@ export function FloatingActions() {
   const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 30, restDelta: 0.001 })
   const dash = useTransform(progress, (v) => `${Math.max(0.001, v) * 113.1} 113.1`)
   const [show, setShow] = useState(false)
+  const [hidden, setHidden] = useState(false)
   const { pathname } = useLocation()
-  const home = pathname === '/'
+  // Home and the /ads hero carry their own WhatsApp call: the floating one waits until the hero is scrolled away
+  const home = pathname === '/' || pathname === '/ads' || (pathname.startsWith('/ads/') && !pathname.startsWith('/ads/videos'))
   useEffect(() => {
-    const on = () => setShow(window.scrollY > 600)
+    // The /ads price gallery has its own WhatsApp button: hide the floating pair while it fills the screen
+    const on = () => {
+      // also the home "Websites we built" full-screen slider (its corner holds the slide number)
+      const covered = ['prices', 'work-stage', 'sector-pin', 'ad-stage'].some((id) => {
+        const r = document.getElementById(id)?.getBoundingClientRect()
+        return !!r && r.top < innerHeight * 0.55 && r.bottom > innerHeight * 0.45
+      })
+      setShow(window.scrollY > 600 && !covered)
+      setHidden(covered)
+    }
     on()
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
   // Home hero already has the big WhatsApp button: the floating one appears once the hero is scrolled away
   return (
-    <div className="pointer-events-none fixed bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+14px)] right-4 z-40 flex flex-col items-center gap-3 sm:right-6 lg:bottom-6">
+    <div data-float className="pointer-events-none fixed bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+14px)] right-4 z-40 flex flex-col items-center gap-3 sm:right-6 lg:bottom-6">
       <AnimatePresence>
         {show && (
           <motion.button
@@ -184,7 +188,7 @@ export function FloatingActions() {
         )}
       </AnimatePresence>
       <AnimatePresence>
-      {(!home || show) && (
+      {(!home || show) && !hidden && (
       <motion.a
         key="wa"
         href={waTo('Hi Dream Team Services, I want to know more.')}
@@ -208,73 +212,97 @@ export function FloatingActions() {
 
 const SOCIAL: BrandName[] = ['instagram', 'facebook', 'youtube', 'linkedin']
 
+const SOCIAL_NAME: Partial<Record<string, string>> = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', linkedin: 'LinkedIn' }
+
+/** Dark footer (reference: big faint brand word on top, brand + four link columns, small bottom row). Same look on every page and theme. */
 export function Footer() {
   const { t, tr } = useLang()
   const c = useContent()
   const co = c.company
   const links = co.social as Record<string, string | undefined>
+  const social = SOCIAL.filter((s) => links[s])
+  const work: { to: string; label: string }[] = [
+    { to: '/ads/videos', label: t('nav.videos') },
+    { to: '/websites', label: t('nav.websites') },
+    { to: '/clients', label: t('nav.clients') },
+    { to: '/offers', label: t('nav.offers') },
+  ]
   return (
-    <footer className="mt-24 bg-surface-2/70 hairline-t pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+24px)] lg:pb-10">
-      <div className="container-x grid gap-12 pt-16 md:grid-cols-[1.4fr_1fr_1fr]">
-        <div>
-          <Logo variant="full" className="h-auto w-[180px]" />
-          <p className="mt-5 max-w-sm text-[16px] text-ink-2">{t('footer.about')}</p>
-          <div className="mt-6 flex gap-3">
-            {SOCIAL.filter((s) => links[s]).map((s) => (
-              <a key={s} href={links[s]} target="_blank" rel="noopener noreferrer" className="press grid h-12 w-12 place-items-center rounded-full bg-surface shadow-card hairline" aria-label={`Dream Team Services on ${s[0].toUpperCase()}${s.slice(1)}`}>
-                <BrandIcon name={s} size={22} brandColor className={s === 'instagram' ? '' : ''} />
-              </a>
-            ))}
+    <footer className="ft">
+      <p aria-hidden className="ft-word">
+        DREAM TEAM
+      </p>
+      <div className="ft-inner">
+        <div className="ft-grid">
+          <div className="ft-brand">
+            <Link to="/" aria-label="Dream Team Services, home">
+              <img src="/brand/logo-on-dark.png" width={368} height={181} alt="Dream Team Services" className="ft-logo" decoding="async" loading="lazy" />
+            </Link>
+            <p className="ft-about">{t('footer.about')}</p>
           </div>
-        </div>
-        <div>
-          <h2 className="eyebrow mb-4">{t('footer.services')}</h2>
-          <ul className="grid gap-1">
-            {c.services.map((s) => (
-              <li key={s.id}>
-                <Link to={`/${s.id}`} className="inline-flex min-h-[44px] items-center text-[16px] font-medium text-ink-2 hover:text-ink">
-                  {tr(s, 'name')}
-                </Link>
+          <nav className="ft-col" aria-labelledby="ft-services">
+            <h2 id="ft-services">{t('footer.services')}</h2>
+            <ul>
+              {c.services.map((s) => (
+                <li key={s.id}>
+                  <Link to={`/${s.id}`}>{tr(s, 'name')}</Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <nav className="ft-col" aria-labelledby="ft-work">
+            <h2 id="ft-work">{t('footer.work')}</h2>
+            <ul>
+              {work.map((w) => (
+                <li key={w.to}>
+                  <Link to={w.to}>{w.label}</Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="ft-col ft-contact">
+            <h2>{t('footer.contact')}</h2>
+            <ul>
+              <li>
+                <a href={waTo()} target="_blank" rel="noopener noreferrer">
+                  WhatsApp {PHONE_DISPLAY}
+                </a>
               </li>
-            ))}
-            <li>
-              <Link to="/offers" className="inline-flex min-h-[44px] items-center text-[16px] font-medium text-ink-2 hover:text-ink">
-                {t('nav.offers')}
-              </Link>
-            </li>
-            <li>
-              <Link to="/clients" className="inline-flex min-h-[44px] items-center text-[16px] font-medium text-ink-2 hover:text-ink">
-                {t('nav.clients')}
-              </Link>
-            </li>
-          </ul>
+              <li>
+                {/* tel: = the phone's dial pad opens with the number */}
+                <a href={`tel:${PHONE_TEL}`} data-testid="footer-call">Call {PHONE_DISPLAY}</a>
+              </li>
+              <li>
+                {/* founder 21 Dec: the city opens our Google profile (map) */}
+                <a href={DTS_MAP_LINK} target="_blank" rel="noopener noreferrer" data-testid="footer-map">
+                  {tr(co, 'city')}
+                </a>
+              </li>
+            </ul>
+          </div>
+          {social.length > 0 && (
+            <div className="ft-col">
+              <h2>{t('footer.follow')}</h2>
+              <ul>
+                {social.map((s) => (
+                  <li key={s}>
+                    <a href={links[s]} target="_blank" rel="noopener noreferrer">
+                      {SOCIAL_NAME[s] ?? s}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
-        <div>
-          <h2 className="eyebrow mb-4">{t('footer.contact')}</h2>
-          <ul className="grid gap-1 text-[16px] font-medium text-ink-2">
-            <li>
-              <a href={waTo()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-3 hover:text-ink">
-                <WhatsAppIcon size={20} className="text-[#25D366]" /> {PHONE_DISPLAY}
-              </a>
-            </li>
-            <li>
-              <a href={`tel:${PHONE_TEL}`} className="inline-flex min-h-[44px] items-center gap-3 hover:text-ink">
-                <PhoneIcon size={20} /> {PHONE_DISPLAY}
-              </a>
-            </li>
-            <li className="inline-flex min-h-[44px] items-center gap-3">
-              <MapPin size={20} /> {tr(co, 'city')}
-            </li>
-          </ul>
+        <div className="ft-bottom">
+          <p>
+            © {new Date().getFullYear()} {co.name}. {t('footer.rights')}
+          </p>
+          <a href={co.website} target="_blank" rel="noopener noreferrer">
+            {t('footer.credit')}
+          </a>
         </div>
-      </div>
-      <div className="container-x mt-12 flex flex-col gap-3 pt-6 text-[14px] text-ink-3 hairline-t sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          © {new Date().getFullYear()} {co.name}. {t('footer.rights')}
-        </p>
-        <a href={co.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-ink-2 hover:text-ink">
-          {t('footer.credit')} <ArrowUpRight size={16} />
-        </a>
       </div>
     </footer>
   )
@@ -286,6 +314,11 @@ export function Intro() {
   const [on, setOn] = useState(() => {
     try {
       if (sessionStorage.getItem('dts.intro')) return false
+      // home has its own "space" loader; never stack two intros
+      const path = window.location.pathname
+      if (path === '/') return false
+      // /ads has its own reel-ring loader
+      if (path.startsWith('/ads') && !path.startsWith('/ads/videos')) return false
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
       const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
       if (nav && (nav.type === 'reload' || nav.type === 'back_forward')) return false

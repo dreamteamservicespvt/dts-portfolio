@@ -1,19 +1,19 @@
 import { animate, motion, useInView, useReducedMotion } from 'motion/react'
-import { ArrowRight, ChevronRight, MapPin, MessageCircleMore, PenLine, Phone as PhoneIcon, Rocket, Sparkles } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, ArrowUpRight, ChevronRight, MessageCircleMore, PenLine, Phone as PhoneIcon, Rocket } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AutoRail } from '../components/AutoRail'
 import { ClientLogo, ShotImage, desktopShot } from '../components/Media'
 import { bySocialStrength, sortedSocial } from '../components/Clients'
 import { rankClients } from './Clients'
-import { Reviews } from './Social'
+import { ReviewCards } from '../components/reviewcards/ReviewCards'
+import { AdReceipt } from '../components/adreceipt/AdReceipt'
 import { ShareButton } from '../components/Share'
-import { Reveal, SectionHead, WaButton } from '../components/ui'
-import type { StringKey } from '../i18n/strings'
+import { Reveal, SectionHead } from '../components/ui'
 import { BrandIcon, WhatsAppIcon } from '../lib/brandIcons'
-import { WebsiteCard } from '../components/WebsiteCard'
 import { ComboCard } from '../components/ComboCard'
-import { VideosTeaser } from '../components/VideoArt'
+import { GlassReel } from '../components/glassreel/GlassReel'
+import { Loader, shouldShowLoader } from '../components/space/Loader'
+import { ParticleStage, type StageFrame } from '../components/space/ParticleStage'
 import { useContent } from '../data/content'
 import type { Website } from '../data/types'
 import { useLang } from '../i18n/lang'
@@ -22,196 +22,378 @@ import { hasAsset } from '../lib/img'
 import { lookFor } from '../lib/services'
 import { PHONE_DISPLAY, PHONE_TEL, waTo } from '../lib/site'
 import { useSeo } from '../seo/useSeo'
+import { preferredTheme } from '../lib/theme'
+import { WorkSlider } from '../components/workslider/WorkSlider'
+import { ApMap } from '../components/apmap/ApMap'
 
 const RAIL_PREF = ['sreerasthu-silvers', 'indus-crop-care', 'standard-elevators', 'brightix', 'liveteck']
+const SERVICE_ORDER = ['ads', 'websites', 'social', 'software', 'design']
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const smooth = (t: number) => t * t * (3 - 2 * t)
 
 function useRail(sites: Website[]) {
   return useMemo(() => {
     const withShot = sites.filter((s) => hasAsset(desktopShot(s)))
     const lead = RAIL_PREF.map((sl) => withShot.find((s) => s.slug === sl)).filter((s): s is Website => !!s)
-    // carousel: preferred first, then sites with screenshots, keep data order otherwise
     return [...new Set([...lead, ...withShot, ...sites])].slice(0, 12)
   }, [sites])
 }
 
+/** Home only: the dark "space" look (purple light, particles, Plus Jakarta Sans). Other pages keep the normal theme. */
+function useSpaceTheme() {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.classList.add('space', 'dark')
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const prev = meta?.content
+    if (meta) meta.content = '#050508'
+    return () => {
+      root.classList.remove('space')
+      if (preferredTheme() !== 'dark') root.classList.remove('dark')
+      if (meta && prev) meta.content = prev
+    }
+  }, [])
+}
+
 export default function Home() {
   useSeo()
+  useSpaceTheme()
   const c = useContent()
   const rail = useRail(c.websites)
+  const reduce = !!useReducedMotion()
+  // loader shows -> wipe starts (site revealed, hero animates) -> loader removed
+  const [showLoader, setShowLoader] = useState(() => shouldShowLoader(reduce))
+  const [loading, setLoading] = useState(showLoader)
+  const reveal = useCallback(() => setLoading(false), [])
+  const done = useCallback(() => setShowLoader(false), [])
+
+  const services = useMemo(() => SERVICE_ORDER.map((id) => c.services.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s), [c.services])
+  const heroSlot = useRef<HTMLDivElement>(null)
+  const svcSlot = useRef<HTMLDivElement>(null)
+  const svcSection = useRef<HTMLElement>(null)
+  const active = useRef(0)
+  const intro = useRef(loading ? 0 : 1)
+  const [activeIdx, setActiveIdx] = useState(0)
+
+  useEffect(() => {
+    if (loading) return
+    const a = animate(intro.current, 1, { duration: 1.4, ease: [0.23, 1, 0.32, 1], onUpdate: (v) => (intro.current = v) })
+    return () => a.stop()
+  }, [loading])
+
+  // which service is in focus while the services panel is pinned
+  useEffect(() => {
+    let raf = 0
+    const read = () => {
+      raf = 0
+      const sec = svcSection.current
+      if (!sec) return
+      const r = sec.getBoundingClientRect()
+      const vh = window.innerHeight
+      const p = clamp(-r.top / Math.max(1, r.height - vh))
+      const i = Math.min(services.length - 1, Math.floor(p * services.length * 0.999))
+      if (i !== active.current) {
+        active.current = i
+        setActiveIdx(i)
+      }
+    }
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(read)
+    }
+    read()
+    window.addEventListener('scroll', on, { passive: true })
+    window.addEventListener('resize', on)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', on)
+      window.removeEventListener('resize', on)
+    }
+  }, [services.length])
+
+  const frame = useCallback((): StageFrame => {
+    const hs = heroSlot.current?.getBoundingClientRect()
+    const ss = svcSlot.current?.getBoundingClientRect()
+    const sec = svcSection.current?.getBoundingClientRect()
+    if (!hs || !ss || !sec) return { x: 0, y: 0, r: 0, shape: 'sphere', opacity: 0 }
+    const vh = window.innerHeight
+    const b = smooth(clamp((vh - sec.top) / vh))
+    const x = lerp(hs.left + hs.width / 2, ss.left + ss.width / 2, b)
+    const y = lerp(hs.top + hs.height / 2, ss.top + ss.height / 2, b)
+    const r = lerp(hs.width / 2, ss.width / 2, b)
+    const shape = b < 0.55 ? 'sphere' : services[active.current]?.id ?? 'sphere'
+    const leave = clamp(sec.bottom / (vh * 0.55))
+    const it = intro.current
+    return { x, y: y + (1 - it) * 40, r: r * (0.6 + 0.4 * it), shape, opacity: leave * it }
+  }, [services])
+
+  const goTo = (i: number) => {
+    const sec = svcSection.current
+    if (!sec) return
+    const top = sec.getBoundingClientRect().top + window.scrollY
+    const span = sec.offsetHeight - window.innerHeight
+    window.scrollTo({ top: top + ((i + 0.5) / services.length) * span, behavior: reduce ? 'auto' : 'smooth' })
+  }
+
   return (
-    <>
-      <Hero />
-      <Reviews className="pt-14 sm:pt-20" />
-      <Work rail={rail} total={c.websites.length} />
-      <AdsStrip />
-      <SocialTeaser />
-      <SoftwareTeaser />
-      <OffersBlock />
-      <How />
-      <Counts />
-      <Contact />
-    </>
+    <div className="space-home relative">
+      {showLoader && <Loader onReveal={reveal} onDone={done} />}
+      <ParticleStage frame={frame} reduce={reduce} />
+      <Hero slot={heroSlot} ready={!loading} />
+      <Services sectionRef={svcSection} slot={svcSlot} services={services} activeIdx={activeIdx} onPick={goTo} />
+      <div className="relative z-10">
+        <WorkSlider sites={rail} total={c.websites.length} />
+        <ReviewCards className="pt-24 sm:pt-32" />
+        <AdsStrip />
+        <SocialTeaser />
+        <SoftwareTeaser />
+        <OffersBlock />
+        <Trusted />
+        <How />
+        <Counts />
+        <Contact />
+      </div>
+    </div>
   )
 }
 
-const HERO_SERVICES = ['ads', 'websites', 'social', 'software', 'design'] as const
+/* ------------------------------------------------------------------ hero */
 
-/** One screen, phone and desktop: who we are, what we do (pictures + prices), one WhatsApp button. */
-function Hero() {
+function Hero({ slot, ready }: { slot: React.RefObject<HTMLDivElement>; ready: boolean }) {
   const { t, lang } = useLang()
   const c = useContent()
   const reduce = useReducedMotion()
-  const price = (id: string) => c.services.find((s) => s.id === id)?.fromPrice ?? null
-  const logos = useMemo(() => rankClients(c.clients).filter((x) => x.logo || x.logoUrl).slice(0, 5), [c.clients])
-  const tiles = [
-    ...HERO_SERVICES.map((id) => ({ id: id as string, to: lookFor(id).to, look: lookFor(id), name: t(`svc.${id}` as StringKey), price: price(id), month: id === 'social' })),
-    { id: 'clients', to: '/clients', look: lookFor('clients'), name: t('hero.clients'), price: null as number | null, month: false },
+  const show = ready || !!reduce
+  const word = 'DREAM TEAM'
+  const stats = [
+    { n: c.websites.length, plus: true, label: t('home.count.websites') },
+    { n: c.clients.length, plus: true, label: t('hero.businesses') },
+    { n: c.services.length, plus: true, label: t('home.count.services') },
   ]
+  const rise = (d: number) => (reduce ? {} : { initial: { opacity: 0, y: 24 }, animate: show ? { opacity: 1, y: 0 } : {}, transition: { duration: 0.9, delay: d, ease: [0.23, 1, 0.32, 1] as const } })
   return (
-    <section className="hero-screen relative flex flex-col justify-center overflow-hidden" data-testid="hero">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[-30%] -z-10 mx-auto h-[760px] max-w-[1200px]" style={{ background: 'radial-gradient(40% 50% at 25% 45%, rgb(106 79 240 / 0.13), transparent 70%), radial-gradient(40% 50% at 78% 40%, rgb(18 181 208 / 0.13), transparent 70%)' }} />
-      <div className="hero-grid container-x grid items-center lg:grid-cols-[1fr_1.1fr] lg:gap-14">
-        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-          <p className="hero-kicker inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-ink-2 shadow-card hairline sm:text-[14px]">
-            <MapPin size={14} className="text-accent" /> {t('home.eyebrow')}
-          </p>
-          <motion.h1 initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.23, 1, 0.32, 1] }} className="hero-title max-w-[16ch] text-balance font-bold">
-            {lang === 'te' ? t('hero.title') : (
+    <section className="space-hero relative z-10 overflow-hidden" data-testid="hero">
+      <span aria-hidden className="space-beam" />
+      <span aria-hidden className="space-beam space-beam--soft" />
+      <p aria-hidden className="space-watermark">
+        {word.split('').map((ch, i) => (
+          <motion.span
+            key={i}
+            initial={reduce ? false : { opacity: 0, y: '40%' }}
+            animate={show ? { opacity: 1, y: '0%' } : {}}
+            transition={{ duration: 1.1, delay: 0.04 * i, ease: [0.23, 1, 0.32, 1] }}
+          >
+            {ch === ' ' ? ' ' : ch}
+          </motion.span>
+        ))}
+      </p>
+
+      <div className="container-x relative flex min-h-[inherit] flex-col">
+        <div className="space-hero-stage relative flex flex-1 items-center justify-center">
+          <div ref={slot} aria-hidden className="space-hero-slot" />
+          <motion.h1 {...rise(0.15)} className="space-hero-title relative text-balance">
+            {lang === 'te' ? (
+              t('hero.title')
+            ) : (
               <>
-                We grow your <span className="text-grad">business</span> online
+                <span className="block">
+                  We grow <em>your</em>
+                </span>
+                <span className="block sm:pl-[1.4em]">
+                  <em>business</em> online
+                </span>
               </>
             )}
           </motion.h1>
-          <p className="hero-sub max-w-[34ch] text-pretty text-ink-2">{t('hero.sub')}</p>
-          <div className="hidden w-full flex-col gap-3 lg:mt-8 lg:flex">
-            <HeroWa />
-            <Link to="/clients" className="press group mt-2 flex items-center gap-3 self-start rounded-full py-1.5 pl-1.5 pr-4 hover:bg-surface-2">
-              <span className="flex -space-x-2.5">
-                {logos.map((x) => (
-                  <ClientLogo key={x.slug} site={x} size={40} className="ring-2 ring-canvas" />
-                ))}
-              </span>
-              <span className="text-[15px] font-semibold text-ink-2 group-hover:text-ink">
-                <span className="tabular-nums text-ink">{c.clients.length}</span> {t('hero.businesses')} · {t('hero.clients')}
-              </span>
-              <ChevronRight size={18} className="text-ink-3" />
-            </Link>
-          </div>
         </div>
-        <ul className="hero-tiles grid w-full grid-cols-3 lg:grid-cols-2">
-          {tiles.map((x, i) => {
-            const Icon = x.look.icon
-            return (
-              <motion.li key={x.id} initial={reduce ? false : { opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 30, delay: 0.08 + i * 0.045 }}>
-                <Link to={x.to} className="hero-tile card press group relative flex h-full flex-col items-center overflow-hidden text-center lg:flex-col lg:items-start lg:text-left" data-testid={`hero-${x.id}`}>
-                  <span aria-hidden className="absolute inset-0" style={{ background: `radial-gradient(120% 100% at 100% 0%, ${x.look.tint.replace(/0\.0\d\)/, '0.14)')}, transparent 65%)` }} />
-                  <span className="hero-icon relative grid shrink-0 place-items-center text-white shadow-[0_10px_22px_-10px_rgb(0_0_0/0.5),inset_0_1px_0_rgb(255_255_255/0.3)]" style={{ background: x.look.tone }}>
-                    <Icon className="h-[52%] w-[52%]" strokeWidth={2} aria-hidden />
-                  </span>
-                  <span className="relative flex w-full min-w-0 flex-1 flex-col lg:w-full">
-                    <span className="hero-tile-name font-bold leading-tight tracking-[-0.01em]">{x.name}</span>
-                    <span className="hero-tile-price mt-0.5 flex flex-wrap items-baseline justify-center gap-x-1 font-bold tabular-nums tracking-[-0.02em] lg:justify-start">
-                      {x.id === 'clients' ? (
-                        <>
-                          {c.clients.length} <span className="hero-unit">{t('hero.businesses')}</span>
-                        </>
-                      ) : x.price == null ? (
-                        <span className="hero-ask text-accent-ink">{t('price.ask')}</span>
-                      ) : (
-                        <>
-                          {lang !== 'te' && <span className="hero-unit">{t('price.from')}</span>}
-                          {inr(x.price)}
-                          {(x.month || lang === 'te') && <span className="hero-unit">{x.month ? t('price.perMonth') : t('price.from')}</span>}
-                        </>
-                      )}
-                    </span>
-                  </span>
-                  <ChevronRight size={18} className="relative hidden shrink-0 text-ink-3 lg:absolute lg:block lg:right-4 lg:top-4" aria-hidden />
-                </Link>
-              </motion.li>
-            )
-          })}
-        </ul>
-        <div className="w-full lg:hidden">
-          <HeroWa />
+
+        <div className="space-hero-foot flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <motion.div {...rise(0.3)} className="flex flex-col gap-4">
+            <p className="max-w-[40ch] text-pretty text-[15px] leading-relaxed text-white/60 sm:text-[16px]">{t('home.sub')}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <a href={waTo('Hi Dream Team Services, I want to grow my business. Please share details.')} target="_blank" rel="noopener noreferrer" className="space-pill hero-wa" data-testid="hero-wa">
+                <WhatsAppIcon size={22} />
+                <span className="flex flex-col items-start leading-tight">
+                  <span className="text-[16px] font-semibold">{t('cta.whatsapp')}</span>
+                  <span className="font-mono text-[12px] tabular-nums text-white/75">{PHONE_DISPLAY}</span>
+                </span>
+                <span className="space-pill-arrow">
+                  <ArrowUpRight size={18} />
+                </span>
+              </a>
+              <Link to="/websites" className="space-link">
+                {t('cta.seeWork')} <ArrowRight size={16} />
+              </Link>
+            </div>
+          </motion.div>
+          <motion.ul {...rise(0.42)} className="grid grid-cols-3 gap-4 sm:gap-8">
+            {stats.map((s) => (
+              <li key={s.label} className="min-w-0">
+                <p className="text-[38px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-[42px]">
+                  {s.n}
+                  {s.plus && <span className="text-[#a2a3e9]">+</span>}
+                </p>
+                <p className="mt-2 font-mono text-[10.5px] uppercase leading-snug tracking-[0.08em] text-white/50 sm:text-[11px]">{s.label}</p>
+              </li>
+            ))}
+          </motion.ul>
         </div>
       </div>
     </section>
   )
 }
 
-function HeroWa() {
-  const { t } = useLang()
+/* -------------------------------------------------------------- services */
+
+type Svc = ReturnType<typeof useContent>['services'][number]
+
+function Services({ sectionRef, slot, services, activeIdx, onPick }: { sectionRef: React.RefObject<HTMLElement>; slot: React.RefObject<HTMLDivElement>; services: Svc[]; activeIdx: number; onPick: (i: number) => void }) {
+  const { t, tr } = useLang()
   return (
-    <a href={waTo('Hi Dream Team Services, I want to grow my business. Please share details.')} target="_blank" rel="noopener noreferrer" className="btn-wa hero-wa w-full gap-3 px-6 lg:w-auto lg:self-start lg:px-9" data-testid="hero-wa">
-      <WhatsAppIcon size={28} />
-      <span className="flex flex-col items-start leading-tight">
-        <span className="text-[18px] font-bold">{t('cta.whatsapp')}</span>
-        <span className="text-[14px] font-semibold tabular-nums text-white/85">{PHONE_DISPLAY}</span>
-      </span>
-    </a>
+    <section ref={sectionRef} className="space-services relative z-10" style={{ height: `calc(${services.length * 62}vh + 100svh)` }} aria-labelledby="services-title" data-testid="services">
+      <div className="space-services-pin">
+        <div className="container-x grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 sm:gap-4 lg:grid-cols-[0.9fr_1.1fr] lg:grid-rows-1 lg:gap-10">
+          <div className="space-services-head lg:hidden">
+            <h2 id="services-title" className="space-h2">
+              {t('space.services')}
+            </h2>
+          </div>
+          <div className="relative flex min-h-0 items-center justify-center">
+            <div ref={slot} aria-hidden className="space-svc-slot" />
+            <p aria-hidden className="space-svc-index font-mono">
+              0{activeIdx + 1} <span className="text-white/30">/ 0{services.length}</span>
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-col justify-center pb-3 sm:pb-4 lg:pb-0">
+            <div className="hidden items-start justify-between gap-8 lg:flex">
+              <h2 className="space-h2 whitespace-nowrap" aria-hidden>
+                {t('space.services')}
+              </h2>
+              <p className="max-w-[34ch] pt-2 text-[14px] leading-relaxed text-white/55">{t('space.servicesSub')}</p>
+            </div>
+            <div className="space-track-wrap mt-2 lg:mt-10">
+              <ol className="space-track" style={{ ['--i' as string]: activeIdx }}>
+                {services.map((s, i) => {
+                  const on = i === activeIdx
+                  const look = lookFor(s.id)
+                  const price = s.fromPrice
+                  return (
+                    <li key={s.id} className={`space-card ${on ? 'is-on' : ''}`} data-testid={`hero-${s.id}`}>
+                      {on ? (
+                        <Link to={look.to} className="flex h-full flex-col p-5 sm:p-6">
+                          <span className="flex items-start justify-between gap-3">
+                            <span className="text-[20px] font-semibold leading-tight tracking-[-0.02em] sm:text-[22px]">{tr(s, 'name')}</span>
+                            <ArrowUpRight size={20} className="shrink-0" />
+                          </span>
+                          <span className="mt-auto block text-[14px] leading-relaxed text-white/80">{tr(s, 'blurb')}</span>
+                          <span className="mt-4 flex items-baseline gap-1.5 border-t border-white/15 pt-4">
+                            {price == null ? (
+                              <span className="text-[16px] font-semibold">{t('price.ask')}</span>
+                            ) : (
+                              <>
+                                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-white/65">{t('price.from')}</span>
+                                <span className="text-[24px] font-semibold tabular-nums tracking-[-0.02em]">{inr(price)}</span>
+                                {s.id === 'social' && <span className="text-[13px] text-white/65">{t('price.perMonth')}</span>}
+                              </>
+                            )}
+                          </span>
+                        </Link>
+                      ) : (
+                        <button type="button" onClick={() => onPick(i)} className="flex h-full w-full flex-col p-5 text-left sm:p-6" aria-label={tr(s, 'name')}>
+                          <span className="flex w-full items-start justify-between">
+                            <span className="font-mono text-[22px] text-white/85">0{i + 1}</span>
+                            <ArrowUpRight size={18} className="text-white/50" />
+                          </span>
+                          <span className="mt-auto text-[15px] font-medium text-white/70">{tr(s, 'name')}</span>
+                        </button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ol>
+            </div>
+            <div className="relative mt-3 flex items-center gap-2 sm:mt-5" aria-hidden>
+              <span className="flex items-center gap-2">
+                {services.map((s, i) => (
+                  <span key={s.id} className={`h-[3px] rounded-full transition-all duration-500 ${i === activeIdx ? 'w-8 bg-[#a2a3e9]' : 'w-3 bg-white/20'}`} />
+                ))}
+              </span>
+              {/* phones: small "keep scrolling" hint while more services are left (founder 21 Dec) */}
+              <span className={`space-scroll-hint lg:hidden ${activeIdx >= services.length - 1 ? 'is-done' : ''}`}>
+                <span className="space-scroll-mouse"><i /></span>
+                <span>{t('space.scroll')}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }
 
-function Work({ rail, total }: { rail: Website[]; total: number }) {
+/* -------------------------------------------------------------- trusted */
+
+function Trusted() {
   const { t } = useLang()
+  const c = useContent()
+  const logos = useMemo(() => rankClients(c.clients).filter((x) => x.logo || x.logoUrl), [c.clients])
+  const reduce = useReducedMotion()
+  if (logos.length < 4) return null
+  const COUNT = 36
+  const ring = Array.from({ length: COUNT }, (_, i) => logos[i % logos.length])
   return (
-    <section className="container-x pt-24 sm:pt-32" aria-labelledby="work">
-      <SectionHead
-        title={<span id="work">{t('home.workTitle')}</span>}
-        sub={t('home.workSub')}
-        action={
-          <Link to="/websites" className="btn-ghost">
-            {t('cta.seeAll')} · {total} <ArrowRight size={18} />
-          </Link>
-        }
-      />
-      <AutoRail label={t('home.workTitle')} itemClass="w-[84%] sm:w-[400px] lg:w-[380px]">
-        {rail.map((s) => (
-          <WebsiteCard key={s.slug} site={s} />
-        ))}
-      </AutoRail>
+    <section className="pt-24 sm:pt-36" aria-labelledby="trusted">
+      <Reveal className="container-x text-center">
+        <h2 id="trusted" className="space-h2">
+          {t('space.trusted')}
+        </h2>
+        <p className="mt-3 font-mono text-[12px] uppercase tracking-[0.1em] text-white/50">
+          {c.clients.length}+ {t('hero.businesses')}
+        </p>
+      </Reveal>
+      <div className="space-arc" aria-hidden>
+        <div className={`space-arc-ring ${reduce ? '' : 'is-spinning'}`}>
+          {ring.map((x, i) => (
+            <span key={i} className="space-arc-item" style={{ transform: `rotate(${(i * 360) / COUNT}deg) translateY(calc(var(--arc-r) * -1))` }}>
+              <ClientLogo site={x} size={54} className="ring-1 ring-white/15" />
+            </span>
+          ))}
+        </div>
+        <span className="space-arc-horizon" />
+      </div>
+      <div className="container-x mt-2 text-center">
+        <Link to="/clients" className="space-link">
+          {t('nav.clients')} <ArrowRight size={16} />
+        </Link>
+      </div>
     </section>
   )
 }
 
 function AdsStrip() {
-  const { t, tr } = useLang()
+  const { t, tr, lang } = useLang()
   const c = useContent()
+  // founder 21 Dec: no card, full-screen section; the receipt printer shows the prices on phones AND desktop
   return (
-    <section className="container-x pt-24 sm:pt-32">
-      <Reveal>
-        <div className="relative overflow-hidden rounded-[36px] bg-[#0b0b10] p-6 text-white sm:p-12">
-          <div aria-hidden className="absolute -right-40 -top-40 h-[30rem] w-[30rem] rounded-full opacity-60" style={{ background: 'radial-gradient(closest-side, rgb(255 64 110 / 0.85), rgb(255 122 69 / 0.35) 55%, transparent)' }} />
-          <div aria-hidden className="absolute -bottom-48 -left-10 h-[28rem] w-[28rem] rounded-full opacity-40" style={{ background: 'radial-gradient(closest-side, #3a72f5, transparent)' }} />
-          <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-xl">
-              <span className="badge bg-white/10 text-white">
-                <Sparkles size={15} /> {t('badge.freePoster')}
-              </span>
-              <h2 className="h-section mt-4">{tr(c.services[0], 'name')}</h2>
-              <p className="mt-3 text-[18px] text-white/75">{t('ads.sub')}</p>
-            </div>
-            <Link to="/ads" className="btn min-h-[56px] self-start bg-white text-[#0b0b10] lg:self-auto">
-              {t('cta.viewDetails')} <ArrowRight size={19} />
-            </Link>
-          </div>
-          <ul className="relative mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {c.adPackages.map((p) => (
-              <li key={p.id}>
-                <Link to={`/ads/${p.id}`} className="press flex h-full flex-col rounded-[22px] bg-white/[0.08] p-4 ring-1 ring-white/10 backdrop-blur transition-colors hover:bg-white/[0.12] sm:p-5">
-                  <span className="text-[15px] font-semibold text-white/70">{tr(p, 'duration')}</span>
-                  <span className="mt-2 text-[28px] font-bold tabular-nums tracking-[-0.03em] sm:text-[34px]">{inr(p.promotional)}</span>
-                  {p.popular && <span className="mt-2 self-start rounded-full bg-white px-2.5 py-0.5 text-[12px] font-bold text-[#0b0b10]">{t('badge.popular')}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="relative mt-4">
-            <VideosTeaser dark />
-          </div>
-        </div>
-      </Reveal>
+    // the section is full width (clips x overflow) so the glass carousel can run edge to edge; text stays in container-x
+    <section className="ar-sec pt-24 sm:pt-32">
+      <div className="container-x flex min-h-[100svh] flex-col justify-center">
+      <div className="grid items-center gap-10 lg:grid-cols-[1fr_minmax(360px,420px)] lg:gap-16">
+        <Reveal className="max-w-xl">
+          {/* founder 21 Dec: big condensed title on ONE line (ref "Condensed" type) */}
+          <h2 className={`ads-title${lang === 'te' ? ' ads-title--te' : ''}`}>{tr(c.services[0], 'name')}</h2>
+          <p className="mt-3 text-[18px] text-ink-2">{t('ads.sub')}</p>
+          <Link to="/ads" className="btn ads-cta mt-6 min-h-[56px] bg-white text-[#0b0b10]">
+            {t('cta.viewDetails')} <ArrowRight size={19} />
+          </Link>
+        </Reveal>
+        <AdReceipt packages={c.adPackages} className="mx-auto w-full max-w-[400px] lg:mx-0 lg:justify-self-end" />
+      </div>
+      {/* founder 21 Dec: ref reel "Glassy Carousel Animation" (3D glass cards -> player) */}
+      <div className="mt-16 sm:mt-24">
+        <GlassReel />
+      </div>
+      </div>
     </section>
   )
 }
@@ -402,11 +584,14 @@ function Counts() {
   return (
     <section className="container-x pt-24 sm:pt-32">
       <SectionHead title={t('home.countsTitle')} align="center" />
-      <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-4 lg:grid-cols-4 lg:gap-5">
         {items.map((x, i) => (
-          <Reveal as="li" key={i} delay={i * 0.05} className="card p-6 text-center sm:p-8">
+          <Reveal as="li" key={i} delay={i * 0.05} className="card counts-item p-6 text-center sm:p-8">
             <p className="text-grad text-[56px] font-bold leading-none tracking-[-0.045em] sm:text-[76px]">
               <CountUp to={x.n} />
+              <span className="counts-plus" aria-hidden>
+                +
+              </span>
             </p>
             <p className="mt-3 text-[16px] font-semibold leading-snug text-ink-2">{x.label}</p>
           </Reveal>
@@ -416,37 +601,80 @@ function Counts() {
   )
 }
 
+/* -------------------------------------------------------------- contact */
+
+function LiveClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  let hm = '--:--'
+  let s = '--'
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(now)
+    const g = (k: string) => parts.find((p) => p.type === k)?.value ?? '--'
+    hm = `${g('hour')}:${g('minute')}`
+    s = g('second')
+  } catch {
+    /* old browser */
+  }
+  return (
+    <p className="font-mono text-[44px] font-medium leading-none tracking-[-0.04em] tabular-nums sm:text-[72px]" suppressHydrationWarning>
+      {hm}:{s}
+    </p>
+  )
+}
+
 function Contact() {
   const { t, tr } = useLang()
   const c = useContent()
   return (
-    <section id="contact" className="container-x pt-24 sm:pt-32">
-      <SectionHead title={t('home.contactTitle')} sub={t('home.contactSub')} align="center" />
+    <section id="contact" className="container-x pt-24 sm:pt-36">
       <Reveal>
-        <div className="card grid overflow-hidden lg:grid-cols-[1fr_1.2fr]">
-          <div className="flex flex-col gap-3 p-6 sm:p-10">
-            <WaButton size="lg" className="w-full" text="Hi Dream Team Services, I want to talk about my business." />
-            <a href={`tel:${PHONE_TEL}`} className="btn-ghost min-h-[60px] w-full text-[18px]">
-              <PhoneIcon size={22} /> {t('cta.call')} · {PHONE_DISPLAY}
-            </a>
-            <div className="mt-4 rounded-[22px] bg-surface-2 p-5">
-              <p className="text-[14px] font-semibold text-ink-3">{t('home.visit')}</p>
-              <p className="mt-1 text-[19px] font-bold">{tr(c.company, 'city')}</p>
+        <div className="space-aurora">
+          <span aria-hidden className="space-aurora-a" />
+          <span aria-hidden className="space-aurora-b" />
+          <div className="relative flex flex-col gap-8 p-7 sm:p-12 lg:flex-row lg:items-end lg:justify-between lg:p-16">
+            <div className="max-w-[30ch]">
+              <p className="font-mono text-[12px] uppercase tracking-[0.12em] text-white/60">{t('home.contactTitle')}</p>
+              <h2 className="mt-4 text-[30px] font-medium leading-[1.12] tracking-[-0.03em] sm:text-[46px]">{t('space.ctaTitle')}</h2>
             </div>
-            <ShareButton item={{ path: '/', title: 'Dream Team Services – Video ads, websites, software & social media' }} className="mt-2 w-full" />
+            <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
+              <a href={waTo('Hi Dream Team Services, I want to talk about my business.')} target="_blank" rel="noopener noreferrer" className="space-pill">
+                <WhatsAppIcon size={22} />
+                <span className="text-[16px] font-semibold">{t('cta.whatsapp')}</span>
+                <span className="space-pill-arrow">
+                  <ArrowUpRight size={18} />
+                </span>
+              </a>
+              <a href={`tel:${PHONE_TEL}`} className="space-pill space-pill--ghost">
+                <PhoneIcon size={18} />
+                <span className="text-[16px] font-semibold tabular-nums">{PHONE_DISPLAY}</span>
+              </a>
+            </div>
           </div>
-          <div className="relative min-h-[320px] bg-surface-2">
-            <iframe
-              title="Dream Team Services – Kakinada on Google Maps"
-              src="https://www.google.com/maps?q=Kakinada,+Andhra+Pradesh&z=13&output=embed"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="absolute inset-0 h-full w-full border-0"
-            />
+        </div>
+      </Reveal>
+      <Reveal className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
+        <div className="space-panel hidden flex-col justify-between gap-8 p-7 sm:flex sm:p-10">
+          <div>
+            <p className="font-mono text-[12px] uppercase tracking-[0.12em] text-white/50">{t('space.localTime')}</p>
+            <div className="mt-4">
+              <LiveClock />
+            </div>
           </div>
+          <div className="grid gap-1">
+            <p className="text-[14px] text-white/50">{t('home.visit')}</p>
+            <p className="text-[19px] font-semibold">{tr(c.company, 'city')}</p>
+            <p className="mt-1 text-[14px] text-white/50">{t('home.contactSub')}</p>
+          </div>
+          <ShareButton item={{ path: '/', title: 'Dream Team Services – Video ads, websites, software & social media' }} className="w-full sm:w-auto sm:self-start" />
+        </div>
+        <div className="relative">
+          <ApMap />
         </div>
       </Reveal>
     </section>
   )
 }
-

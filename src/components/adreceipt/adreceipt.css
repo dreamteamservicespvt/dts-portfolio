@@ -1,0 +1,179 @@
+/* Home "Video Ads" receipt printer (phones). See AdReceipt.tsx. Look copied from the founder's ref reel. */
+.ar { position: relative; font-family: 'Plus Jakarta Sans Variable', 'Noto Sans Telugu', system-ui, sans-serif; }
+.ar-stage { position: relative; padding-top: 4px; }
+
+/* metal slot: a fat rounded bar + a thin lip under it with dark ends; LED top-right */
+.ar-slot {
+  position: relative;
+  z-index: 3;
+  height: 34px;
+  border-radius: 11px;
+  box-shadow: 0 10px 22px -8px rgb(0 0 0 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.55);
+  transition: background 0.5s ease;
+}
+.ar-slot--gold { background: linear-gradient(180deg, #f7dfae 0%, #e0ab68 26%, #b97d3b 58%, #d9a865 82%, #9a652d 100%); }
+.ar-slot--steel { background: linear-gradient(180deg, #f0f3f8 0%, #b9c1cd 26%, #737d8c 58%, #a3acb9 82%, #4f5764 100%); }
+.ar-slot--indigo { background: linear-gradient(180deg, #e0e1fb 0%, #a2a3e9 26%, #5f60c4 58%, #8587e3 82%, #3d3e94 100%); }
+.ar-slot::after {
+  /* soft sheen sweeping the bar */
+  content: '';
+  position: absolute;
+  inset: 3px 10% auto;
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+}
+.ar-lip {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: -6px;
+  height: 7px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, #15151c 0 4%, rgb(255 255 255 / 0.18) 4% 96%, #15151c 96%);
+  box-shadow: inset 0 -2px 2px rgb(0 0 0 / 0.35);
+}
+.ar-led {
+  position: absolute;
+  top: 7px;
+  right: 14px;
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: #3ddc84;
+  box-shadow: 0 0 8px 1px rgb(61 220 132 / 0.8);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.ar-led.is-busy { background: #ff9f2e; box-shadow: 0 0 8px 1px rgb(255 159 46 / 0.85); animation: ar-blink 0.5s steps(2) infinite; }
+@keyframes ar-blink { 50% { opacity: 0.45; } }
+
+/* the paper comes out from under the slot: clip only above the slot line, so the pull can drop below */
+.ar-window {
+  position: relative;
+  z-index: 2;
+  margin: -6px 7% 0;
+  min-height: 396px;
+  clip-path: inset(0 -60px -600px -60px);
+}
+.ar-paper-wrap { transform-origin: 50% 0; will-change: transform; }
+.ar-paper {
+  --notch: 128px;
+  display: block;
+  padding: 18px 16px 14px;
+  border-radius: 0 0 18px 18px;
+  background: #fff;
+  color: #1b1b24;
+  box-shadow: 0 22px 40px -20px rgb(0 0 0 / 0.8);
+  /* the ticket notches at the tear line */
+  -webkit-mask: radial-gradient(circle 9px at 0 var(--notch), #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 9px at 100% var(--notch), #0000 97%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 9px at 0 var(--notch), #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 9px at 100% var(--notch), #0000 97%, #000) right / 51% 100% no-repeat;
+  -webkit-tap-highlight-color: transparent;
+}
+.ar-paper:active { filter: brightness(0.97); }
+.ar-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: calc(var(--notch) - 18px);
+  border-bottom: 1.5px dashed #dcdce6;
+  text-align: center;
+}
+.ar-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 99px;
+  background: #fff3df;
+  color: #c98a3c;
+  box-shadow: 0 0 0 5px #fff8ee;
+}
+.ar-paper--steel .ar-icon { background: #eef1f6; color: #5b6574; box-shadow: 0 0 0 5px #f6f8fb; }
+.ar-paper--indigo .ar-icon { background: #ececfd; color: #4c4dac; box-shadow: 0 0 0 5px #f5f5fe; }
+.ar-title { margin-top: 10px; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.ar-sub { margin-top: 4px; font-size: 12.5px; line-height: 1.35; color: #6c6c7a; }
+
+.ar-grid { display: grid; grid-template-columns: 1fr auto; gap: 12px 10px; padding: 16px 2px 12px; }
+.ar-grid > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ar-grid > .is-r { align-items: flex-end; justify-content: flex-end; text-align: right; }
+.ar-grid small { font-size: 10px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #8b8b99; }
+.ar-grid strong { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ar-grid em { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 13px; font-style: normal; font-weight: 600; color: #26262f; }
+.ar-pill { padding: 3px 9px; border-radius: 99px; background: #e3f8ec; color: #149150; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+
+.ar-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #f3f3f7; }
+.ar-gift { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 99px; background: linear-gradient(135deg, #8587e3, #4c4dac); color: #fff; }
+.ar-row > span:last-child { display: flex; flex-direction: column; }
+.ar-row b { font-size: 13.5px; font-weight: 700; }
+.ar-row em { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 10.5px; font-style: normal; color: #8b8b99; letter-spacing: 0.02em; }
+
+.ar-code { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 14px; }
+.ar-code svg { width: 78%; height: 42px; fill: #18181f; }
+.ar-code em { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 10px; font-style: normal; letter-spacing: 0.22em; color: #6c6c7a; }
+
+/* confetti bursts up out of the slot, then falls */
+.ar-confetti { position: absolute; z-index: 4; left: 50%; top: 18px; width: 0; height: 0; pointer-events: none; }
+.ar-confetti i {
+  position: absolute;
+  width: 7px;
+  height: 5px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: ar-pop 1.9s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.ar-confetti i.s1 { width: 6px; height: 6px; border-radius: 99px; }
+.ar-confetti i.s2 { width: 0; height: 0; background: none !important; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid #8587e3; }
+@keyframes ar-pop {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(calc(var(--z) * 0.5)); }
+  35% { opacity: 1; transform: translate(calc(var(--dx) * 0.8), var(--dy)) rotate(calc(var(--r) * 0.5)) scale(var(--z)); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 190px)) rotate(var(--r)) scale(var(--z)); }
+}
+
+.ar-chips { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }
+.ar-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.7);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.25s, color 0.25s;
+}
+.ar-chip.is-on { background: #fff; color: #0b0b10; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-led.is-busy { animation: none; }
+}
+
+/* the section around the printer: confetti may fly past the screen edge, never make the page scroll sideways */
+.ar-sec { overflow-x: hidden; overflow-x: clip; }
+
+/* Home "Video Ads" title (founder 21 Dec): big, ONE line, caps, 80's "chrome" title type = sky-blue chrome above a
+   sharp white horizon line, magenta -> sunset orange below, slanted letters, pink neon rim + glow.
+   Oswald is loaded on Home by WorkSlider. */
+.ads-title {
+  display: inline-block; padding: 0.04em 0.12em 0.06em 0.02em;
+  font-family: 'Oswald Variable', 'Noto Sans Telugu Variable', sans-serif;
+  font-weight: 700; font-size: clamp(56px, 18vw, 140px); line-height: .95; letter-spacing: 0.005em;
+  white-space: nowrap; text-transform: uppercase; transform: skewX(-9deg); transform-origin: left bottom;
+  color: #fff;
+  background: linear-gradient(180deg,
+    #0b1a4a 0%, #1f5fc4 20%, #7fd3ff 40%, #e9fbff 48.5%, #ffffff 50%,
+    #2a0b3d 50.5%, #6b1d6e 58%, #d0337d 72%, #ff8a3d 88%, #ffe08a 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1.2px rgb(255 255 255 / 0.55);
+  filter: drop-shadow(0 3px 0 #ff2ea0) drop-shadow(0 0 16px rgb(255 46 160 / 0.45)) drop-shadow(0 10px 22px rgb(0 0 0 / 0.55));
+}
+.ads-title--te { white-space: normal; font-size: clamp(44px, 12vw, 96px); line-height: 1.2; }
+/* its "View details" button in the same 80's type: slanted condensed caps, hard neon-pink offset shadow */
+.ads-cta {
+  font-family: 'Oswald Variable', 'Noto Sans Telugu Variable', sans-serif; font-weight: 600; font-size: 19px;
+  text-transform: uppercase; letter-spacing: 0.06em; font-style: italic;
+  box-shadow: 5px 5px 0 #ff2ea0, 5px 5px 18px rgb(255 46 160 / 0.45); transition: transform .15s ease, box-shadow .15s ease;
+}
+.ads-cta:hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 #ff2ea0, 6px 6px 22px rgb(255 46 160 / 0.55); }
+.ads-cta:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 #ff2ea0; }

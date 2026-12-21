@@ -1,30 +1,50 @@
-import { AnimatePresence, motion } from 'motion/react'
-import { Clapperboard, Film, Gift, Play, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { Clapperboard, Play } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useReducedMotion } from 'motion/react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { VideosTeaser } from '../components/VideoArt'
-import { PageHero } from '../components/PageHero'
-import { ShareButton } from '../components/Share'
-import { Reveal, SectionHead, WaButton, useSpotlight } from '../components/ui'
+import { ReelRingHero, shouldPlayRing } from '../components/reelring/ReelRing'
+import { AdsStatement } from '../components/reelring/Statement'
+import { PriceCards } from '../components/pricecards/PriceCards'
+import vc from '../data/video-cats.json'
+import { Reveal, SectionHead, WaButton } from '../components/ui'
 import { useContent } from '../data/content'
-import type { AdPackage, AdSample } from '../data/types'
+import type { AdSample } from '../data/types'
 import { useLang } from '../i18n/lang'
-import { inr } from '../lib/format'
 import { useSeo } from '../seo/useSeo'
 import NotFound from './NotFound'
 
 export default function Ads() {
   useSeo()
-  const { t, tr, lang } = useLang()
+  const { t, lang } = useLang()
   const c = useContent()
   const { pkg } = useParams()
   const nav = useNavigate()
   const loc = useLocation()
+  const reduce = Boolean(useReducedMotion())
   const pkgs = c.adPackages
-  const selected = pkgs.find((p) => p.id === pkg) ?? pkgs.find((p) => p.popular) ?? pkgs[0]
-  const fromUi = (loc.state as { ui?: boolean } | null)?.ui
-  useSpotlight(pkg && !fromUi ? 'ad-panel' : undefined, [pkg])
-  if (pkg && !pkgs.some((p) => p.id === pkg)) return <NotFound />
+  const found = pkgs.findIndex((p) => p.id === pkg)
+  const active = found >= 0 ? found : Math.max(0, pkgs.findIndex((p) => p.popular))
+  const st = loc.state as { ui?: boolean; scroll?: boolean } | null
+  const deepLink = Boolean(pkg && (!st?.ui || st.scroll))
+  // the loader plays only on a plain /ads visit; a shared /ads/<length> link goes straight to the price
+  const [intro] = useState(() => !pkg && shouldPlayRing(reduce))
+
+  useEffect(() => {
+    if (!deepLink) return
+    const tm = window.setTimeout(() => {
+      document.getElementById('prices')?.scrollIntoView({ behavior: st?.scroll && !reduce ? 'smooth' : 'auto', block: 'start' })
+      const el = document.getElementById('ad-panel')
+      if (!el) return
+      el.classList.remove('spotlight')
+      void el.offsetWidth
+      el.classList.add('spotlight')
+    }, 200)
+    return () => window.clearTimeout(tm)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLink, pkg])
+
+  if (pkg && found < 0) return <NotFound />
 
   const bulk = (lang === 'te' && c.company.adBulkOffer_te ? c.company.adBulkOffer_te : c.company.adBulkOffer)
     .split(',')
@@ -33,26 +53,9 @@ export default function Ads() {
 
   return (
     <>
-      <PageHero service="ads" title={t('ads.title')} sub={t('ads.sub')} share={{ path: '/ads', title: 'AI Video Ads – Dream Team Services', price: `from ${inr(Math.min(...pkgs.map((p) => p.promotional)))}` }}>
-        <span className="badge bg-[rgb(255_64_110/0.1)] py-2 text-[15px] text-[#d0144f] dark:text-[#ff7aa2]">
-          <Gift size={17} /> {t('badge.freePoster')}
-        </span>
-      </PageHero>
-
-      <section className="container-x">
-        <div id="ad-panel" className="card mx-auto max-w-[980px] rounded-[36px] p-4 sm:p-8">
-          <p className="mb-4 text-center text-[17px] font-semibold text-ink-2">{t('ads.pick')}</p>
-          <Segmented
-            options={pkgs.map((p) => ({ id: p.id, label: tr(p, 'duration'), badge: p.popular }))}
-            value={selected.id}
-            onChange={(id) => nav(`/ads/${id}`, { replace: true, state: { ui: true } })}
-          />
-          <div className="mt-5 grid gap-4 sm:mt-8 md:grid-cols-2">
-            <PriceCard pkg={selected} style="promotional" />
-            <PriceCard pkg={selected} style="cinematic" />
-          </div>
-        </div>
-      </section>
+      <ReelRingHero intro={intro} reduce={reduce} />
+      <AdsStatement pkgs={pkgs} videoTotal={vc.total} clientTotal={c.clients.length} from={pkgs.length ? Math.min(...pkgs.map((p) => p.promotional)) : 0} />
+      <PriceCards pkgs={pkgs} active={active} onPick={(i) => nav(`/ads/${pkgs[i].id}`, { replace: true, state: { ui: true } })} />
 
       <section className="container-x pt-20 sm:pt-28">
         <SectionHead title={t('ads.bulkTitle')} align="center" />
@@ -78,71 +81,6 @@ export default function Ads() {
       </section>
       {c.adSamples.length > 0 && <Samples samples={c.adSamples} />}
     </>
-  )
-}
-
-function Segmented({ options, value, onChange }: { options: { id: string; label: string; badge?: boolean }[]; value: string; onChange: (id: string) => void }) {
-  const { t } = useLang()
-  return (
-    <div role="radiogroup" aria-label={t('ads.duration')} className="grid grid-cols-2 gap-1.5 rounded-[26px] bg-surface-2 p-1.5 sm:grid-cols-4">
-      {options.map((o) => {
-        const on = o.id === value
-        return (
-          <button
-            key={o.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => onChange(o.id)}
-            className={`relative min-h-[64px] rounded-[20px] px-3 text-[19px] font-bold transition-colors duration-200 sm:min-h-[72px] sm:text-[21px] ${on ? 'text-ink' : 'text-ink-3 hover:text-ink-2'}`}
-            data-testid={`dur-${o.id}`}
-          >
-            {on && <motion.span layoutId="seg-thumb" className="absolute inset-0 rounded-[20px] bg-surface shadow-card hairline" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
-            <span className="relative block leading-tight">{o.label}</span>
-            {o.badge && <span className="text-grad relative mt-0.5 block text-[12px] font-bold leading-tight">{t('badge.popular')}</span>}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function PriceCard({ pkg, style }: { pkg: AdPackage; style: 'promotional' | 'cinematic' }) {
-  const { t, tr } = useLang()
-  const price = pkg[style]
-  const cine = style === 'cinematic'
-  const name = t(cine ? 'ads.cinematic' : 'ads.promotional')
-  return (
-    <article className={`relative flex flex-col overflow-hidden rounded-[28px] p-6 sm:p-7 ${cine ? 'bg-[#0b0b10] text-white' : 'bg-surface-2'}`} data-testid={`price-${style}`}>
-      {cine && <div aria-hidden className="absolute -right-28 -top-28 h-80 w-80 rounded-full opacity-60" style={{ background: 'radial-gradient(closest-side, #ff4f6e, rgb(164 60 240 / 0.4) 60%, transparent)' }} />}
-      <div className="relative flex items-center justify-between gap-3">
-        <span className={`inline-flex items-center gap-2 text-[20px] font-bold ${cine ? '' : ''}`}>
-          {cine ? <Film size={22} aria-hidden /> : <Sparkles size={22} aria-hidden />} {name}
-        </span>
-        <ShareButton item={{ path: `/ads/${pkg.id}`, title: `${pkg.duration} ${style === 'cinematic' ? 'Cinematic' : 'Promotional'} Video Ad`, price: `${inr(price)} + 1 FREE poster` }} variant="icon" className={`shrink-0 ${cine ? '!bg-white/15 !text-white' : '!bg-surface'}`} />
-      </div>
-      <p className={`relative mt-2 text-[16px] ${cine ? 'text-white/70' : 'text-ink-2'}`}>{t(cine ? 'ads.cinematicNote' : 'ads.promotionalNote')}</p>
-      <div className="relative mt-6 flex h-[68px] items-end overflow-hidden">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={price}
-            initial={{ y: 40, opacity: 0, filter: 'blur(6px)' }}
-            animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
-            exit={{ y: -40, opacity: 0, filter: 'blur(6px)' }}
-            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className="text-[60px] font-bold leading-none tabular-nums tracking-[-0.045em]"
-          >
-            {inr(price)}
-          </motion.span>
-        </AnimatePresence>
-      </div>
-      <p className={`relative mt-2 text-[15px] font-semibold ${cine ? 'text-white/70' : 'text-ink-3'}`}>
-        {tr(pkg, 'duration')} · <Gift size={14} className="mb-0.5 inline" /> {t('badge.freePoster')}
-      </p>
-      <div className="relative mt-6 flex gap-2">
-        <WaButton className="w-full" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want a ${pkg.duration} ${style} video ad (${inr(price)}).`} />
-      </div>
-    </article>
   )
 }
 
@@ -212,3 +150,4 @@ function Samples({ samples }: { samples: AdSample[] }) {
     </section>
   )
 }
+

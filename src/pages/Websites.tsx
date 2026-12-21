@@ -1,11 +1,12 @@
-import { motion } from 'motion/react'
-import { MessageCircle, Palette, Search, Smartphone } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
-import { PageHero } from '../components/PageHero'
-import { ShareButton } from '../components/Share'
-import { Reveal, WaButton, useSpotlight } from '../components/ui'
-import { WebsiteCard } from '../components/WebsiteCard'
+import { useEffect } from 'react'
+import { useLocation, useParams } from 'react-router-dom'
+import { WorkSlider } from '../components/workslider/WorkSlider'
+import { SectorList } from '../components/workslider/SectorList'
+import { desktopShot } from '../components/Media'
+import { hasAsset } from '../lib/img'
+import type { Website } from '../data/types'
+import { WantSection } from '../components/want/WantSection'
+import { absUrl, waTo } from '../lib/site'
 import { useContent } from '../data/content'
 import { useLang } from '../i18n/lang'
 import { inr } from '../lib/format'
@@ -14,7 +15,7 @@ import NotFound from './NotFound'
 
 export default function Websites() {
   useSeo()
-  const { t, tr, lang } = useLang()
+  const { t, tr } = useLang()
   const c = useContent()
   const { sector } = useParams()
   const loc = useLocation()
@@ -23,98 +24,53 @@ export default function Websites() {
   const fromUi = (loc.state as { ui?: boolean } | null)?.ui
   const list = active ? c.websites.filter((w) => w.sector === active.id) : c.websites
   const from = c.services.find((s) => s.id === 'websites')?.fromPrice ?? 4999
-  useSpotlight(sector && !fromUi ? 'sector-grid' : undefined, [sector])
-  const chipRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    chipRow.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
-  }, [sector])
+    // a chip tap changes the slider above: bring it back into view
+    if (fromUi) window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [sector, fromUi])
   if (sector && !active) return <NotFound />
 
-  const feats = [
-    { icon: Palette, label: t('web.f1') },
-    { icon: Smartphone, label: t('web.f2') },
-    { icon: Search, label: t('web.f3') },
-    { icon: MessageCircle, label: t('web.f4') },
-  ]
-  const sharePath = active ? `/websites/${active.id}` : '/websites'
-  const shareTitle = active ? `${active.name} websites by Dream Team Services` : `${c.websites.length} websites by Dream Team Services`
 
   return (
     <>
-      <PageHero service="websites" title={t('web.title')} sub={t('web.sub')} />
+      {/* the full-screen slider IS the website list (founder: no card grid under it); the chips filter it */}
+      <WorkSlider key={active?.id ?? 'all'} sites={rankForSlider(list)} total={list.length} hero={{ title: active ? `${tr(active, 'name')} · ${t('web.title')}` : t('web.title'), sub: t('web.sub') }} limit={60} />
 
-      <section className="container-x">
-        <Reveal>
-          <ul className="mx-auto grid max-w-[980px] grid-cols-2 gap-3 sm:grid-cols-4">
-            {feats.map((f) => (
-              <li key={f.label} className="flex items-center gap-3 rounded-[22px] bg-surface p-4 shadow-card hairline">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-[rgb(var(--accent)/0.1)] text-accent-ink">
-                  <f.icon size={22} aria-hidden />
-                </span>
-                <span className="text-[15px] font-semibold leading-snug">{f.label}</span>
-              </li>
-            ))}
-          </ul>
-        </Reveal>
-      </section>
-
-      <section className="pt-10 sm:pt-14">
-        <div className="sticky top-[64px] z-30 py-3 glass hairline-b">
-          <div ref={chipRow} className="container-x no-scrollbar flex gap-2 overflow-x-auto" role="tablist" aria-label="Sectors">
-            <Chip to="/websites" on={!active} label={t('web.all')} count={c.websites.length} />
-            {sectors.map((s) => (
-              <Chip key={s.id} to={`/websites/${s.id}`} on={active?.id === s.id} label={tr(s, 'name')} count={c.websites.filter((w) => w.sector === s.id).length} />
-            ))}
+      <SectorList
+        activeId={active?.id ?? 'all'}
+        rows={[
+          { id: 'all', to: '/websites', label: t('web.allSites'), sites: rankForSlider(c.websites) },
+          // a type with fewer than 2 websites gives a slider with no cards (founder: Social Impact showed nothing) -> not listed
+          ...sectors
+            .map((s) => ({ id: s.id, to: `/websites/${s.id}`, label: tr(s, 'name'), sites: rankForSlider(c.websites.filter((w) => w.sector === s.id)) }))
+            .filter((r) => r.sites.length >= 2),
+        ]}
+        head={
+          <div className="mb-3 sm:mb-4">
+            <h2 id="sector-title" className="sl-h2">{t('web.byType')}</h2>
+            <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-ink-3">{t('web.byTypeSub')}</p>
           </div>
-        </div>
+        }
+      />
 
-        <div className="container-x pt-8">
-          <div className="mb-6 flex items-center justify-between gap-4">
-            <p className="text-[17px] font-semibold text-ink-2">
-              <span className="text-[28px] font-bold tabular-nums text-ink">{list.length}</span> {t('web.count')}
-              {active && <span className="text-ink-3"> · {tr(active, 'name')}</span>}
-            </p>
-            <ShareButton item={{ path: sharePath, title: shareTitle, price: `Website from ${inr(from)}` }} />
-          </div>
-          <motion.ul
-            key={active?.id ?? 'all'}
-            id="sector-grid"
-            className="grid gap-5 rounded-[32px] sm:grid-cols-2 lg:grid-cols-3"
-            initial={fromUi ? { opacity: 0, y: 12 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
-          >
-            {list.map((w, i) => (
-              <li key={w.slug} className="min-w-0">
-                <WebsiteCard site={w} priority={i < 2} />
-              </li>
-            ))}
-          </motion.ul>
-        </div>
-      </section>
-
-      <section className="container-x pt-20">
-        <Reveal>
-          <div className="bg-grad relative overflow-hidden rounded-[36px] p-8 text-center text-white sm:p-14">
-            <h2 className="h-section">{t('web.likeThis')}</h2>
-            <p className="mt-3 text-[20px] font-semibold text-white/85">
-              {t('web.startsAt')} <span className="text-[34px] font-bold tabular-nums">{inr(from)}</span> {lang === 'te' ? t('price.from') : ''}
-            </p>
-            <div className="mt-7 flex justify-center">
-              <WaButton size="lg" text={`Hi Dream Team Services, I want a website for my business (from ${inr(from)}).`} className="!bg-white !text-[#0b7a43]" />
-            </div>
-          </div>
-        </Reveal>
+      <section className="container-x pt-16 sm:pt-20">
+        <WantSection
+          title={t('web.likeThis')}
+          sub={`${t('web.startsAt')} ${inr(from)}. ${t('web.ctaSub')}`}
+          label={t('web.wantThis')}
+          href={waTo(`Hi Dream Team Services, I saw your websites portfolio. I want a website like this for my business (from ${inr(from)}).\n\n${absUrl(active ? `/websites/${active.id}` : '/websites')}`)}
+          testId="want-section"
+        />
       </section>
     </>
   )
 }
 
-function Chip({ to, on, label, count }: { to: string; on: boolean; label: string; count: number }) {
-  return (
-    <Link to={to} replace state={{ ui: true }} aria-current={on ? 'page' : undefined} className={`chip press shrink-0 ${on ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 hairline hover:text-ink'}`}>
-      {label}
-      <span className={`rounded-full px-2 py-0.5 text-[13px] tabular-nums ${on ? 'bg-canvas/20' : 'bg-surface-2'}`}>{count}</span>
-    </Link>
-  )
+
+const LEAD = ['sreerasthu-silvers', 'indus-crop-care', 'standard-elevators', 'brightix', 'liveteck']
+/** strongest work first, only sites that have a desktop screenshot */
+function rankForSlider(sites: Website[]) {
+  const withShot = sites.filter((s) => hasAsset(desktopShot(s)))
+  const lead = LEAD.map((sl) => withShot.find((s) => s.slug === sl)).filter((s): s is Website => !!s)
+  return [...new Set([...lead, ...withShot])]
 }

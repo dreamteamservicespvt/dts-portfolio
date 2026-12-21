@@ -1,0 +1,365 @@
+/* Home "Client reviews": /clients wheel-style cards on the plain page (no colour lights). See ReviewCards.tsx. */
+.rv-row {
+  --rw: min(66vw, 290px);
+  display: flex;
+  gap: 16px;
+  margin: 0 -20px;
+  padding: 6px 20px 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 20px;
+  list-style: none;
+}
+.rv-row.is-one { justify-content: center; }
+@media (min-width: 640px) {
+  .rv-row { --rw: clamp(260px, 22.5vw, 330px); gap: 24px; margin: 0; padding-inline: 0; }
+}
+.rv-item { flex: none; scroll-snap-align: center; }
+
+.rv-fig { display: flex; flex-direction: column; align-items: center; margin: 0; }
+
+.rv-card {
+  --cr: calc(var(--rw) * 0.09);
+  position: relative;
+  width: var(--rw);
+  border-radius: var(--cr);
+  /* Safari: keep the round corners while the video plays / the card grows */
+  clip-path: inset(0 round var(--cr));
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+  overflow: hidden;
+  background: #0b0b10;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.07), 0 24px 50px -22px rgb(0 0 0 / 0.75);
+  color: #fff;
+}
+/* card shape like the wheel (1 : 1.38); on play it opens up to the full 9:16 video */
+.rv-card::before {
+  content: '';
+  display: block;
+  padding-top: 138%;
+  transition: padding-top 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rv-card.is-on::before { padding-top: 177.78%; }
+.rv-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+
+.rv-cover {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: #0b0b10;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* DTS testimonial videos carry a branded frame ("DTS | Client TESTIMONIAL" header, name + rating footer) around an
+   inner video window (x 19-81 %, y 15-77 % of the 9:16 frame). The card shows only that window (person + info card),
+   so the cut-off header and a second name never show; playing shows the whole 9:16 video. */
+.rv-cover > img {
+  position: absolute;
+  left: -36.7%;
+  top: -70.4%;
+  width: 172.4%;
+  max-width: none;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  pointer-events: none;
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (hover: hover) {
+  .rv-cover:hover > img { transform: scale(1.045); }
+}
+.rv-cover:focus-visible { outline: 3px solid #fff; outline-offset: -3px; border-radius: var(--cr); }
+.rv-blank { position: absolute; inset: 0; background: linear-gradient(160deg, #23232c, #0b0b10); }
+.rv-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.86) 0%, rgb(0 0 0 / 0.45) 30%, transparent 58%), linear-gradient(to bottom, rgb(0 0 0 / 0.3), transparent 26%);
+}
+.rv-tags {
+  position: absolute;
+  top: calc(var(--rw) * 0.06);
+  left: calc(var(--rw) * 0.06);
+  right: calc(var(--rw) * 0.06);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rv-tag {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0.42em 0.85em;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.22);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+  font-family: 'JetBrains Mono Variable', 'Noto Sans Telugu', ui-monospace, monospace;
+  font-size: clamp(9px, calc(var(--rw) * 0.04), 11px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rv-tag--te { font-family: 'Noto Sans Telugu', system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.rv-meta {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2em;
+  padding: 0 8% calc(var(--rw) * 0.075);
+}
+.rv-meta b {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif;
+  font-size: clamp(15px, calc(var(--rw) * 0.075), 20px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.rv-meta small {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: 'JetBrains Mono Variable', 'Noto Sans Telugu', ui-monospace, monospace;
+  font-size: clamp(9.5px, calc(var(--rw) * 0.043), 12px);
+  color: rgb(255 255 255 / 0.72);
+}
+.rv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  margin-top: 0.7em;
+  padding: 0.62em 1.25em;
+  border-radius: 99px;
+  background: #fff;
+  color: #0a0a0b;
+  font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif;
+  font-size: clamp(12px, calc(var(--rw) * 0.05), 14px);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.6);
+  transition: transform 0.25s ease;
+}
+.rv-cover:active .rv-btn { transform: scale(0.96); }
+
+.rv-cap { margin-top: 10px; }
+.rv-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.72);
+  transition: color 0.2s;
+}
+.rv-link:hover { color: #fff; }
+
+
+
+/* ---------- Phones only (founder 21 Dec): "#ClientReviews" poster look + white torn-paper card ---------- */
+.rv-bg, .rv-hash, .rv-quote, .rv-paper, .rv-note, .rv-arrow { display: none; }
+.rv-slider { position: relative; }
+@media (max-width: 639px) {
+  .rv-sec { position: relative; isolation: isolate; }
+  /* the normal heading stays for screen readers; phones see the "#ClientReviews" tag instead */
+  .rv-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* title = founder's ref "OUR clients — / — story HIGHLIGHTS", on the left. Both rows share a first column
+     (OUR right-aligned in it on top, the short line in it below) so "clients" and "story" start on one line. */
+  .rv-hash {
+    --c1: 41px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    margin: 0;
+    height: 64px;
+    font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+    color: #f4f4ff;
+  }
+  .rv-hl { display: flex; align-items: flex-end; }
+  .rv-hl b { font-size: 32px; font-weight: 700; line-height: 0.9; letter-spacing: -0.04em; }
+  .rv-hl small { font-size: 12.5px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; }
+  .rv-hl i { display: block; height: 2px; background: #f4f4ff; }
+  .rv-hl:first-child small { width: var(--c1); padding: 0 1px 3px 0; text-align: right; }
+  .rv-hl:first-child i { width: 33px; margin: 0 0 3px 18px; }
+  .rv-hl--2 { margin-top: -2px; }
+  .rv-hl--2 i { align-self: flex-start; width: calc(var(--c1) - 6px); margin: 7px 5px 0 0; }
+  .rv-hl--2 small { margin: 0 0 3px 8px; }
+  /* full-bleed word stack behind the cards; its own overflow clip keeps the page from scrolling sideways */
+  .rv-bg {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .rv-words {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    /* starts under the title: section top padding (pt-24 = 6rem) + the 64px title + a gap */
+    padding-top: calc(6rem + 72px);
+    transform: rotate(-8deg) skewX(-10deg);
+    transform-origin: 50% 0;
+  }
+  .rv-word {
+    font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+    font-size: 25vw;
+    font-weight: 800;
+    line-height: 0.86;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+    color: transparent;
+    -webkit-text-stroke: 1.4px rgb(162 163 233 / 0.5);
+  }
+  .rv-word.is-fill {
+    color: #a2a3e9;
+    -webkit-text-stroke: 0;
+    margin-bottom: 0.03em;
+    text-shadow: 0 0.04em 0 #4c4dac;
+  }
+  .rv-word:nth-child(3) { opacity: 0.78; }
+  .rv-word:nth-child(4) { opacity: 0.52; }
+  .rv-word:nth-child(5) { opacity: 0.28; }
+
+  /* smaller video; the card sits a little over the filled word (founder: overlap is fine) */
+  .rv-row { --rw: min(54vw, 220px); gap: 26px; margin-top: 12vw; padding: 16px 20px 6px; }
+  /* one card per slide (more videos slide in from the side) */
+  .rv-row { gap: 0; scroll-padding-inline: 0; }
+  .rv-item { flex: 0 0 100%; display: flex; justify-content: center; scroll-snap-stop: always; }
+  .rv-arrow {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    z-index: 2;
+    top: calc(16px + var(--rw-top, 150px));
+    width: 42px;
+    height: 42px;
+    border-radius: 99px;
+    background: rgb(20 20 32 / 0.72);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: inset 0 0 0 1px rgb(162 163 233 / 0.45), 0 10px 24px -10px rgb(0 0 0 / 0.7);
+    color: #f4f4ff;
+    transition: opacity 0.25s;
+  }
+  .rv-arrow--l { left: -8px; }
+  .rv-arrow--r { right: -8px; }
+  .rv-arrow:disabled { opacity: 0.3; }
+  .rv-fig {
+    position: relative;
+    padding: 9px 9px 0;
+    transform: rotate(-2.4deg);
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .rv-item:nth-child(even) .rv-fig { transform: rotate(2deg); }
+  .rv-fig.is-on { transform: none; }
+  /* white paper with rough edges; the cap link below stays outside it */
+  .rv-paper {
+    display: block;
+    position: absolute;
+    inset: 0 0 62px;
+    filter: drop-shadow(0 18px 24px rgb(0 0 0 / 0.55));
+    pointer-events: none;
+  }
+  .rv-paper::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(172deg, #ffffff 0%, #f3f3f8 100%);
+    clip-path: polygon(0% 1.01%, 2.5% 0.06%, 5% 0.61%, 7.5% 0.41%, 10% 0.50%, 12.5% 0.69%, 15% 0.18%, 17.5% 0.36%, 20% 0.59%, 22.5% 1.07%, 25% 0.90%, 27.5% 0.20%, 30% 1.09%, 32.5% 0.90%, 35% 0.49%, 37.5% 1.02%, 40% 0.48%, 42.5% 0.71%, 45% 0.35%, 47.5% 0.84%, 50% 0.61%, 52.5% 0.73%, 55% 0.46%, 57.5% 0.15%, 60% 0.36%, 62.5% 0.54%, 65% 0.00%, 67.5% 0.18%, 70% 0.46%, 72.5% 1.08%, 75% 0.80%, 77.5% 0.31%, 80% 0.46%, 82.5% 0.22%, 85% 0.63%, 87.5% 1.08%, 90% 1.01%, 92.5% 0.52%, 95% 0.85%, 97.5% 0.66%, 100% 1.03%, 99.28% 1.5%, 99.66% 3.1%, 98.89% 4.7%, 98.73% 6.3%, 99.55% 7.9%, 99.18% 9.5%, 99.77% 11.1%, 99.82% 12.7%, 99.52% 14.3%, 99.81% 15.9%, 98.70% 17.5%, 99.11% 19.1%, 99.35% 20.7%, 98.60% 22.3%, 99.24% 23.9%, 99.64% 25.5%, 99.51% 27.1%, 99.72% 28.7%, 99.73% 30.3%, 99.87% 31.9%, 98.70% 33.5%, 99.97% 35.1%, 99.86% 36.7%, 99.88% 38.3%, 99.04% 39.9%, 99.61% 41.5%, 99.38% 43.1%, 99.47% 44.7%, 99.41% 46.3%, 99.19% 47.9%, 99.72% 49.5%, 99.95% 51.1%, 99.70% 52.7%, 99.05% 54.3%, 99.75% 55.9%, 98.89% 57.5%, 99.71% 59.1%, 99.93% 60.7%, 98.83% 62.3%, 99.31% 63.9%, 99.86% 65.5%, 99.56% 67.1%, 99.85% 68.7%, 99.40% 70.3%, 99.22% 71.9%, 99.43% 73.5%, 99.29% 75.1%, 98.52% 76.7%, 98.70% 78.3%, 99.77% 79.9%, 99.15% 81.5%, 98.82% 83.1%, 98.75% 84.7%, 98.80% 86.3%, 98.52% 87.9%, 99.77% 89.5%, 99.91% 91.1%, 99.22% 92.7%, 99.58% 94.3%, 98.51% 95.9%, 99.87% 97.5%, 100% 99.82%, 97.5% 99.45%, 95% 99.02%, 92.5% 99.62%, 90% 99.37%, 87.5% 99.21%, 85% 98.96%, 82.5% 99.77%, 80% 99.29%, 77.5% 99.95%, 75% 99.97%, 72.5% 99.45%, 70% 99.50%, 67.5% 99.49%, 65% 98.99%, 62.5% 99.56%, 60% 98.91%, 57.5% 99.71%, 55% 99.16%, 52.5% 98.93%, 50% 99.88%, 47.5% 100.00%, 45% 99.20%, 42.5% 99.66%, 40% 99.77%, 37.5% 98.97%, 35% 99.70%, 32.5% 99.52%, 30% 99.10%, 27.5% 99.15%, 25% 99.98%, 22.5% 99.37%, 20% 99.10%, 17.5% 99.84%, 15% 99.11%, 12.5% 99.09%, 10% 99.78%, 7.5% 99.52%, 5% 99.15%, 2.5% 99.15%, 0% 99.05%, 0.13% 98.5%, 1.16% 96.9%, 1.33% 95.3%, 1.49% 93.7%, 0.96% 92.1%, 0.77% 90.5%, 1.45% 88.9%, 0.03% 87.3%, 0.13% 85.7%, 1.14% 84.1%, 0.84% 82.5%, 1.43% 80.9%, 1.52% 79.3%, 0.84% 77.7%, 0.40% 76.1%, 0.53% 74.5%, 1.45% 72.9%, 0.88% 71.3%, 0.12% 69.7%, 0.83% 68.1%, 0.28% 66.5%, 0.72% 64.9%, 1.16% 63.3%, 1.19% 61.7%, 0.81% 60.1%, 1.08% 58.5%, 0.03% 56.9%, 1.15% 55.3%, 1.38% 53.7%, 1.28% 52.1%, 0.80% 50.5%, 1.01% 48.9%, 0.29% 47.3%, 0.62% 45.7%, 1.56% 44.1%, 0.55% 42.5%, 1.56% 40.9%, 0.74% 39.3%, 1.12% 37.7%, 1.32% 36.1%, 0.00% 34.5%, 0.13% 32.9%, 1.45% 31.3%, 1.16% 29.7%, 0.73% 28.1%, 0.22% 26.5%, 0.98% 24.9%, 0.29% 23.3%, 0.90% 21.7%, 0.15% 20.1%, 1.56% 18.5%, 1.00% 16.9%, 0.49% 15.3%, 1.27% 13.7%, 0.25% 12.1%, 0.75% 10.5%, 0.93% 8.9%, 0.28% 7.3%, 0.84% 5.7%, 0.59% 4.1%, 1.39% 2.5%);
+  }
+  .rv-card {
+    --cr: 9px;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+  }
+  .rv-tags, .rv-meta b, .rv-meta small { display: none; }
+  .rv-shade { background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent 34%); }
+  .rv-meta { padding-bottom: 12px; }
+  .rv-btn { margin-top: 0; padding: 0.55em 1.05em; font-size: 12.5px; }
+
+  .rv-note {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: var(--rw);
+    padding: 11px 3px 13px;
+    text-align: left;
+    color: #1d1d2b;
+  }
+  .rv-note b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-family: 'Plus Jakarta Sans Variable', 'Noto Sans Telugu', system-ui, sans-serif;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: #4c4dac;
+  }
+  .rv-note small {
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: #5d5d6e;
+  }
+  .rv-note-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
+  .rv-lang {
+    padding: 3px 8px;
+    border-radius: 99px;
+    box-shadow: inset 0 0 0 1px rgb(76 77 172 / 0.35);
+    font-family: 'Noto Sans Telugu', system-ui, sans-serif;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #4c4dac;
+  }
+  .rv-badge {
+    padding: 5px 10px;
+    border-radius: 4px;
+    background: #4c4dac;
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .rv-cap { margin-top: 18px; }
+  .rv-link { color: rgb(226 226 250 / 0.8); }
+
+  /* line - quote - line under the cards */
+  .rv-quote { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
+  .rv-quote i { width: 64px; height: 2px; border-radius: 2px; background: rgb(162 163 233 / 0.7); }
+  .rv-quote span {
+    height: 0.5em;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 64px;
+    font-weight: 700;
+    line-height: 0.82;
+    color: #a2a3e9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-card::before,
+  .rv-cover > img,
+  .rv-fig { transition: none; }
+}

@@ -9,16 +9,28 @@ export function currentTheme(): Theme {
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
 }
 
+/** The visitor's chosen theme. On the home page html is forced dark ("space"), so read the saved choice first. */
+export function preferredTheme(): Theme {
+  try {
+    const v = localStorage.getItem(KEY)
+    if (v === 'dark' || v === 'light') return v
+  } catch { /* private mode */ }
+  if (typeof document !== 'undefined' && document.documentElement.classList.contains('space')) return 'light'
+  return currentTheme()
+}
+
 function apply(t: Theme) {
   const root = document.documentElement
-  root.classList.toggle('dark', t === 'dark')
+  // the home "space" page stays dark; there the choice only changes theme-aware sections (Websites we built)
+  const space = root.classList.contains('space')
+  root.classList.toggle('dark', t === 'dark' || space)
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (meta) meta.content = t === 'dark' ? '#000000' : '#fbfbfd'
+  if (meta && !space) meta.content = t === 'dark' ? '#000000' : '#fbfbfd'
   window.dispatchEvent(new CustomEvent('dts:theme', { detail: t }))
 }
 
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(currentTheme)
+  const [theme, setThemeState] = useState<Theme>(preferredTheme)
   useEffect(() => {
     const on = (e: Event) => setThemeState((e as CustomEvent<Theme>).detail)
     window.addEventListener('dts:theme', on)
@@ -28,5 +40,5 @@ export function useTheme() {
     try { localStorage.setItem(KEY, t) } catch { /* private mode */ }
     apply(t)
   }, [])
-  return { theme, setTheme, toggle: () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark') }
+  return { theme, setTheme, toggle: () => setTheme(preferredTheme() === 'dark' ? 'light' : 'dark') }
 }

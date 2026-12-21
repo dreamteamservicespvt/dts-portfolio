@@ -10,6 +10,8 @@ export const absUrl = (path: string) => `${siteUrl()}${path.startsWith('/') ? pa
 export const WA_NUMBER = '919959935203'
 export const PHONE_DISPLAY = '99599 35203'
 export const PHONE_TEL = '+919959935203'
+/** Google business profile of The Dream Team Services, Kakinada (founder link, 21 Dec 2026): map pin + footer city */
+export const DTS_MAP_LINK = 'https://share.google/fgGOBl2LCNzNT9Nvk'
 
 /** wa.me link to DTS with a prefilled message */
 export const waTo = (text?: string, number = WA_NUMBER) =>

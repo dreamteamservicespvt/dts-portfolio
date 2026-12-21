@@ -15,3 +15,9 @@ service-account*.json
 .vercel
 
 .vercel
+
+# client reference reels (not part of the site)
+assets-raw/reference/
+
+# ad clips made by scripts/build-ad-clips.py (served from Cloudinary)
+assets-raw/adclips/

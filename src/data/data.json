@@ -549,7 +549,10 @@
       "name": "Dhana Lakshmi",
       "services": [
         "social"
-      ]
+      ],
+      "logo": "dhana-lakshmi.png",
+      "kind": "Wholesale shopping mall",
+      "city": "Madanapalli"
     },
     {
       "slug": "car-cart-india",
@@ -560,7 +563,8 @@
       "aliases": [
         "car-cartz-india"
       ],
-      "kind": "Cars"
+      "kind": "Cars",
+      "logo": "car-cart-india.png"
     },
     {
       "slug": "sreerasthu-silvers",
@@ -641,7 +645,10 @@
       "name": "Gayatri Associates",
       "services": [
         "social"
-      ]
+      ],
+      "logo": "gayatri-associates.png",
+      "kind": "Loans, insurance & real estate",
+      "city": "Ramachandrapuram"
     },
     {
       "slug": "tata-life-insurance",
@@ -649,7 +656,8 @@
       "services": [
         "social"
       ],
-      "kind": "Insurance"
+      "kind": "Insurance",
+      "logo": "tata-life-insurance.png"
     },
     {
       "slug": "lk-chemicals",

@@ -1,0 +1,457 @@
+/* Prices as a lit gallery wall (reference reel DgiWmOuP3fG): spotlights, framed posters, glass cards that
+   draw in as a dashed blueprint, then fill; digits roll when the length changes. Theme-aware. */
+.pc {
+  --serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --grot: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --acc: 124 92 255;
+  --ink: 28 22 44;
+  --mut: rgb(28 22 44 / 0.62);
+  --wall: linear-gradient(180deg, #d6cfc4 0%, #e6e0d6 38%, #efeae2 100%);
+  --seam: rgb(60 45 30 / 0.07);
+  --glass: rgb(255 255 255 / 0.58);
+  --glass-2: rgb(255 255 255 / 0.85);
+  --line: rgb(255 255 255 / 0.9);
+  --shade: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 18px 40px -18px rgb(40 30 70 / 0.35), 0 0 0 1px rgb(40 30 70 / 0.08);
+  --bp: rgb(50 40 90 / 0.5);
+  --cone: rgb(255 226 170 / 0.55);
+  --frame: #2b2530;
+  --shelf: rgb(60 45 30 / 0.25);
+  --obj: #b9ae9f;
+  position: relative;
+  color: rgb(var(--ink));
+  margin-top: 56px;
+}
+html.dark .pc {
+  --ink: 244 242 255;
+  --mut: rgb(244 242 255 / 0.58);
+  --wall: linear-gradient(180deg, #08070d 0%, #121019 45%, #0b0a11 100%);
+  --seam: rgb(255 255 255 / 0.035);
+  --glass: rgb(255 255 255 / 0.055);
+  --glass-2: rgb(255 255 255 / 0.13);
+  --line: rgb(255 255 255 / 0.12);
+  --shade: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 24px 50px -20px rgb(0 0 0 / 0.7);
+  --bp: rgb(255 255 255 / 0.38);
+  --cone: rgb(255 222 170 / 0.16);
+  --frame: #1b1922;
+  --shelf: rgb(255 255 255 / 0.12);
+  --obj: #3a3644;
+}
+
+.pc-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 44px 0 48px;
+  isolation: isolate;
+}
+@media (min-width: 720px) {
+  .pc-stage { padding: 70px 0 64px; }
+}
+
+/* ---------- the gallery ---------- */
+.pc-world { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.pc-wall {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(var(--canvas)) 0, rgb(var(--canvas) / 0) 90px), repeating-linear-gradient(90deg, transparent 0 179px, var(--seam) 179px 180px), var(--wall);
+}
+.pc-wall::after { /* soft vignette so the cards sit in the light */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 60% at 50% 48%, transparent 40%, rgb(0 0 0 / 0.18) 100%);
+}
+html.dark .pc-wall::after { background: radial-gradient(70% 60% at 50% 48%, transparent 30%, rgb(0 0 0 / 0.55) 100%); }
+
+.pc-lamp { position: absolute; top: 0; width: 0; }
+.pc-lamp i {
+  position: absolute;
+  top: 6px;
+  left: -5px;
+  width: 10px;
+  height: 6px;
+  border-radius: 0 0 6px 6px;
+  background: #fff6e4;
+  box-shadow: 0 0 10px 3px rgb(255 236 200 / 0.8);
+}
+.pc-lamp::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: -110px;
+  width: 220px;
+  height: 520px;
+  clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, var(--cone), transparent 85%);
+  animation: pc-flicker 7s ease-in-out infinite;
+}
+.pc-lamp.l0 { left: 4%; }
+.pc-lamp.l1 { left: 25%; }
+.pc-lamp.l2 { left: 50%; }
+.pc-lamp.l3 { left: 75%; }
+.pc-lamp.l4 { left: 96%; }
+.pc-lamp.l2::after { animation-delay: -2s; }
+.pc-lamp.l3::after { animation-delay: -4.5s; }
+@keyframes pc-flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.82; } }
+@media (max-width: 719px) {
+  .pc-lamp.l1, .pc-lamp.l3 { display: none; }
+  .pc-lamp::after { width: 170px; left: -85px; height: 460px; }
+}
+
+.pc-frame {
+  position: absolute;
+  top: 150px;
+  width: 132px;
+  aspect-ratio: 4 / 5;
+  border: 5px solid var(--frame);
+  background: var(--frame);
+  box-shadow: 0 14px 30px -10px rgb(0 0 0 / 0.5);
+  overflow: hidden;
+}
+.pc-frame i { position: absolute; inset: 0; }
+html.dark .pc-frame i { filter: brightness(0.62) saturate(0.85); }
+/* abstract gallery art (sun, arcs, play, slope) */
+.pc-frame.f0 i {
+  background:
+    radial-gradient(circle at 50% 40%, #fff7e6 0 21%, rgb(255 240 210 / 0.6) 23%, transparent 30%),
+    repeating-linear-gradient(180deg, transparent 0 7px, rgb(120 60 20 / 0.28) 7px 9px) 0 62% / 100% 38% no-repeat,
+    linear-gradient(180deg, #f0b46a, #c97a3c);
+}
+.pc-frame.f1 i {
+  background:
+    radial-gradient(circle at 68% 28%, #f3c46d 0 6%, transparent 6.5%),
+    radial-gradient(circle at 50% 92%, transparent 0 20%, #efeaff 21% 29%, transparent 30% 37%, #efeaff 38% 45%, transparent 46%),
+    linear-gradient(180deg, #7b70c9, #4a4290);
+}
+.pc-frame.f2 i {
+  background:
+    linear-gradient(160deg, #3a2f6e, #8b4fd8 60%, #d46aa8);
+}
+.pc-frame.f2 i::after {
+  content: '';
+  position: absolute;
+  left: 38%;
+  top: 34%;
+  width: 30%;
+  height: 32%;
+  background: #fff4f9;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  filter: drop-shadow(0 0 12px rgb(255 255 255 / 0.6));
+}
+.pc-frame.f3 i {
+  background:
+    linear-gradient(128deg, transparent 0 46%, #f4f1ea 46% 47.5%, transparent 47.5%),
+    radial-gradient(circle at 100% 100%, #e7b465 0 58%, transparent 58.5%),
+    linear-gradient(180deg, #3b3644, #2a2631);
+}
+.pc-frame.f0 { left: -40px; }
+.pc-frame.f1 { left: 17%; top: 175px; width: 150px; }
+.pc-frame.f2 { right: 17%; top: 175px; width: 150px; }
+.pc-frame.f3 { right: -40px; }
+@media (min-width: 720px) {
+  .pc-frame { top: 190px; width: 170px; }
+  .pc-frame.f0 { left: 1%; }
+  .pc-frame.f3 { right: 1%; }
+  .pc-frame.f1, .pc-frame.f2 { top: 215px; width: 200px; }
+}
+
+.pc-shelf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 150px;
+  height: 2px;
+  background: var(--shelf);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.pc-shelf .o { position: absolute; bottom: 2px; background: var(--obj); }
+.pc-shelf .vase { left: 3%; width: 26px; height: 40px; border-radius: 45% 45% 30% 30% / 60% 60% 25% 25%; }
+.pc-shelf .vase.b { left: auto; right: 6%; height: 52px; width: 30px; }
+.pc-shelf .ball { left: 11%; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.7), var(--obj) 45%); }
+.pc-shelf .ball.b { left: auto; right: 14%; }
+.pc-shelf .clap { left: 30%; background: none; color: var(--obj); }
+.pc-shelf .prism {
+  left: 50%;
+  width: 18px;
+  height: 34px;
+  margin-left: -9px;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgb(var(--acc)), rgb(var(--acc) / 0.4));
+  filter: drop-shadow(0 0 10px rgb(var(--acc) / 0.8));
+}
+.pc-shelf .cyl { right: 30%; width: 14px; height: 30px; border-radius: 3px; }
+
+.pc-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 150px;
+  background:
+    radial-gradient(45% 60% at 50% 0%, rgb(var(--acc) / 0.28), transparent 70%),
+    linear-gradient(180deg, rgb(0 0 0 / 0.06), transparent 60%),
+    linear-gradient(180deg, transparent, rgb(var(--canvas)));
+}
+
+/* ---------- content ---------- */
+.pc-inner { position: relative; max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+.pc-title {
+  font-family: var(--serif);
+  font-size: clamp(30px, 7.4vw, 60px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-weight: 400;
+  text-align: center;
+  text-wrap: balance;
+}
+html[lang='te'] .pc-title { font-family: 'Noto Sans Telugu Variable', 'Noto Sans Telugu', var(--serif); font-weight: 700; letter-spacing: 0; line-height: 1.25; }
+
+.pc-toprow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 36px; }
+.pc-pill {
+  position: relative;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  box-shadow: var(--shade);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.pc-seg {
+  position: relative;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font: 600 15px/1 var(--grot);
+  color: var(--mut);
+  transition: background-color 0.35s, color 0.35s, box-shadow 0.35s;
+  white-space: nowrap;
+}
+.pc-seg:hover { color: rgb(var(--ink)); }
+.pc-seg.on {
+  color: rgb(var(--ink));
+  background: var(--glass-2);
+  box-shadow: 0 0 0 1px var(--line), 0 6px 16px -8px rgb(0 0 0 / 0.45);
+}
+.pc-dot { position: absolute; top: 7px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--acc)); box-shadow: 0 0 8px rgb(var(--acc)); }
+@media (max-width: 380px) { .pc-seg { padding: 0 11px; font-size: 14px; } }
+.pc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: 600 12.5px/1 var(--grot);
+  color: #fff;
+  background: rgb(var(--acc));
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25) inset, 0 6px 20px -4px rgb(var(--acc) / 0.7);
+}
+
+/* cards row: three columns on desktop, a centred swipe row with peeking sides on phones */
+.pc-row {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  margin: 14px -16px 0;
+  padding: 34px calc(50vw - min(39vw, 170px)) 22px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0;
+}
+.pc-row::-webkit-scrollbar { display: none; }
+@media (min-width: 720px) {
+  .pc-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 18px;
+    max-width: 960px;
+    margin: 8px auto 0;
+    padding: 44px 0 10px;
+    overflow: visible;
+  }
+}
+
+.pc-card {
+  position: relative;
+  flex: 0 0 min(78vw, 340px);
+  scroll-snap-align: center;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 18px;
+  border-radius: 22px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  box-shadow: var(--shade);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  cursor: pointer;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.6s, border-color 0.6s, background-color 0.6s, opacity 0.6s;
+  -webkit-tap-highlight-color: transparent;
+}
+.pc-card:not(.lit) { opacity: 0.86; }
+.pc-card.lit {
+  transform: translateY(-10px);
+  border-color: rgb(var(--acc) / 0.75);
+  background: linear-gradient(180deg, rgb(var(--acc) / 0.16), rgb(var(--acc) / 0.05) 60%), var(--glass);
+  box-shadow: 0 0 0 1px rgb(var(--acc) / 0.5), 0 0 40px -6px rgb(var(--acc) / 0.55), 0 30px 60px -24px rgb(0 0 0 / 0.55);
+}
+@media (min-width: 720px) {
+  .pc-card { padding: 18px 20px 20px; }
+  .pc-card.lit { transform: translateY(-22px) scale(1.04); z-index: 1; }
+  .pc-card:not(.lit):hover { opacity: 1; transform: translateY(-4px); }
+}
+
+.pc-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font: 600 11.5px/1 var(--grot);
+  color: rgb(var(--ink));
+  background: rgb(var(--acc) / 0.18);
+  border: 1px solid rgb(var(--acc) / 0.45);
+}
+.pc-badge.mine { color: #fff; background: rgb(var(--acc)); border-color: transparent; animation: pc-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+.pc-badge.ghost { visibility: hidden; }
+@keyframes pc-pop { from { transform: scale(0.6); opacity: 0; } }
+
+.pc-head { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.pc-ico {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--glass-2);
+  border: 1px solid var(--line);
+}
+.pc-card.lit .pc-ico { color: rgb(var(--acc)); }
+html.dark .pc-card.lit .pc-ico { color: #c9bbff; }
+.pc-name { display: block; font: 600 18px/1.15 var(--grot); }
+.pc-sub { display: block; margin-top: 2px; font: 400 12.5px/1.25 var(--grot); color: var(--mut); }
+
+.pc-price {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 18px;
+  font-family: var(--grot);
+  font-variant-numeric: tabular-nums;
+}
+.pc-cur { align-self: flex-start; margin-top: 4px; font-size: 20px; font-weight: 400; color: var(--mut); }
+.pc-roll {
+  display: inline-flex;
+  font-size: 50px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  transition: filter 0.3s;
+}
+@media (min-width: 720px) { .pc-roll { font-size: 52px; } }
+.pc-col { display: inline-block; height: 1em; overflow: hidden; }
+.pc-strip { display: flex; flex-direction: column; transition: transform 0.7s cubic-bezier(0.2, 0.85, 0.2, 1); }
+.pc-strip > span { height: 1em; text-align: center; }
+.pc-sep { display: inline-block; }
+.is-rolling .pc-roll { filter: blur(1.4px); }
+.pc-per { margin: 0 0 5px 4px; font-size: 14px; color: var(--mut); }
+.pc-was { margin: 0 0 5px 8px; font-size: 13px; color: var(--mut); }
+.pc-note { margin-top: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font: 400 12.5px/1.3 var(--grot); color: var(--mut); }
+html:not(.dark) .pc-note { border-bottom-color: rgb(40 30 70 / 0.1); }
+
+.pc-feats { display: grid; gap: 10px; margin: 14px 0 18px; flex-grow: 1; align-content: start; }
+.pc-feats li { display: flex; align-items: center; gap: 9px; font: 400 13.5px/1.3 var(--grot); }
+.pc-tick {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--glass-2);
+  transition: background-color 0.5s, color 0.5s, opacity 0.5s;
+}
+.pc-card.lit .pc-tick { background: rgb(var(--acc)); border-color: transparent; color: #fff; }
+
+.pc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 46px;
+  border-radius: 999px;
+  font: 600 14.5px/1 var(--grot);
+  color: rgb(var(--ink));
+  background: var(--glass-2);
+  border: 1px solid var(--line);
+  transition: background-color 0.35s, color 0.35s, transform 0.16s;
+}
+.pc-btn:active { transform: scale(0.97); }
+.pc-card.lit .pc-btn { color: #fff; background: rgb(var(--acc)); border-color: transparent; box-shadow: 0 8px 24px -8px rgb(var(--acc) / 0.8); }
+.pc-btn.go { animation: pc-flash 0.7s ease-out; }
+@keyframes pc-flash { 0% { background: #fff; color: rgb(var(--acc)); } 100% { } }
+
+#ad-panel.spotlight { animation: none; }
+#ad-panel.spotlight .pc-card.lit { animation: pc-spot 2.4s cubic-bezier(0.23, 1, 0.32, 1) 0.2s both; }
+@keyframes pc-spot { 25% { box-shadow: 0 0 0 6px rgb(var(--acc) / 0.55), 0 0 60px rgb(var(--acc) / 0.6); } }
+
+/* ---------- blueprint intro: dashed outlines + sizes, then the glass fills in ---------- */
+.pc .bp { outline: 1px dashed transparent; outline-offset: 2px; transition: outline-color 0.6s, color 0.6s, background-color 0.6s, border-color 0.6s, box-shadow 0.6s, opacity 0.6s; }
+.pc-card { transition-delay: calc(var(--i) * 120ms); }
+.pc-stage:is([data-phase='idle'], [data-phase='wire']) :is(.pc-card, .pc-pill, .pc-chip) {
+  background: transparent;
+  border: 1px dashed var(--bp);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  opacity: 1;
+  transform: none;
+  color: transparent;
+}
+.pc-stage:is([data-phase='idle'], [data-phase='wire']) .bp {
+  outline-color: var(--bp);
+  color: transparent;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.pc-stage:is([data-phase='idle'], [data-phase='wire']) :is(.bp svg, .pc-tick, .pc-seg, .pc-dot, .pc-badge.ghost) { opacity: 0; }
+.pc-stage:is([data-phase='idle'], [data-phase='wire']) .pc-badge:not(.ghost) { background: transparent; border-color: transparent; }
+.pc-stage:is([data-phase='idle'], [data-phase='wire']) .pc-card:not(:nth-child(2)) { opacity: 0.85; }
+.pc-seg, .pc-dot { transition: opacity 0.5s 0.2s, background-color 0.35s, color 0.35s, box-shadow 0.35s; }
+.pc-stage[data-phase='fill'] .pc-card .bp { transition-delay: calc(var(--i) * 140ms + 120ms); }
+
+.pc-pill::before,
+.pc-row::before,
+.pc-row::after {
+  position: absolute;
+  font: 500 10.5px/1 ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  letter-spacing: 0.04em;
+  color: var(--bp);
+  opacity: 0;
+  transition: opacity 0.5s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.pc-pill::before { content: attr(data-dim); left: 50%; top: -20px; transform: translateX(-50%); padding: 0 6px; border-bottom: 1px solid var(--bp); }
+.pc-row::before { content: attr(data-dim); left: 50%; top: 10px; transform: translateX(-50%); }
+.pc-row::after { content: attr(data-h); left: 4px; top: 50%; transform: rotate(-90deg); }
+@media (max-width: 719px) { .pc-row::before, .pc-row::after { display: none; } }
+.pc-stage[data-phase='wire'] .pc-pill::before,
+.pc-stage[data-phase='wire'] .pc-row::before,
+.pc-stage[data-phase='wire'] .pc-row::after { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-lamp::after { animation: none; }
+  .pc-strip, .pc-card, .pc .bp { transition: none; }
+}

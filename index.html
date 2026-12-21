@@ -32,6 +32,17 @@
     <meta name="twitter:description" content="AI video ads from ₹499, business websites from ₹4,999, school & gym software, social media management and branding." />
     <meta name="twitter:image" content="%SITE_URL%/og.png" />
     <script type="application/ld+json" id="ld-org">%JSON_LD%</script>
+    <style>html.rr-pre body::after{content:"";position:fixed;inset:0;z-index:99;background:rgb(var(--canvas,250 250 250))}</style>
+    <script>
+      // /ads plays a reel-ring loader: cover the page until it mounts (removed by the hero; 4 s safety net)
+      try {
+        var q = new URLSearchParams(location.search)
+        if (location.pathname === '/ads' && (q.has('loader') || !navigator.webdriver) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          document.documentElement.classList.add('rr-pre')
+          setTimeout(function () { document.documentElement.classList.remove('rr-pre') }, 4000)
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

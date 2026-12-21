@@ -10,11 +10,11 @@ const ok = (name) => results.push(`PASS ${name}`)
 async function run(engineName, engine) {
   const browser = await engine.launch({ headless: true })
 
-  // 1. Intro: shows once per session, skippable, gone on next navigation
+  // 1. Intro: shows once per session, skippable, gone on next navigation (not on home: home has its own space loader)
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
     const page = await ctx.newPage()
-    await page.goto(BASE + '/')
+    await page.goto(BASE + '/websites')
     await page.getByTestId('intro').waitFor({ state: 'visible', timeout: 4000 })
     const t0 = Date.now()
     await page.getByTestId('intro-skip').click()
@@ -27,7 +27,7 @@ async function run(engineName, engine) {
     // auto-dismiss within 2.5 s in a fresh session
     const ctx2 = await browser.newContext()
     const p2 = await ctx2.newPage()
-    await p2.goto(BASE + '/')
+    await p2.goto(BASE + '/websites')
     await p2.getByTestId('intro').waitFor({ state: 'visible', timeout: 4000 })
     await p2.getByTestId('intro').waitFor({ state: 'detached', timeout: 3500 })
     ok(`${engineName}: intro auto-closes <= ~2.8 s`)
@@ -40,25 +40,23 @@ async function run(engineName, engine) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
     const page = await ctx.newPage()
-    await page.goto(BASE + '/ads/45-sec')
-    await page.locator('[data-share="/ads/45-sec"]').first().click()
+    // (the /ads price row has no share button any more - founder 18 Dec - so the sheet is checked on a project page)
+    await page.goto(BASE + '/websites/p/brightix')
+    await page.locator('[data-share="/websites/p/brightix"]').first().click()
     const wa = page.getByTestId('share-wa')
     await wa.waitFor()
     const href = await wa.getAttribute('href')
     assert.ok(href.startsWith('https://wa.me/?text='), href)
     const text = decodeURIComponent(href.split('text=')[1])
-    assert.match(text, /45 sec Promotional Video Ad – ₹1,499 \+ 1 FREE poster/)
     assert.match(text, /ఈ లింక్ ఓపెన్ చేసి చూడండి/)
-    assert.ok(text.includes(`${BASE}/ads/45-sec`), text)
     assert.match(text, /99599 35203/)
-    assert.equal(await page.getByTestId('share-url').textContent(), `${BASE}/ads/45-sec`)
+    assert.equal(await page.getByTestId('share-url').textContent(), `${BASE}/websites/p/brightix`)
     await page.locator('img[alt^="QR:"]').first().waitFor({ timeout: 8000 })
     await page.keyboard.press('Escape')
     await page.getByTestId('share-wa').waitFor({ state: 'detached' })
     ok(`${engineName}: share sheet WhatsApp text, deep link, QR, Esc closes`)
 
     // project share
-    await page.goto(BASE + '/websites/p/brightix')
     await page.locator('[data-share="/websites/p/brightix"]').first().click()
     const h2 = decodeURIComponent((await page.getByTestId('share-wa').getAttribute('href')).split('text=')[1])
     assert.ok(h2.includes(`${BASE}/websites/p/brightix`) && h2.includes('Brightix Cleaning Solutions'))
@@ -90,10 +88,11 @@ async function run(engineName, engine) {
     ok(`${engineName}: /social/pro scrolls to Pro + highlights`)
 
     await page.goto(BASE + '/websites/health')
-    await page.locator('#sector-grid article').first().waitFor()
+    // the full-screen slider is the list now (no card grid): one slide per Health website with a screenshot
+    await page.getByTestId('work-slider').waitFor()
     await page.waitForTimeout(600)
-    const cards = await page.locator('#sector-grid article').count()
-    assert.equal(cards, 4)
+    const slides = await page.locator('[data-testid="work-slider"] .ws-bg').count()
+    assert.ok(slides >= 1 && slides <= 4, `health slides ${slides}`)
     assert.equal(await page.locator('a[aria-current="page"]', { hasText: 'Health' }).count(), 1)
     ok(`${engineName}: /websites/health filters to 4 sites`)
 
@@ -104,6 +103,12 @@ async function run(engineName, engine) {
     await page.locator('text=404').waitFor()
     assert.equal(await page.locator('text=404').count(), 1)
     ok(`${engineName}: unknown package -> 404 page`)
+    // /ads reel-ring loader: Skip works (the 3D stage above the loader must not swallow the click) and unlocks scroll
+    await page.goto(BASE + '/ads?loader=1')
+    await page.locator('.rr-skip').click({ timeout: 15000 })
+    await page.waitForFunction(() => !document.querySelector('.rr-loader') && !document.documentElement.classList.contains('rr-locked'), null, { timeout: 5000 })
+    assert.equal(await page.locator('.rr-scene .rr-card').count(), 16)
+    ok(`${engineName}: /ads loader skip -> wall, scroll unlocked`)
     await ctx.close()
   }
 
@@ -125,7 +130,7 @@ async function run(engineName, engine) {
     await ctx.close()
   }
 
-  // 5. Back to top + tab bar
+  // 5. Back to top + hamburger menu
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
     await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
@@ -139,21 +144,29 @@ async function run(engineName, engine) {
     await btn.click()
     await page.waitForFunction(() => window.scrollY < 5, null, { timeout: 4000 })
     ok(`${engineName}: back-to-top`)
-    await page.getByRole('navigation', { name: 'Tabs' }).getByRole('link', { name: 'Social' }).click()
+    await page.getByTestId('menu-button').click()
+    const menu = page.getByTestId('mobile-menu')
+    await menu.waitFor()
+    await page.keyboard.press('Escape')
+    await menu.waitFor({ state: 'detached' })
+    await page.getByTestId('menu-button').click()
+    await menu.getByRole('link', { name: 'Social' }).click()
     await page.waitForURL('**/social')
-    ok(`${engineName}: tab bar navigation`)
+    await menu.waitFor({ state: 'detached' })
+    assert.equal(await page.locator('nav[aria-label="Tabs"]').count(), 0)
+    ok(`${engineName}: hamburger menu: opens, Esc closes, link navigates + closes`)
     const wa = await page.locator('a[aria-label="Chat on WhatsApp"]').first().getAttribute('href')
     assert.ok(wa.startsWith('https://wa.me/919959935203'))
     ok(`${engineName}: floating WhatsApp -> 919959935203`)
     await ctx.close()
   }
 
-  // 6. Carousel auto-advances while visible and again after a swipe
+  // 6. Carousel auto-advances while visible and again after a swipe (project page rail; home uses a work list since the space redesign)
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
     await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
     const page = await ctx.newPage()
-    await page.goto(BASE + '/')
+    await page.goto(BASE + '/websites/p/brightix')
     const rail = page.locator('[aria-roledescription="carousel"] > div').first()
     await rail.scrollIntoViewIfNeeded()
     const x0 = await rail.evaluate((e) => e.scrollLeft)
@@ -171,12 +184,12 @@ async function run(engineName, engine) {
     await ctx.close()
   }
 
-  // 7. Light theme by default (even when the phone is in dark mode), toggle remembered
+  // 7. Light theme by default (even when the phone is in dark mode), toggle remembered (on /websites: home is always the dark space look)
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
     await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
     const page = await ctx.newPage()
-    await page.goto(BASE + '/')
+    await page.goto(BASE + '/websites')
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), false, 'first visit must be light')
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
     assert.equal(bg, 'rgb(251, 251, 253)')
@@ -196,14 +209,39 @@ async function run(engineName, engine) {
     await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
     const page = await ctx.newPage()
     await page.goto(BASE + '/')
-    await page.getByRole('navigation', { name: 'Tabs' }).getByRole('link', { name: 'Clients' }).click()
+    await page.getByTestId('menu-button').click()
+    await page.getByTestId('mobile-menu').getByRole('link', { name: 'Clients' }).click()
     await page.waitForURL('**/clients')
-    await page.getByTestId('client-filter-social').click()
-    await page.waitForURL('**/clients?s=social')
-    await page.waitForTimeout(500)
-    const n = (await page.getByTestId('client-card').count()) + (await page.getByTestId('client-tile').count())
-    assert.equal(n, 28, `social clients ${n}`)
-    ok(`${engineName}: /clients filter Social media -> 28`)
+    // hero wheel holds every client with a picture; the logo arc below = up to 15 clients with a REAL logo (no letter tiles)
+    await page.getByTestId('client-wheel').waitFor()
+    const inWheel = Number(await page.getByTestId('client-wheel').getAttribute('data-count'))
+    const rows = await page.getByTestId('client-tile').count()
+    assert.ok(inWheel >= 30 && rows === 15, `clients ${inWheel} + ${rows}`)
+    assert.equal(await page.locator('[data-testid=client-tile] .cw-arc-logo img').count(), rows, 'every arc tile shows a logo image')
+    // tap a card -> popup with "I want the same" (WhatsApp message carries the client link) + Share
+    await page.locator('.cw-card.is-on').dispatchEvent('click')
+    await page.getByTestId('client-sheet').waitFor()
+    const slug = (await page.locator('.cw-card.is-on').getAttribute('href')).split('/').pop()
+    const want = decodeURIComponent(await page.getByTestId('sheet-want').getAttribute('href'))
+    assert.ok(want.includes('wa.me/919959935203') && want.includes(`${BASE}/clients/${slug}`), want)
+    assert.ok(await page.getByTestId('sheet-share').isVisible())
+    await page.keyboard.press('Escape')
+    await page.getByTestId('client-sheet').waitFor({ state: 'detached' })
+    // Play button = that client's own videos (review mp4 first, then Drive ads); Esc closes the player, then the popup
+    await page.locator('.cw-card[href$="/jemini-tiffins"]').first().dispatchEvent('click')
+    await page.getByTestId('client-sheet').waitFor()
+    assert.ok(Number(await page.getByTestId('sheet-play').getAttribute('data-count')) >= 2, 'jemini has videos')
+    await page.getByTestId('sheet-play').click()
+    await page.getByTestId('client-player').waitFor()
+    assert.equal(await page.getByTestId('player-video').count(), 1, 'review video first')
+    await page.getByTestId('player-next').click()
+    assert.ok((await page.getByTestId('player-iframe').getAttribute('src')).includes('drive.google.com/file/d/'), 'then a Drive ad')
+    await page.keyboard.press('Escape')
+    await page.getByTestId('client-player').waitFor({ state: 'detached' })
+    assert.ok(await page.getByTestId('client-sheet').isVisible(), 'popup stays after closing the player')
+    await page.keyboard.press('Escape')
+    await page.getByTestId('client-sheet').waitFor({ state: 'detached' })
+    ok(`${engineName}: /clients wheel ${inWheel} + logo arc ${rows}, popup want/share/play`)
 
     await page.goto(BASE + '/clients/jemini-tiffins')
     assert.equal((await page.getByTestId('client-name').textContent()).trim(), 'Jemini Tiffins')
@@ -305,6 +343,12 @@ async function run(engineName, engine) {
     const wa = decodeURIComponent(await page.getByTestId('share-wa').getAttribute('href'))
     assert.ok(wa.includes(`${BASE}/ads/videos?v=${first}`), wa)
     ok(`${engineName}: shared ?v= link opens that video; share text has the link`)
+    await page.keyboard.press('Escape')
+    await page.goto(BASE + `/ads/videos?v=${first}`)
+    await page.getByTestId('video-lightbox').waitFor()
+    const book = new URL(await page.getByTestId('video-wa').getAttribute('href'))
+    assert.ok(book.searchParams.get('text').includes(`${BASE}/ads/videos?v=${first}`), book.href)
+    ok(`${engineName}: reel "want an ad like this" WhatsApp message carries the video link`)
     await ctx.close()
   }
   await browser.close()

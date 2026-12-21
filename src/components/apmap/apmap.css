@@ -1,0 +1,21 @@
+/* Andhra Pradesh map card (Home contact), replaces the Google Maps iframe (founder 21 Dec) */
+.apm { position: relative; height: 100%; min-height: 340px; display: flex; align-items: center; justify-content: center; padding: 8px 0; }
+.apm-stage { position: relative; width: min(100%, calc(520px * 784 / 670)); aspect-ratio: 784 / 670; }
+.apm-canvas, .apm-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.apm-svg { overflow: visible; }
+.apm-pin:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.apm-pin { cursor: pointer; }
+.apm-drop { fill: #fff; filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.55)); transition: fill 0.25s; }
+.apm-pin:hover .apm-drop { fill: #d6d7ff; }
+.apm-ring { fill: none; stroke: #b7b8ff; stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: apm-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.apm-ring--2 { animation-delay: 1.2s; }
+@keyframes apm-ring { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(5.5); opacity: 0; } }
+.apm-tag { fill: rgb(12 12 18 / 0.82); stroke: rgb(255 255 255 / 0.16); stroke-width: 1.5; }
+.apm-tag-city { fill: #fff; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
+.apm-tag-sub { fill: rgb(255 255 255 / 0.6); font-size: 14px; font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .apm-ring { animation: none; opacity: 0; } }
+@media (max-width: 639px) {
+  .apm { min-height: 0; padding: 4px 0; }
+  .apm-tag-city { font-size: 24px; }
+  .apm-tag-sub { font-size: 16px; }
+}

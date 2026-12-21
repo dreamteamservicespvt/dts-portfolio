@@ -79,7 +79,7 @@ export function ShareButton({ item, variant = 'pill', className = '', label }: {
   )
 }
 
-function ShareSheet({ item, onClose }: { item: ShareItem | null; onClose: () => void }) {
+export function ShareSheet({ item, onClose }: { item: ShareItem | null; onClose: () => void }) {
   const { t } = useLang()
   const reduce = useReducedMotion()
   const [qr, setQr] = useState('')

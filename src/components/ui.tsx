@@ -37,7 +37,7 @@ export function SectionHead({ eyebrow, title, sub, align = 'left', action }: { e
   )
 }
 
-export function WaButton({ text, label, className = '', size = 'md' }: { text?: string; label?: string; className?: string; size?: 'md' | 'lg' }) {
+export function WaButton({ text, label, className = '', size = 'md', 'data-testid': testId }: { text?: string; label?: string; className?: string; size?: 'md' | 'lg'; 'data-testid'?: string }) {
   const { t } = useLang()
   return (
     <a
@@ -45,6 +45,7 @@ export function WaButton({ text, label, className = '', size = 'md' }: { text?: 
       target="_blank"
       rel="noopener noreferrer"
       className={`btn-wa ${size === 'lg' ? 'min-h-[60px] px-8 text-[18px]' : ''} ${className}`}
+      data-testid={testId}
     >
       <WhatsAppIcon size={size === 'lg' ? 24 : 21} />
       <span className="whitespace-nowrap">{label ?? t('cta.whatsapp')}</span>

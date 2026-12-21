@@ -69,7 +69,7 @@ export function ServiceChips({ services, size = 'md' }: { services: ServiceId[];
 
 /* ---------- video testimonial ---------- */
 
-const PLAY_EVENT = 'dts:video-play'
+export const PLAY_EVENT = 'dts:video-play'
 
 /** 9:16 rounded player. Poster first, nothing downloads until tapped; tap plays WITH sound (never autoplay). */
 export function TestimonialCard({ item, client, className = '' }: { item: Testimonial; client?: Pick<Client, 'slug' | 'name'>; className?: string }) {

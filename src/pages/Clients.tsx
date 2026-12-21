@@ -1,19 +1,21 @@
 import { ArrowLeft, ArrowUpRight, ChevronRight, MapPin } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useMemo } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ClientCard, ClientTile, SERVICE_IDS, ServiceChips, SocialClientCard, TestimonialCard, clientHasShots } from '../components/Clients'
-import { ClientLogo } from '../components/Media'
-import { PageHero } from '../components/PageHero'
+import { useCallback, useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ServiceChips, SocialClientCard, TestimonialCard, clientHasShots, posterSrc, socialShot, sortedSocial } from '../components/Clients'
+import { ClientArc } from '../components/clientwheel/ClientArc'
+import { ClientSheet, type SheetOrigin } from '../components/clientwheel/ClientSheet'
+import { ClientWheel, type WheelCopy, type WheelItem } from '../components/clientwheel/ClientWheel'
+import { ClientLogo, desktopShot, mobileShot } from '../components/Media'
 import { ShareButton } from '../components/Share'
-import { Reveal, SectionHead, WaButton } from '../components/ui'
+import { SectionHead, WaButton } from '../components/ui'
 import { WebsiteCard } from '../components/WebsiteCard'
 import { useContent } from '../data/content'
-import type { Client, ServiceId } from '../data/types'
+import type { Client, Content, ServiceId } from '../data/types'
 import { useLang } from '../i18n/lang'
 import { dict, type StringKey } from '../i18n/strings'
 import { lookFor } from '../lib/services'
-import { hasAsset, shotPath } from '../lib/img'
+import { hasAsset, img, logoPath, srcSet } from '../lib/img'
 import { useSeo } from '../seo/useSeo'
 import NotFound from './NotFound'
 
@@ -26,67 +28,83 @@ export default function Clients() {
 export const rankClients = (list: Client[]) =>
   [...list].sort((a, b) => (b.testimonials.length ? 1 : 0) - (a.testimonials.length ? 1 : 0) || (clientHasShots(b) ? 1 : 0) - (clientHasShots(a) ? 1 : 0) || (a.socialRank ?? 999) - (b.socialRank ?? 999) || b.services.length - a.services.length || a.order - b.order)
 
+const WHEEL_COPY: Record<'en' | 'te', WheelCopy> = {
+  en: { line1: 'Every business', line2: 'we work for', view: 'View', clients: 'Our clients' },
+  te: { line1: 'మేము పనిచేసే', line2: 'ప్రతి బిజినెస్', view: 'చూడండి', clients: 'మా క్లయింట్స్' },
+}
+
+/** One portrait picture per client for the hero wheel: review video frame, website phone screenshot, else a profile screenshot. */
+function wheelPicture(x: Client, websites: Content['websites']): Omit<WheelItem, 'slug' | 'name' | 'kind' | 'tag'> | null {
+  const review = x.testimonials[0]
+  if (review) {
+    const p = posterSrc(review, 480)
+    if (p) return { src: p, thumb: posterSrc(review, 48), pos: '50% 30%' }
+  }
+  for (const slug of x.websites) {
+    const w = websites.find((v) => v.slug === slug)
+    const m = w && mobileShot(w)
+    if (m && hasAsset(m)) return { src: img(m, 480), srcSet: srcSet(m, [240, 360, 480, 640]), thumb: img(m, 48), pos: '50% 0%' }
+  }
+  const s = sortedSocial(x).find((v) => socialShot(x, v, 'desktop'))
+  if (s) {
+    const d = socialShot(x, s, 'desktop')
+    return { src: img(d, 640), srcSet: srcSet(d, [360, 640, 900]), thumb: img(d, 48), pos: '42% 50%' }
+  }
+  for (const slug of x.websites) {
+    const w = websites.find((v) => v.slug === slug)
+    const d = w && desktopShot(w)
+    if (d && hasAsset(d)) return { src: img(d, 640), srcSet: srcSet(d, [360, 640, 900]), thumb: img(d, 48), pos: '30% 0%' }
+  }
+  return null
+}
+
+const ARC_MAX = 15
+
 const FILTER_KEY: Record<ServiceId | 'reviews', StringKey> = { websites: 'svc.websites', social: 'svc.social', ads: 'svc.ads', software: 'svc.software', design: 'svc.design', reviews: 'clients.reviews' }
 
 function ClientList() {
   useSeo()
-  const { t } = useLang()
+  const { t, tr, lang } = useLang()
   const c = useContent()
-  const [params, setParams] = useSearchParams()
-  const f = params.get('s') ?? ''
   const all = useMemo(() => rankClients(c.clients), [c.clients])
-  const filters = [...SERVICE_IDS.filter((s) => c.clients.some((x) => x.services.includes(s))), ...(c.clients.some((x) => x.testimonials.length) ? (['reviews'] as const) : [])]
-  const list = f === 'reviews' ? all.filter((x) => x.testimonials.length) : f ? all.filter((x) => x.services.includes(f as ServiceId)) : all
-  // clients with a picture (review video, website or profile screenshot) get a big card; the rest a compact row
-  const pictured = (x: Client) => x.testimonials.length > 0 || clientHasShots(x) || x.websites.some((w) => hasAsset(shotPath(w, 'desktop')))
-  const rich = list.filter(pictured)
-  const plain = list.filter((x) => !pictured(x))
+  // every client with a picture is a card in the hero wheel; the rest (no picture yet) stay as compact rows below
+  const { wheel, plain } = useMemo(() => {
+    const wheel: WheelItem[] = []
+    const plain: Client[] = []
+    for (const x of all) {
+      const p = wheelPicture(x, c.websites)
+      if (!p) {
+        plain.push(x)
+        continue
+      }
+      const main = x.services.find((s) => s !== 'design') ?? x.services[0]
+      wheel.push({ slug: x.slug, name: x.name, kind: tr(x, 'kind'), tag: x.testimonials.length ? t('clients.withReview') : main ? t(FILTER_KEY[main]) : t('clients.title'), ...p })
+    }
+    // logo arc (founder 21 Dec): ONLY clients with a real logo file, never letter tiles; clients without a wheel card
+    // first (the arc is their only place on the page), then the rest by rank, up to 15
+    const hasLogo = (x: Client) => {
+      const l = x.logoUrl || logoPath(x.logo)
+      return !!l && hasAsset(l)
+    }
+    const seen = new Set<string>()
+    const logos: Client[] = []
+    for (const x of [...plain, ...all]) {
+      if (logos.length >= ARC_MAX || seen.has(x.slug) || !hasLogo(x)) continue
+      seen.add(x.slug)
+      logos.push(x)
+    }
+    return { wheel, plain: logos }
+  }, [all, c.websites, t, tr])
+  const [sheet, setSheet] = useState<{ slug: string; origin: SheetOrigin } | null>(null)
+  const openSheet = useCallback((slug: string, origin: SheetOrigin) => setSheet({ slug, origin }), [])
+  const closeSheet = useCallback(() => setSheet(null), [])
+  const picked = sheet ? (c.clients.find((x) => x.slug === sheet.slug) ?? null) : null
   return (
     <>
-      <PageHero service="clients" title={t('clients.title')} sub={t('clients.sub')} share={{ path: '/clients', title: `${c.clients.length} businesses we work for – Dream Team Services` }} />
-      <section className="container-x">
-        <div className="no-scrollbar -mx-5 mb-8 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0" role="toolbar" aria-label={t('clients.weDid')}>
-          {[{ id: '', key: 'clients.all' as StringKey, n: c.clients.length }, ...filters.map((id) => ({ id, key: FILTER_KEY[id], n: id === 'reviews' ? c.clients.filter((x) => x.testimonials.length).length : c.clients.filter((x) => x.services.includes(id as ServiceId)).length }))].map((x) => {
-            const on = f === x.id
-            return (
-              <button
-                key={x.id || 'all'}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setParams(x.id ? { s: x.id } : {}, { replace: true })}
-                className={`chip shrink-0 ${on ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 shadow-card hairline'}`}
-                data-testid={`client-filter-${x.id || 'all'}`}
-              >
-                {t(x.key)} <span className={`tabular-nums ${on ? 'opacity-70' : 'text-ink-3'}`}>{x.n}</span>
-              </button>
-            )
-          })}
-        </div>
-        {list.length ? (
-          <div id="client-grid">
-            {rich.length > 0 && (
-              <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-                {rich.map((x, i) => (
-                  <Reveal as="li" key={x.slug} delay={Math.min(i * 0.03, 0.24)}>
-                    <ClientCard c={x} websites={c.websites} />
-                  </Reveal>
-                ))}
-              </ul>
-            )}
-            {plain.length > 0 && (
-              <ul className={`grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3 ${rich.length ? 'mt-8' : ''}`}>
-                {plain.map((x) => (
-                  <li key={x.slug}>
-                    <ClientTile c={x} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : (
-          <p className="py-16 text-center text-ink-3">{t('clients.empty')}</p>
-        )}
-      </section>
+      <ClientWheel items={wheel} copy={WHEEL_COPY[lang === 'te' ? 'te' : 'en']} onOpen={openSheet} paused={!!sheet}>
+        <ClientArc clients={plain} onOpen={openSheet} />
+      </ClientWheel>
+      <ClientSheet client={picked} origin={sheet?.origin ?? null} onClose={closeSheet} />
     </>
   )
 }

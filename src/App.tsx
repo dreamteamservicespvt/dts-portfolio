@@ -3,7 +3,7 @@ import { Component, lazy, Suspense, useLayoutEffect, type ReactNode } from 'reac
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { ContentProvider } from './data/content'
 import { LangProvider, useLang } from './i18n/lang'
-import { FloatingActions, Footer, Intro, TabBar, TopBar } from './components/Chrome'
+import { FloatingActions, Footer, Intro, TopBar } from './components/Chrome'
 import Home from './pages/Home'
 
 const Ads = lazy(() => import('./pages/Ads'))
@@ -108,7 +108,6 @@ function Shell() {
       </main>
       {!admin && <Footer />}
       {!admin && <FloatingActions />}
-      <TabBar />
     </>
   )
 }
