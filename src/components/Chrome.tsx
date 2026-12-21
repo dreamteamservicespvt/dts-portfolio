@@ -6,7 +6,7 @@ import { useContent } from '../data/content'
 import { useLang } from '../i18n/lang'
 import { WhatsAppIcon, type BrandName } from '../lib/brandIcons'
 import { DTS_MAP_LINK, PHONE_DISPLAY, PHONE_TEL, waTo } from '../lib/site'
-import { useTheme } from '../lib/theme'
+import { useTheme, LIGHT_THEME_ENABLED } from '../lib/theme'
 import { Logo } from './Media'
 import { MenuButton, MobileMenu } from './MobileMenu'
 import type { StringKey } from '../i18n/strings'
@@ -51,6 +51,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
   const { t } = useLang()
   const { theme, toggle } = useTheme()
   const dark = theme === 'dark'
+  if (!LIGHT_THEME_ENABLED) return null
   return (
     <button data-theme-toggle
       type="button"

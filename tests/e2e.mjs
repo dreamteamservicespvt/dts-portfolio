@@ -186,20 +186,14 @@ async function run(engineName, engine) {
 
   // 7. Light theme by default (even when the phone is in dark mode), toggle remembered (on /websites: home is always the dark space look)
   {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
-    await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
+    // founder 21 Dec 2026: dark for everyone, light theme switched off (LIGHT_THEME_ENABLED in src/lib/theme.ts)
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' })
+    await ctx.addInitScript(() => { sessionStorage.setItem('dts.intro', '1'); localStorage.setItem('dts.theme', 'light') })
     const page = await ctx.newPage()
     await page.goto(BASE + '/websites')
-    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), false, 'first visit must be light')
-    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-    assert.equal(bg, 'rgb(251, 251, 253)')
-    await page.getByTestId('theme-toggle').click()
-    await page.waitForFunction(() => document.documentElement.classList.contains('dark'))
-    await page.reload()
-    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), true, 'dark remembered')
-    await page.getByTestId('theme-toggle').click()
-    assert.equal(await page.evaluate(() => localStorage.getItem('dts.theme')), 'light')
-    ok(`${engineName}: light by default, theme toggle remembered`)
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), true, 'site must load dark even with an old light choice')
+    assert.equal(await page.getByTestId('theme-toggle').count(), 0, 'theme switch hidden while light is off')
+    ok(`${engineName}: dark for everyone, no theme switch`)
     await ctx.close()
   }
 

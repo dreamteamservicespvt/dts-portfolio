@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 export type Theme = 'light' | 'dark'
 const KEY = 'dts.theme'
+/** Founder 21 Dec 2026: dark for everyone, light switched off for now. Set true to bring the light theme + toggle back. */
+export const LIGHT_THEME_ENABLED = false
 
 /** Light is the default for every first visit; the visitor's own choice is remembered. */
 export function currentTheme(): Theme {
@@ -11,6 +13,7 @@ export function currentTheme(): Theme {
 
 /** The visitor's chosen theme. On the home page html is forced dark ("space"), so read the saved choice first. */
 export function preferredTheme(): Theme {
+  if (!LIGHT_THEME_ENABLED) return 'dark'
   try {
     const v = localStorage.getItem(KEY)
     if (v === 'dark' || v === 'light') return v

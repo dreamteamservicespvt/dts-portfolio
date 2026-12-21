@@ -524,9 +524,10 @@
 @media (prefers-reduced-motion: reduce) { .ws-band--hero::after { animation: none; } }
 
 /* Home: pinned stage, scroll walks through the cards (founder 21 Dec). --ws-steps = cards - 1, 55svh of scroll each */
-.ws-pin { height: calc(max(540px, 100svh - 64px - var(--tabbar-h)) + var(--ws-steps) * 55svh); }
+/* founder 21 Dec late: keep the stop, but a long hard scroll must carry on to the next section: 30svh per card (was 55svh) */
+.ws-pin { height: calc(max(540px, 100svh - 64px - var(--tabbar-h)) + var(--ws-steps) * 30svh); }
 .ws-pin .ws-stage { position: sticky; top: 64px; }
 @media (max-width: 767px) {
-  .ws-pin { height: calc(max(540px, 100svh - var(--tabbar-h)) + var(--ws-steps) * 55svh); }
+  .ws-pin { height: calc(max(540px, 100svh - var(--tabbar-h)) + var(--ws-steps) * 30svh); }
   .ws-pin .ws-stage { top: 0; }
 }
