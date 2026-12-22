@@ -18,64 +18,6 @@
 .ws-band[data-mode='dark'] { color: #f4f4f8; }
 .ws-band.ws-band--hero { margin-top: 0; padding-block: 0; background: none; }
 
-/* ---- "WEBSITES we built" title (founder 22 Dec, reference "illustrated CREATIVE studio") */
-.wt {
-  --wt-size: clamp(76px, 20.5vw, 290px);
-  position: relative;
-  display: grid;
-  justify-items: center;
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
-  padding: 0.14em 0.1em 0.26em;
-  font-size: var(--wt-size);
-  user-select: none;
-}
-.wt-word {
-  grid-area: 1 / 1;
-  font-family: 'Oswald Variable', 'Oswald', Impact, sans-serif;
-  font-weight: 700;
-  line-height: 0.9;
-  letter-spacing: 0.005em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.wt-fill { position: relative; z-index: 1; }
-.wt-l {
-  display: inline-block;
-  color: transparent;
-  background-color: #2a2a35;
-  background-size: cover;
-  background-position: 50% 50%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-.wt-ghost { color: transparent; -webkit-text-fill-color: transparent; pointer-events: none; }
-.wt-ghost--warm { z-index: 0; -webkit-text-stroke: max(1px, 0.004em) rgb(105 106 172 / 0.55); transform: translate(-2.2%, 7%) scale(1.03); }
-.wt-ghost--cool { z-index: 2; -webkit-text-stroke: max(1px, 0.005em) rgb(162 163 233 / 0.7); transform: translate(1.6%, -5%) scale(1.015); }
-.wt-script {
-  position: absolute;
-  z-index: 3;
-  font-family: 'Yellowtail', cursive;
-  font-weight: 400;
-  font-size: clamp(30px, 0.24em, 76px);
-  line-height: 1;
-  color: #fff;
-  text-shadow: 0 2px 14px rgb(0 0 0 / 0.6);
-  white-space: nowrap;
-}
-.wt-script--b { right: 0.4em; bottom: 0.02em; transform: rotate(-6deg); }
-.wt-scribble { position: absolute; z-index: 3; right: -0.02em; bottom: -0.04em; width: 0.32em; color: rgb(133 135 227 / 0.8); }
-@media (max-width: 719px) {
-  .wt { padding-bottom: 0.4em; }
-  /* phones: thinner, quieter outlines so the small title is not busy */
-  .wt-ghost--warm { opacity: 0.6; }
-  .wt-ghost--cool { opacity: 0.75; }
-  .wt-script--b { right: 0.25em; bottom: 0.04em; }
-}
-.ws-band[data-mode='light'] .ws-h2 { color: #0d0d10; }
-
 /* ---- stage */
 .ws-wrap { position: relative; }
 .ws-stage {

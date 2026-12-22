@@ -3,13 +3,12 @@ import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import '@fontsource-variable/oswald'
-import '@fontsource/yellowtail'
 import type { Website } from '../../data/types'
 import { useLang } from '../../i18n/lang'
 import { hasAsset, img } from '../../lib/img'
 import { useTheme } from '../../lib/theme'
 import { desktopShot, mobileShot } from '../Media'
-import { Reveal } from '../ui'
+import { WorkIntro } from '../workintro/WorkIntro'
 import './workslider.css'
 
 /*
@@ -269,12 +268,10 @@ export function WorkSlider({ sites, total, hero, limit = 8 }: { sites: Website[]
           <p>{hero.sub}</p>
         </div>
       ) : (
-        <div className="container-x">
-          <Reveal className="mb-6 sm:mb-10">
-            <h2 id="work" className="sr-only">{t('home.workTitle')}</h2>
-            <WorkTitle shots={WT_ART} />
-          </Reveal>
-        </div>
+        <>
+          <h2 id="work" className="sr-only">{t('home.workTitle')}</h2>
+          <WorkIntro />
+        </>
       )}
       <div ref={pinRef} className={`ws-wrap ${pin ? 'ws-pin' : ''}`} style={pin ? { ['--ws-steps' as string]: n - 1 } : undefined}>
           <div
@@ -477,30 +474,6 @@ export function WorkSlider({ sites, total, hero, limit = 8 }: { sites: Website[]
 
 /** "Websites we built" title in the founder's "CREATIVE studio" reference: huge condensed WEBSITES, every letter
  *  filled with one art panel, thin offset outline copies behind and over it, "we built" in a brush script. */
-// founder 22 Dec: the letters hold made-for-this art (one ChatGPT image, 8 panels), never our clients' sites
-const WT_ART = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `/wt/${i}.webp`)
-
-function WorkTitle({ shots }: { shots: string[] }) {
-  const word = 'WEBSITES'
-  return (
-    <div className="wt" aria-hidden data-testid="work-title">
-      <span className="wt-word wt-ghost wt-ghost--warm">{word}</span>
-      <span className="wt-word wt-fill">
-        {word.split('').map((ch, i) => (
-          <span key={i} className="wt-l" style={shots.length ? { backgroundImage: `url(${shots[i % shots.length]})` } : undefined}>
-            {ch}
-          </span>
-        ))}
-      </span>
-      <span className="wt-word wt-ghost wt-ghost--cool">{word}</span>
-      <span className="wt-script wt-script--b">we built</span>
-      <svg className="wt-scribble" viewBox="0 0 90 60" fill="none">
-        <path d="M6 56 L58 4 M22 58 L84 6 M40 58 L88 22 M60 58 L74 44" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
-    </div>
-  )
-}
-
 function mobileOr(s: Website) {
   const m = mobileShot(s)
   return hasAsset(m) ? m : desktopShot(s)
