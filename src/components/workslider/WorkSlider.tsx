@@ -32,7 +32,8 @@ type Geo = { W: number; H: number; phone: boolean; lift: number; pad: number; cw
 function geometry(W: number, H: number): Geo {
   if (W < 720) {
     const pad = Math.round(Math.max(18, W * 0.05))
-    const cw = Math.round(W * 0.27)
+    // founder 22 Dec: next-site cards were too small on phones (0.27W); desktop untouched
+    const cw = Math.round(W * 0.36)
     const ch = Math.round(cw * 1.42)
     // founder 21 Dec: cards + text + arrows sit higher on phones (clear of the browser bar and the floating buttons)
     const lift = Math.round(Math.min(96, Math.max(36, H * 0.085)))
