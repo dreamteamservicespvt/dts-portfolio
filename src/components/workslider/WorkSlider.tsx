@@ -69,7 +69,9 @@ export function WorkSlider({ sites, total, hero, limit = 8 }: { sites: Website[]
     const el = stageRef.current
     if (!el) return
     const measure = () => {
-      const r = el.getBoundingClientRect()
+      // layout size, not getBoundingClientRect: the stage is scaled while it fades in after the presenter, and a
+      // scaled measure put every card 6% too high on phones (cards over the View project button, founder 22 Dec)
+      const r = { width: el.offsetWidth, height: el.offsetHeight }
       if (r.width > 0) setGeo((g) => (g && g.W === r.width && g.H === r.height ? g : geometry(r.width, r.height)))
     }
     measure()
@@ -171,6 +173,15 @@ export function WorkSlider({ sites, total, hero, limit = 8 }: { sites: Website[]
       if (run <= 0) return
       const p = Math.min(1, Math.max(0, (pinTop() - r.top) / run))
       setScrollIdx(Math.min(n - 1, Math.round(p * (n - 1))))
+      // founder 22 Dec: after the presenter's camera push the cards open right here, in the middle of the
+      // screen (fade + slight grow), instead of sliding up from below (the intro overlaps this pin, see workintro.css)
+      const st = stageRef.current
+      if (st) {
+        const e = Math.min(1, Math.max(0, (pinTop() - r.top) / (window.innerHeight * 0.12)))
+        st.style.opacity = e >= 1 ? '' : String(e)
+        st.style.transform = e >= 1 ? '' : `scale(${(0.94 + 0.06 * e).toFixed(4)})`
+        st.style.pointerEvents = e > 0.5 ? '' : 'none'
+      }
     }
     on()
     window.addEventListener('scroll', on, { passive: true })

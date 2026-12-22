@@ -1,7 +1,8 @@
 import { useReducedMotion } from 'motion/react'
-import { ChevronDown, Play } from 'lucide-react'
+import { ChevronDown, Play, Volume2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import meta from './frames.json'
+const V = (meta as { v?: number }).v ?? 1
 import './workintro.css'
 
 /*
@@ -21,7 +22,9 @@ const COUNT: number = meta.count
 const HI_COUNT: number = meta.hiCount
 const HI_FPS: number = meta.hiFps
 const HI_END: number = meta.hiEnd
-const SCRUB_END = 0.8 // share of the pinned scroll that walks through the frames; the rest is the camera push
+const SCRUB_END = 0.8
+// founder: after his line he rests on this frame (eyes open, smiling at the camera), not the last one (eyes closed)
+const REST = Math.min(HI_COUNT - 1, 62) // share of the pinned scroll that walks through the frames; the rest is the camera push
 
 const ease = (x: number) => x * x * (3 - 2 * x)
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
@@ -45,7 +48,7 @@ function loadSet(dir: string, order: number[], list: Frames, stop: { v: boolean 
     const i = order[k++]
     const img = new Image()
     img.decoding = 'async'
-    img.src = `/intro/${dir}/${pad(i)}.webp`
+    img.src = `/intro/${dir}/${pad(i)}.webp?v=${V}` // new frames = new URL, so no browser keeps showing old ones
     img
       .decode()
       .then(() => !stop.v && (list[i] = img))
@@ -78,13 +81,22 @@ export function WorkIntro() {
     return () => mq.removeEventListener('change', on)
   }, [])
 
-  // start fetching frames only when the section is getting close
+  // fetch the frames early so the hi can start the moment the section comes in (founder): a few seconds after the
+  // page has loaded (the hero gets the network first), or sooner when the visitor is already getting close
   useEffect(() => {
     const el = wrap.current ?? stage.current
     if (!el) return
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '1600px 0px' })
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '300% 0px' })
     io.observe(el)
-    return () => io.disconnect()
+    let t = 0
+    const soon = () => (t = window.setTimeout(() => setNear(true), 2500))
+    if (document.readyState === 'complete') soon()
+    else window.addEventListener('load', soon, { once: true })
+    return () => {
+      io.disconnect()
+      window.clearTimeout(t)
+      window.removeEventListener('load', soon)
+    }
   }, [reduce])
 
   const hiDir = phone ? 'hi-m' : 'hi'
@@ -111,18 +123,32 @@ export function WorkIntro() {
   //  - otherwise the audio is "unlocked" (iPhone Safari needs one play() inside a real tap), so when he talks later the voice comes too.
   const unlocked = useRef(false)
   const heard = useRef(false)
+  const afterHi = useRef(false)
+  const [voiced, setVoiced] = useState(false) // his voice has really been heard: the tap hint goes away
   useEffect(() => {
-    const unlock = () => {
+    const unlock = (ev: Event) => {
       const a = audio.current
-      if (!a || unlocked.current) return
-      unlocked.current = true
+      if (!a) return
+      // a tap/click on a link or button does its own job; anywhere else counts as "I want to hear him"
+      const t = ev.target as Element | null
+      const onControl = !!t?.closest?.('a, button, input, select, textarea, [role="button"]')
       const r = wrap.current?.getBoundingClientRect()
-      const atStart = !!r && r.top < window.innerHeight * 0.4 && r.top > -60
-      if ((hi.current.on && !hi.current.sound) || (!heard.current && hiDoneRef.current && atStart)) return startHi(true)
-      if (hi.current.on) return
+      const vh = window.innerHeight
+      // the stage is on screen and still at the start of its run (past 2% the scroll drives him and would stop the hi at once)
+      const atStart = !!r && r.top < vh * 0.5 && r.top > -Math.max(1, r.height - vh) * 0.02
+      const onHim = !!t && !!stage.current?.contains(t)
+      const silent = hi.current.on && !hi.current.sound
+      if (atStart && !onControl && (silent || !heard.current || (onHim && !hi.current.on))) {
+        unlocked.current = true
+        return startHi(true)
+      }
+      if (unlocked.current || hi.current.on) return
+      unlocked.current = true
       a.muted = true
       a.play()
         .then(() => {
+          // the hi may have started while this silent unlock play was still starting: leave his voice alone
+          if (hi.current.on) return
           a.pause()
           a.currentTime = 0
           a.muted = false
@@ -156,11 +182,13 @@ export function WorkIntro() {
       .then(() => {
         hi.current = { on: true, t0: performance.now(), sound: true }
         heard.current = true
+        setVoiced(true)
       })
       .catch(() => {}) // voice refused by the browser: he still talks, silently
   }
   const endHi = () => {
     if (!hi.current.on) return
+    afterHi.current = true
     hi.current.on = false
     audio.current?.pause()
     setHiOn(false)
@@ -175,12 +203,17 @@ export function WorkIntro() {
     const ctx = cv.getContext('2d')
     if (!ctx) return
     let raf = 0
-    let shown = -1 // fractional scroll frame currently drawn
+    // fractional scroll frame currently drawn; right after his hi it starts at frame 0, so if the visitor scrolled during
+    // the hi he walks smoothly up to where the scroll is instead of jumping there
+    let shown = afterHi.current ? 0 : -1
+    afterHi.current = false
     let lastKey = ''
 
     const size = () => {
       const r = cv.getBoundingClientRect()
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      // no more canvas pixels than the frames have (phones: 600 px frames): sharper is impossible, and every paint gets cheaper
+      const fw = phone ? (meta as { wm?: number }).wm ?? 600 : (meta as { w?: number }).w ?? 937
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, fw / Math.max(1, r.width)))
       cv.width = Math.max(1, Math.round(r.width * dpr))
       cv.height = Math.max(1, Math.round(r.height * dpr))
       lastKey = ''
@@ -224,9 +257,18 @@ export function WorkIntro() {
       if (st.dataset.drawn !== '1') st.dataset.drawn = '1'
     }
     const hiFrame = () => {
-      const t = hi.current.sound && audio.current ? audio.current.currentTime : (performance.now() - hi.current.t0) / 1000
-      const i = Math.min(HI_COUNT - 1, Math.floor(t * HI_FPS))
-      paint(`h${i}|${cv.width}`, nearest(hiFrames.current, i), null, 0)
+      const au = audio.current
+      // his voice was stopped from outside (tab muted, OS, another player): keep talking on the clock, and the next tap brings the voice back
+      if (hi.current.sound && au && au.paused && !au.ended && au.currentTime < HI_END - 0.15)
+        hi.current = { on: true, t0: performance.now() - au.currentTime * 1000, sound: false }
+      const t = hi.current.sound && au ? au.currentTime : (performance.now() - hi.current.t0) / 1000
+      // blend between neighbouring frames so his talk plays as smooth as a normal video (frames are 15 fps)
+      const x = Math.min(REST, t * HI_FPS)
+      const i = Math.floor(x)
+      const B = i < REST ? hiFrames.current[i + 1] : null
+      const f = B ? Math.round((x - i) * 4) / 4 : 0
+      if (f >= 1) paint(`h${i + 1}|0|${cv.width}`, B, null, 0)
+      else paint(`h${i}|${f}|${cv.width}`, nearest(hiFrames.current, i), f > 0 ? B : null, f)
       if (t >= HI_END) endHi()
     }
 
@@ -242,8 +284,8 @@ export function WorkIntro() {
       const r = w.getBoundingClientRect()
       const vh = window.innerHeight
       const run = Math.max(1, r.height - vh)
-      const p = clamp01(-r.top / run)
-      if (p > 0.02 && hi.current.on) endHi() // the visitor scrolled on: the scroll takes over
+      // founder: while he says his line the scroll does not move him; the walk starts only after the line is done
+      const p = hi.current.on ? 0 : clamp01(-r.top / run)
       if (!(r.top < vh && r.bottom > 0)) return
 
       const z = ease(clamp01((p - SCRUB_END) / (1 - SCRUB_END)))
@@ -252,6 +294,8 @@ export function WorkIntro() {
       st.style.setProperty('--wi-fade', (1 - z).toFixed(3))
       const top = p < 0.04 ? '1' : '0'
       if (st.dataset.top !== top) st.dataset.top = top
+      const hs = hi.current.on ? 'on' : 'off' // read by the tests
+      if (st.dataset.hi !== hs) st.dataset.hi = hs
 
       if (hi.current.on) return hiFrame()
       if (!hiDone && p <= 0.02) {
@@ -264,7 +308,14 @@ export function WorkIntro() {
       if (Math.abs(target - shown) < 0.01) shown = target
       const a = Math.floor(shown)
       const f = Math.round((shown - a) * 6) / 6 // 6 blend steps between frames: smooth, and far fewer redraws
-      const A = nearest(frames.current, a) ?? hiFrames.current[HI_COUNT - 1]
+      const rest = hiFrames.current[REST] ?? hiFrames.current[HI_COUNT - 1]
+      if (a === 0 && rest) {
+        // at the start of the run he rests on the eyes-open frame, then blends smoothly into the walk
+        const B1 = frames.current[1]
+        const g = Math.round(shown * 6) / 6
+        return paint(`r|${g.toFixed(2)}|${cv.width}`, rest, B1 ?? null, B1 ? g : 0)
+      }
+      const A = nearest(frames.current, a) ?? rest
       if (f >= 1) paint(`${a + 1}|0|${cv.width}`, frames.current[a + 1] ?? A, null, 0)
       else paint(`${a}|${f.toFixed(2)}|${cv.width}`, A, frames.current[a + 1] ?? null, f)
     }
@@ -290,7 +341,7 @@ export function WorkIntro() {
         const active = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? false
         startHi(active || unlocked.current)
       },
-      { threshold: 0.6 },
+      { threshold: 0.35 }, // founder: the hi starts the moment the section comes in
     )
     io.observe(el)
     return () => io.disconnect()
@@ -319,6 +370,15 @@ export function WorkIntro() {
       <div ref={stage} className="wi-stage" style={{ ['--wi-aspect' as string]: meta.aspect }}>
         <div className="wi-frame">
           <canvas ref={canvas} className="wi-canvas" role="img" aria-label={LINE} />
+          {/* founder: browsers never allow sound before a tap, so a small hint on him says so until his voice is heard */}
+          {!voiced && (hiOn || hiDone) ? (
+            <div className="wi-art">
+              <button type="button" className="wi-tap" onClick={() => startHi(true)} data-testid="intro-tap">
+                <Volume2 size={15} aria-hidden />
+                <span>Tap to hear</span>
+              </button>
+            </div>
+          ) : null}
         </div>
         {voice}
         <span className="sr-only">{LINE}</span>

@@ -3,7 +3,13 @@
 .wi-pin {
   position: relative;
   height: 330svh;
+  /* founder 22 Dec: less empty space after the services section */
+  margin-top: calc(-1 * clamp(96px, 10vw, 144px) - 6svh);
+  /* the website cards' pinned stage starts exactly when this stage lets go, so after the camera push the
+     cards open in place (WorkSlider fades them in) instead of scrolling up from below */
+  margin-bottom: calc(64px - 100svh);
 }
+@media (max-width: 767px) { .wi-pin { margin-bottom: -100svh; margin-top: calc(-96px - 18svh); } }
 .wi-stage {
   position: sticky;
   top: 0;
@@ -90,3 +96,50 @@
 .wi-static-btn { position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%); }
 @media (max-width: 719px) { .wi-static { aspect-ratio: 1.5; } }
 @media (prefers-reduced-motion: reduce) { .wi-scroll svg { animation: none; } }
+
+/* "Tap to hear" hint on him (only until his voice has been heard). .wi-art is the drawn picture's own box
+   (the canvas draws "contain", centred), so the hint sits by his head at every screen size. */
+.wi-frame { container-type: size; }
+.wi-art {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100cqw, 100cqh * var(--wi-aspect));
+  aspect-ratio: var(--wi-aspect);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.wi-tap {
+  position: absolute;
+  right: 54%;
+  top: 9%;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px 8px 11px;
+  border-radius: 999px 999px 4px 999px; /* a speech bubble pointing at him */
+  border: 1px solid rgb(196 181 253 / 0.55);
+  background: rgb(46 16 101 / 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #f5f3ff;
+  font: 600 13px/1 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 0 0 0 rgb(167 139 250 / 0.55);
+  animation: wi-tap-pulse 1.8s ease-out infinite, wi-tap-in 0.4s ease-out both;
+  transition: opacity 0.3s;
+}
+.wi-tap:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 3px; }
+.wi-stage[data-top='0'] .wi-tap { opacity: 0; pointer-events: none; }
+@keyframes wi-tap-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(167 139 250 / 0.55); }
+  70%, 100% { box-shadow: 0 0 0 14px rgb(167 139 250 / 0); }
+}
+@keyframes wi-tap-in { from { opacity: 0; transform: translateY(6px); } }
+@media (max-width: 719px) {
+  .wi-tap { font-size: 12px; padding: 7px 11px 7px 9px; top: 5%; }
+}
+@media (prefers-reduced-motion: reduce) { .wi-tap { animation: none; } }
