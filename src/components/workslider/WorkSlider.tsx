@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import '@fontsource-variable/oswald'
+import '@fontsource/yellowtail'
 import type { Website } from '../../data/types'
 import { useLang } from '../../i18n/lang'
 import { hasAsset, img } from '../../lib/img'
@@ -21,7 +22,6 @@ import './workslider.css'
 
 const EASE = [0.76, 0, 0.24, 1] as const
 const OUT = [0.22, 1, 0.36, 1] as const
-const D = 0.95
 const AUTOPLAY_S = 6.5
 const ROW = 5
 
@@ -63,6 +63,8 @@ export function WorkSlider({ sites, total, hero, limit = 8 }: { sites: Website[]
 
   const stageRef = useRef<HTMLDivElement>(null)
   const [geo, setGeo] = useState<Geo | null>(null)
+  // founder 22 Dec: phones felt "disturbing", so a quicker grow there
+  const D = geo?.phone ? 0.7 : 0.95
   useLayoutEffect(() => {
     const el = stageRef.current
     if (!el) return
@@ -181,8 +183,8 @@ export function WorkSlider({ sites, total, hero, limit = 8 }: { sites: Website[]
   // follow the scroll: one card at a time; a far jump forward grows straight from that card's slot
   useEffect(() => {
     if (!pin || busy || scrollIdx === active) return
-    if (scrollIdx > active) go(1, Math.min(ROW - 1, scrollIdx - active - 1))
-    else go(-1)
+    // founder 22 Dec: never jump two cards at once; walk one card per step until the scroll position is reached
+    go(scrollIdx > active ? 1 : -1)
   }, [pin, busy, scrollIdx, active, go])
   const scrollToCard = (i: number) => {
     const el = pinRef.current
@@ -267,11 +269,9 @@ export function WorkSlider({ sites, total, hero, limit = 8 }: { sites: Website[]
         </div>
       ) : (
         <div className="container-x">
-          <Reveal className="mb-8 flex flex-col gap-4 sm:mb-12 lg:flex-row lg:items-end lg:justify-between">
-            <h2 id="work" className="space-h2 ws-h2">
-              {t('home.workTitle')}
-            </h2>
-            <p className="ws-sub max-w-[40ch] text-[15px] leading-relaxed">{t('home.workSub')}</p>
+          <Reveal className="mb-6 sm:mb-10">
+            <h2 id="work" className="sr-only">{t('home.workTitle')}</h2>
+            <WorkTitle shots={WT_ART} />
           </Reveal>
         </div>
       )}
@@ -312,6 +312,9 @@ export function WorkSlider({ sites, total, hero, limit = 8 }: { sites: Website[]
               ))}
             </div>
             <span className="ws-scrim" aria-hidden />
+            {/* founder 22 Dec: soft smoke instead of a hard edge where the stage meets the page */}
+            <span className="ws-smoke ws-smoke--top" aria-hidden><i /></span>
+            <span className="ws-smoke ws-smoke--bot" aria-hidden><i /></span>
 
             {/* stage top bar */}
             <div className="ws-top">
@@ -468,6 +471,32 @@ export function WorkSlider({ sites, total, hero, limit = 8 }: { sites: Website[]
         </div>
       )}
     </section>
+  )
+}
+
+/** "Websites we built" title in the founder's "CREATIVE studio" reference: huge condensed WEBSITES, every letter
+ *  filled with one art panel, thin offset outline copies behind and over it, "we built" in a brush script. */
+// founder 22 Dec: the letters hold made-for-this art (one ChatGPT image, 8 panels), never our clients' sites
+const WT_ART = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `/wt/${i}.webp`)
+
+function WorkTitle({ shots }: { shots: string[] }) {
+  const word = 'WEBSITES'
+  return (
+    <div className="wt" aria-hidden data-testid="work-title">
+      <span className="wt-word wt-ghost wt-ghost--warm">{word}</span>
+      <span className="wt-word wt-fill">
+        {word.split('').map((ch, i) => (
+          <span key={i} className="wt-l" style={shots.length ? { backgroundImage: `url(${shots[i % shots.length]})` } : undefined}>
+            {ch}
+          </span>
+        ))}
+      </span>
+      <span className="wt-word wt-ghost wt-ghost--cool">{word}</span>
+      <span className="wt-script wt-script--b">we built</span>
+      <svg className="wt-scribble" viewBox="0 0 90 60" fill="none">
+        <path d="M6 56 L58 4 M22 58 L84 6 M40 58 L88 22 M60 58 L74 44" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    </div>
   )
 }
 
