@@ -1,5 +1,5 @@
 /* "Websites we built" scroll hero: a tall block with a sticky full-screen stage.
-   The clip's own dark purple room melts into the page on every side (smoky mask, no box). */
+   Frames are transparent (only the man, laptop and letters), drawn on a canvas over the page background. */
 .wi-pin {
   position: relative;
   height: 330svh;
@@ -13,31 +13,25 @@
   place-items: center;
   contain: paint;
 }
+/* the cut-out presenter + letters sit straight on the page background: no box, no room */
 .wi-frame {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform: scale(var(--wi-scale, 1.045));
-  transform-origin: 50% 62%;
+  position: absolute;
+  top: calc(64px + 2svh); /* below the top bar, so his head is never under it */
+  bottom: calc(var(--tabbar-h, 0px) + 9svh); /* room for the Scroll hint */
+  left: 5vw;
+  right: 5vw;
+  transform: scale(var(--wi-scale, 1.03));
+  transform-origin: 50% 64%;
   opacity: var(--wi-fade, 1);
   will-change: transform, opacity;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 14%, #000 82%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 14%, #000 82%, transparent 100%);
-  mask-composite: intersect;
 }
-.wi-canvas,
-.wi-hi {
+.wi-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: cover;
-  background: rgb(5 5 8);
 }
-.wi-hi { transition: opacity 0.45s ease; }
-.wi-stage[data-drawn='1'] .wi-hi.is-gone { opacity: 0; pointer-events: none; }
 
 .wi-ctrls {
   position: absolute;
@@ -68,8 +62,6 @@
 .wi-btn:hover { background: rgb(76 77 172 / 0.7); border-color: rgb(162 163 233 / 0.8); }
 .wi-btn:active { transform: scale(0.96); }
 .wi-btn:focus-visible { outline: 2px solid #a2a3e9; outline-offset: 3px; }
-.wi-btn--hint { animation: wi-pulse 2.2s ease-in-out infinite; }
-@keyframes wi-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(133 135 227 / 0.45); } 50% { box-shadow: 0 0 0 10px rgb(133 135 227 / 0); } }
 
 .wi-scroll {
   display: inline-flex;
@@ -86,22 +78,15 @@
 @keyframes wi-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 .wi-stage[data-top='0'] .wi-scroll { opacity: 0; }
 
-/* phones: the 4:3 cut of the same clip, full width, a shorter scroll run */
+/* phones: the figure full width, centred a little above the middle; a shorter scroll run */
 @media (max-width: 719px) {
   .wi-pin { height: 270svh; }
-  .wi-frame {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 4 / 3;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 12%, #000 84%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 12%, #000 84%, transparent 100%);
-  }
+  .wi-frame { left: 6px; right: 6px; top: 50%; bottom: auto; height: auto; aspect-ratio: var(--wi-aspect, 1.5); translate: 0 -56%; }
   .wi-btn { height: 38px; padding: 0 14px; font-size: 12.5px; }
 }
 
 /* reduced motion: one still with a Play button, no pinned scroll */
 .wi-static { position: relative; width: min(100%, 1180px); margin: 0 auto 24px; aspect-ratio: 16 / 9; }
-.wi-static-video { width: 100%; height: 100%; object-fit: cover; display: block; background: rgb(5 5 8); }
 .wi-static-btn { position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%); }
-@media (max-width: 719px) { .wi-static { aspect-ratio: 4 / 3; } }
-@media (prefers-reduced-motion: reduce) { .wi-btn--hint, .wi-scroll svg { animation: none; } }
+@media (max-width: 719px) { .wi-static { aspect-ratio: 1.5; } }
+@media (prefers-reduced-motion: reduce) { .wi-scroll svg { animation: none; } }
