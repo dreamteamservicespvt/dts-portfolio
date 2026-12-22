@@ -3,7 +3,8 @@ import { motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ClientTile, SocialClientCard, TestimonialCard, bySocialStrength, useTestimonials } from '../components/Clients'
-import { PageHero } from '../components/PageHero'
+import { Logo } from '../components/Media'
+import { SocialStory } from '../components/socialstory/SocialStory'
 import { ShareButton } from '../components/Share'
 import { Reveal, SectionHead, WaButton, useSpotlight } from '../components/ui'
 import { useContent } from '../data/content'
@@ -47,52 +48,84 @@ export default function Social() {
   const sel = pkgs.find((p) => p.id === pkg) ?? pkgs.find((p) => p.best) ?? pkgs[0]
   if (pkg && !pkgs.some((p) => p.id === pkg)) return <NotFound />
   return (
-    <>
-      <PageHero service="social" title={t('social.title')} sub={t('social.sub')} share={{ path: '/social', title: 'Social Media Management – Dream Team Services', price: `from ${inr(Math.min(...pkgs.map((p) => p.price)))} / month` }} />
+    <div className="sx-page">
+      <SocialStory clients={c.clients.length} pages={c.clients.filter((x) => x.services.includes('social')).length} />
 
-      <section className="container-x" aria-label={t('social.pick')}>
-        {wide ? (
-          <ul className="grid grid-cols-4 gap-4 xl:gap-5">
-            {pkgs.map((p, i) => (
-              <Reveal as="li" key={p.id} delay={i * 0.05} className="h-full">
-                <PackageCard p={p} focus={p.id === pkg} />
-              </Reveal>
-            ))}
-          </ul>
-        ) : (
-          <div className="mx-auto max-w-[560px]">
-            <p className="eyebrow mb-3 text-center">{t('social.pick')}</p>
-            <div role="radiogroup" aria-label={t('social.pick')} className="grid grid-cols-4 gap-1 rounded-[22px] bg-surface-2 p-1 hairline">
-              {pkgs.map((p) => {
-                const on = p.id === sel.id
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => nav(`/social/${p.id}`, { replace: true, state: { ui: true } })}
-                    className={`relative flex min-h-[64px] flex-col items-center justify-center rounded-[18px] px-1 text-center transition-colors ${on ? 'text-ink' : 'text-ink-3'}`}
-                    data-testid={`pick-${p.id}`}
-                  >
-                    {on && <motion.span layoutId="social-pick" className="absolute inset-0 rounded-[18px] bg-surface shadow-card" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-                    <PickLabel p={p} />
-                  </button>
-                )
-              })}
-            </div>
-            <div className="mt-4">
-              <PackageCard p={sel} focus={sel.id === pkg} />
-            </div>
+      <section className="container-x pt-24 sm:pt-28" aria-labelledby="sx-plans">
+        <div className="sx-diff">
+          <span className="sx-badge" aria-hidden>
+            <Logo variant="mark" alt="" />
+          </span>
+          <p className="sx-diff-k">{t('sx.more')}</p>
+          <h2 id="sx-plans" className="sx-diff-h">
+            {t('sx.diff')}
+          </h2>
+          <div className="sx-diff-s flex flex-col items-center gap-4">
+            <p>{t('social.pick')}</p>
+            <ShareButton
+              item={{
+                path: '/social',
+                title: 'Social Media Management – Dream Team Services',
+                price: `from ${inr(Math.min(...pkgs.map((p) => p.price)))} / month`,
+              }}
+            />
           </div>
-        )}
+          {wide ? (
+            <ul className="grid grid-cols-4 gap-4 xl:gap-5">
+              {pkgs.map((p, i) => (
+                <Reveal as="li" key={p.id} delay={i * 0.05} className="h-full">
+                  <PackageCard p={p} focus={p.id === pkg} />
+                </Reveal>
+              ))}
+            </ul>
+          ) : (
+            <div className="mx-auto max-w-[560px]">
+              <div role="radiogroup" aria-label={t('social.pick')} className="grid grid-cols-4 gap-1 rounded-[22px] bg-surface-2 p-1 hairline">
+                {pkgs.map((p) => {
+                  const on = p.id === sel.id
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() =>
+                        nav(`/social/${p.id}`, {
+                          replace: true,
+                          state: { ui: true },
+                        })
+                      }
+                      className={`relative flex min-h-[64px] flex-col items-center justify-center rounded-[18px] px-1 text-center transition-colors ${on ? 'text-ink' : 'text-ink-3'}`}
+                      data-testid={`pick-${p.id}`}
+                    >
+                      {on && (
+                        <motion.span
+                          layoutId="social-pick"
+                          className="absolute inset-0 rounded-[18px] bg-surface shadow-card"
+                          transition={{
+                            type: 'spring',
+                            stiffness: 500,
+                            damping: 38,
+                          }}
+                        />
+                      )}
+                      <PickLabel p={p} />
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-4">
+                <PackageCard p={sel} focus={sel.id === pkg} />
+              </div>
+            </div>
+          )}
+          {!wide && <Compare pkgs={pkgs} sel={sel.id} />}
+        </div>
       </section>
-
-      {!wide && <Compare pkgs={pkgs} sel={sel.id} />}
 
       <Reviews />
       <Accounts clients={c.clients} />
-    </>
+    </div>
   )
 }
 
@@ -112,19 +145,39 @@ function PackageCard({ p, focus }: { p: SocialPackage; focus: boolean }) {
   const items = lang === 'te' && p.items_te?.length ? p.items_te : p.items
   const best = !!p.best
   return (
-    <article id={`pkg-${p.id}`} className={`relative flex h-full flex-col overflow-hidden rounded-[30px] p-6 ${best ? 'bg-[#0b0b10] text-white shadow-lift ring-2 ring-[rgb(var(--accent))]' : 'card'} ${focus ? 'spotlight' : ''}`} data-testid={`social-${p.id}`}>
-      {best && <div aria-hidden className="absolute -right-32 -top-36 h-96 w-96 rounded-full opacity-60" style={{ background: 'radial-gradient(closest-side, #5b6cf5, rgb(18 181 208 / 0.35) 60%, transparent)' }} />}
+    <article
+      id={`pkg-${p.id}`}
+      className={`relative flex h-full flex-col overflow-hidden rounded-[30px] p-6 ${best ? 'sx-best text-white' : 'card'} ${focus ? 'spotlight' : ''}`}
+      data-testid={`social-${p.id}`}
+    >
+      {best && (
+        <div
+          aria-hidden
+          className="absolute -right-32 -top-36 h-96 w-96 rounded-full opacity-50"
+          style={{
+            background: 'radial-gradient(closest-side, rgb(245 197 24 / 0.55), rgb(197 27 37 / 0.25) 60%, transparent)',
+          }}
+        />
+      )}
       <div className="relative flex min-h-[32px] items-center justify-between gap-2">
-        <h2 className="text-[24px] font-bold tracking-[-0.02em]">{tr(p, 'name')}</h2>
-        <ShareButton item={{ path: `/social/${p.id}`, title: `${p.name} Social Media Package`, price: `${inr(p.price)} / month` }} variant="icon" className={`shrink-0 ${best ? '!bg-white/15 !text-white' : ''}`} />
+        <h3 className="sx-price text-[30px] uppercase leading-none">{tr(p, 'name')}</h3>
+        <ShareButton
+          item={{
+            path: `/social/${p.id}`,
+            title: `${p.name} Social Media Package`,
+            price: `${inr(p.price)} / month`,
+          }}
+          variant="icon"
+          className={`shrink-0 ${best ? '!bg-white/15 !text-white' : ''}`}
+        />
       </div>
       {best && (
-        <span className="badge bg-grad relative mt-1 self-start text-white">
+        <span className="badge sx-best-badge relative mt-1 self-start">
           <Star size={14} fill="currentColor" /> {t('badge.best')}
         </span>
       )}
       <p className="relative mt-4 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-[42px] font-bold leading-none tabular-nums tracking-[-0.04em]">{inr(p.price)}</span>
+        <span className="sx-price text-[52px] leading-none tabular-nums">{inr(p.price)}</span>
         <span className={`text-[16px] font-semibold ${best ? 'text-white/70' : 'text-ink-3'}`}>{t('price.perMonth')}</span>
       </p>
       {best && p.badge && <p className="relative mt-2 text-[14px] font-medium text-white/75">{tr(p, 'badge')}</p>}
@@ -167,8 +220,8 @@ function Compare({ pkgs, sel }: { pkgs: SocialPackage[]; sel: string }) {
   const cols = `minmax(0,1.15fr) repeat(${pkgs.length}, minmax(0,1fr))`
   const on = (id: string) => (id === sel ? 'bg-[rgb(var(--accent)/0.1)] text-accent-ink' : '')
   return (
-    <section className="container-x pt-10" aria-labelledby="cmp">
-      <Reveal className="card mx-auto max-w-[560px] overflow-hidden p-2 sm:p-3">
+    <section aria-labelledby="cmp">
+      <Reveal className="card mx-auto mt-4 max-w-[560px] overflow-hidden p-2 sm:p-3">
         <h2 id="cmp" className="px-3 pb-2 pt-3 text-[20px] font-bold tracking-[-0.02em]">
           {t('social.compare')}
         </h2>
@@ -179,7 +232,16 @@ function Compare({ pkgs, sel }: { pkgs: SocialPackage[]; sel: string }) {
             </span>
             {pkgs.map((p) => (
               <span role="columnheader" key={p.id} className={`rounded-t-[16px] ${on(p.id)}`}>
-                <button type="button" onClick={() => nav(`/social/${p.id}`, { replace: true, state: { ui: true } })} className="press flex min-h-[56px] w-full flex-col items-center justify-end px-0.5 pb-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    nav(`/social/${p.id}`, {
+                      replace: true,
+                      state: { ui: true },
+                    })
+                  }
+                  className="press flex min-h-[56px] w-full flex-col items-center justify-end px-0.5 pb-2 pt-2"
+                >
                   <span className="text-[13px] font-bold leading-tight">{tr(p, 'name')}</span>
                   <span className="mt-0.5 text-[12px] font-semibold tabular-nums text-ink-2">{inr(p.price)}</span>
                 </button>

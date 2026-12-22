@@ -84,7 +84,7 @@ export function TopBar() {
     const on = () => {
       const y = window.scrollY
       // phones on Home / Ads: the bar stays see-through over the hero, glass only after it
-      const heroPage = window.location.pathname === '/' || window.location.pathname.startsWith('/ads')
+      const heroPage = window.location.pathname === '/' || window.location.pathname.startsWith('/ads') || window.location.pathname.startsWith('/social')
       const phone = window.matchMedia('(max-width: 767px)').matches
       setScrolled(y > (heroPage && phone ? window.innerHeight * 0.85 : 8))
       const d = y - last
@@ -152,7 +152,7 @@ export function FloatingActions() {
     // The /ads price gallery has its own WhatsApp button: hide the floating pair while it fills the screen
     const on = () => {
       // also the home "Websites we built" full-screen slider (its corner holds the slide number)
-      const covered = ['prices', 'work-stage', 'sector-pin', 'ad-stage'].some((id) => {
+      const covered = ['prices', 'work-stage', 'sector-pin', 'ad-stage', 'sx-stage'].some((id) => {
         const r = document.getElementById(id)?.getBoundingClientRect()
         return !!r && r.top < innerHeight * 0.55 && r.bottom > innerHeight * 0.45
       })
