@@ -342,7 +342,8 @@ export class DeckGL {
     const asp = this.o.aspect ?? 0.75
     if (phone) h = Math.min(h, (this.W * 0.54) / asp)
     const w = h * asp
-    const space = this.mode === 'fold' ? w * (phone ? 1.08 : 1.12) : w * (phone ? 1.22 : 1.6)
+    // founder 23 Dec: phones = cards a bit closer (was 1.08)
+    const space = this.mode === 'fold' ? w * (phone ? 0.92 : 1.12) : w * (phone ? 1.22 : 1.6)
     return { w, h, space }
   }
 
