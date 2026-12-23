@@ -11,10 +11,10 @@ export interface Screen {
 export const SCREENS: Screen[] = [
   { id: 'school-1', slug: 'school', en: 'Attendance', te: 'హాజరు' },
   { id: 'school-2', slug: 'school', en: 'Fees', te: 'ఫీజులు' },
-  { id: 'school-3', slug: 'school', en: 'Report cards', te: 'రిపోర్ట్ కార్డులు' },
-  { id: 'gym-1', slug: 'gym', en: 'Members', te: 'సభ్యులు' },
-  { id: 'gym-2', slug: 'gym', en: 'GST bills', te: 'GST బిల్లులు' },
-  { id: 'gym-3', slug: 'gym', en: 'Fingerprint attendance', te: 'ఫింగర్‌ప్రింట్ హాజరు' },
+  { id: 'school-3', slug: 'school', en: 'Messages', te: 'మెసేజ్‌లు' },
+  { id: 'gym-1', slug: 'gym', en: 'Dashboard', te: 'డాష్‌బోర్డ్' },
+  { id: 'gym-2', slug: 'gym', en: 'Members', te: 'సభ్యులు' },
+  { id: 'gym-3', slug: 'gym', en: 'Bills', te: 'బిల్లులు' },
 ]
 export const cardSrc = (s: Screen) => s.img ?? `/software/cards/${s.id}.webp`
 export const cardSrcSet = (s: Screen) => `/software/cards/${s.id}-400.webp 400w, /software/cards/${s.id}.webp 780w`
