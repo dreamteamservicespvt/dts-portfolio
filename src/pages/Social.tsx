@@ -51,8 +51,8 @@ export default function Social() {
   const pkgs = c.socialPackages
   const best = pkgs.find((p) => p.best) ?? pkgs[0]
   // founder 23 Dec: phones = the picker walks Starter -> Plus -> Pro -> Ultra Pro by itself while it is on screen;
-  // one step every 2 s (founder 23 Dec: "2 seconds ki oka sari change avvali"); the first touch / press / click on the
-  // picker stops it for good ("stop chesthey agaali"). No URL change while it walks. Reduced motion = stays on the best value.
+  // one step every 2 s (founder 23 Dec: "2 seconds ki oka sari change avvali"); a TAP on the picker
+  // stops it for good (a scroll that starts on it must not: founder's phone video showed it stuck on Plus) ("stop chesthey agaali"). No URL change while it walks. Reduced motion = stays on the best value.
   const reduceMotion = useRef(typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches).current
   const [autoI, setAutoI] = useState(() => (reduceMotion ? Math.max(0, pkgs.indexOf(best)) : 0))
   const [held, setHeld] = useState(false)
@@ -109,7 +109,7 @@ export default function Social() {
               ))}
             </ul>
           ) : (
-            <div ref={pickBox} className="mx-auto max-w-[560px]" onPointerDown={() => setHeld(true)} onClick={() => setHeld(true)}>
+            <div ref={pickBox} className="mx-auto max-w-[560px]" onClick={() => setHeld(true)}>
               <div role="radiogroup" aria-label={t('social.pick')} className="grid grid-cols-4 gap-1 rounded-[22px] bg-surface-2 p-1 hairline">
                 {pkgs.map((p) => {
                   const on = p.id === sel.id

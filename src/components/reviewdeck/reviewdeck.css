@@ -12,7 +12,9 @@
   background: rgb(255 255 255 / 0.85); color: #121214; font-size: 24px; line-height: 1; box-shadow: 0 6px 18px rgb(20 16 40 / 0.12);
 }
 @media (max-width: 699px) {
-  .rd-stage { height: clamp(540px, 76svh, 640px); }
+  /* founder's phone video 23 Dec: the caption under the review ('see what we did') was cut off: taller stage, and the
+     caption may hang below it (sides still clipped) */
+  .rd-stage { height: clamp(620px, 86svh, 720px); overflow: visible; overflow-x: clip; }
 }
 /* founder 23 Dec: 'Client reviews' title = bold retro script like his 'Creative' image: white letters, thick black outline, black 3D drop + soft grey shadow */
 .rd-script {

@@ -61,7 +61,8 @@ function geometry(W: number, H: number, ctaB = 0) {
   const hero = phone ? fan(W * 0.52, ctaB ? Math.max(H * 0.6, ctaB + 14 + ch * 0.62) : H * 0.73, 1) : fan(Math.max(ch * 0.72 + 16, W * 0.5 - 4 - ch * 0.58), H * 0.6, 1)
   const strat = fan(W * 0.5, phone ? H * 0.76 : H * 0.9, phone ? 0.92 : 0.62)
   const ringD = phone ? Math.min(W * 0.96, H * 0.6) : Math.min(H * 0.82, W * 0.56)
-  const hr = ringD * 0.31
+  // founder's phone video 23 Dec: phones = smaller ring cards, so the hole clears 'DTS 2,096+' while the ring turns
+  const hr = ringD * (phone ? 0.27 : 0.31)
   return {
     phone,
     cw,
@@ -72,7 +73,7 @@ function geometry(W: number, H: number, ctaB = 0) {
     ringD,
     rs: hr / ch,
     R: ringD / 2 - hr / 2,
-    rc: { x: W / 2, y: H * (phone ? 0.56 : 0.56) },
+    rc: { x: W / 2, y: H * (phone ? 0.52 : 0.56) },
   }
 }
 type Geo = ReturnType<typeof geometry>

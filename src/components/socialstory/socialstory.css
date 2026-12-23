@@ -133,7 +133,9 @@
 
 /* ---------- phones ---------- */
 @media (max-width: 899px) {
-  .sx-pin { height: 330vh; height: 330svh; }
+  /* founder's phone video 23 Dec: the ring stayed ~13 s of scrolling with nothing new: shorter run; ring centred */
+  .sx-pin { height: 285vh; height: 285svh; }
+  .sx-centre { top: 52%; }
   .sx-stats { display: none; }
   .sx-copy { left: 0; right: 0; width: auto; top: calc(64px + 3svh); display: flex; flex-direction: column; align-items: center; text-align: center; }
   .sx-h1 { font-size: min(21vw, 10.6svh); }
