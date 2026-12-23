@@ -21,3 +21,7 @@ assets-raw/reference/
 
 # ad clips made by scripts/build-ad-clips.py (served from Cloudinary)
 assets-raw/adclips/
+
+# local test output + per-laptop Claude settings (not part of the site)
+/shots/
+/.claude/
