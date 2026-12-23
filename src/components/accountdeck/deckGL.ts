@@ -26,7 +26,7 @@ type Opts = {
   onMove?: (moving: boolean) => void
   /** how lively the dust flies (1 = accounts; reviews more) */
   drift?: number
-  /** 1 = side dust keeps the CARD SHAPE (founder 23 Dec late, ref frame: card-shaped clouds in the card's colours); 0 = loose cloud */
+  /** 1 = side cards break into a deep box of grains like the ref reel 'Dust' (reviews); 0 = loose cloud */
   keep?: number
 }
 
@@ -116,18 +116,22 @@ varying float vOn;
 varying float vFade;
 void main() {
   vec2 p = (aUv - 0.5) * uSize;
-  float tp = clamp(uT * 1.75 - aR.x * 0.75, 0.0, 1.0);
+  // keep (reviews, ref reel 'Dust'): the card breaks up from its INNER edge outwards (half solid, half dust mid-move)
+  float side = uDir > 0.0 ? aUv.x : 1.0 - aUv.x;
+  float tp = mix(clamp(uT * 1.75 - aR.x * 0.75, 0.0, 1.0), clamp(uT * 1.9 - side * 0.6 - aR.x * 0.3, 0.0, 1.0), uKeep);
   tp = tp * tp * (3.0 - 2.0 * tp);
   // spread: most grains stay near their spot, a few fly far, so the cloud edge is soft and uneven
   vec3 r = aR.yzw - 0.5;
   float far = 0.55 + 1.6 * aR.x * aR.x * aR.x;
-  // keep (reviews): most grains hold the card's shape and only shimmer; ~7% drift off close to the card (clean, like the ref frame)
-  float fly = step(0.93, aR.x);
-  float hold = mix(1.0, mix(0.26, 0.55, fly), uKeep);
-  float calm = mix(1.0, mix(0.1, 0.6, fly), uKeep);
-  float lift = mix(1.0, fly, uKeep);
-  vec3 off = r * far * vec3(uSize.x * 0.42, uSize.y * 0.24, uSize.x * 0.55) * tp * hold;
-  off.x += uDir * tp * uSize.x * 0.12 * (aR.y + 0.15);
+  vec3 off = r * far * vec3(uSize.x * 0.42, uSize.y * 0.24, uSize.x * 0.55) * tp;
+  // keep (reviews, founder 23 Dec: 'video lo unnattu'): a deep BOX of the card's own grains, spread mostly toward the
+  // camera, so perspective opens the cloud outwards like the reel (straight inner edge, wider/taller outer side)
+  float dz = pow(aR.w, 1.3);
+  vec3 box = vec3(r.x * uSize.x * 0.07, r.y * uSize.y * 0.035, (dz * 1.05 - 0.08) * uSize.x) * tp;
+  off = mix(off, box, uKeep);
+  off.x += uDir * tp * uSize.x * 0.12 * (aR.y + 0.15) * (1.0 - 0.6 * uKeep);
+  float calm = mix(1.0, 0.14, uKeep);
+  float lift = 1.0 - uKeep;
   // living dust (founder 23 Dec: 'atu itu egirela'): a flowing wind field + each grain's own wobble
   float t = uTime;
   vec2 q = p / uSize.x;
@@ -145,8 +149,8 @@ void main() {
   gl_Position = uProj * vec4(vec3(p, 0.0) + off + uPos, 1.0);
   gl_PointSize = uPt;
   // keep: each grain samples a nearby spot, so the cloud shows the card's colour zones, not its text/photo details
-  vUv = clamp(aUv + (aR.yz - 0.5) * 0.14 * uKeep * tp, 0.0, 1.0);
-  vMix = tp * mix(0.12 + 0.5 * aR.z, 0.04 + 0.26 * aR.z, uKeep) * (0.8 + 0.2 * sin(t * 2.2 + aR.y * 40.0));
+  vUv = clamp(aUv + (aR.yz - 0.5) * 0.1 * uKeep * tp, 0.0, 1.0);
+  vMix = tp * mix(0.12 + 0.5 * aR.z, 0.22 + 0.4 * aR.z + 0.25 * dz, uKeep) * (0.8 + 0.2 * sin(t * 2.2 + aR.y * 40.0));
   vOn = step(0.001, tp);
 }`
 
