@@ -21,7 +21,11 @@ type Ad = {
   kind: string
   kindTe?: string
   poster: string
+  video?: string
 }
+
+/** Cloudinary: small, silent, auto-quality copy for the 8 ring cards (founder 23 Dec: videos, not posters). */
+const ringSrc = (u?: string) => (u && u.includes('/video/upload/') ? u.replace('/video/upload/', '/video/upload/q_auto,w_480,ac_none/') : u || '')
 type Pose = { x: number; y: number; r: number; s: number }
 
 const N = 8
@@ -121,6 +125,7 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
   const sides = useRef<HTMLDivElement>(null)
   const centre = useRef<HTMLDivElement>(null)
   const cards = useRef<(HTMLElement | null)[]>([])
+  const vids = useRef<(HTMLVideoElement | null)[]>([])
   const [geo, setGeo] = useState<Geo | null>(null)
   const list = useMemo(() => (ads as Ad[]).slice(0, N), [])
   const total = (cats as { total: number }).total
@@ -154,9 +159,23 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
     let last = performance.now()
     const born = last
     let live = true
+    // ring videos: load + play only once the ring forms, pause when it folds back or leaves the screen
+    let playing = false
+    const setPlay = (on: boolean) => {
+      if (on === playing) return
+      playing = on
+      vids.current.forEach((v) => {
+        if (!v) return
+        if (on) {
+          if (!v.src && v.dataset.src) v.src = v.dataset.src
+          v.play().catch(() => {})
+        } else v.pause()
+      })
+    }
     const io = new IntersectionObserver(([e]) => {
       live = e.isIntersecting
       if (live && !raf) raf = requestAnimationFrame(tick)
+      if (!live) setPlay(false)
     })
     io.observe(el)
     function tick(now: number) {
@@ -173,6 +192,7 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
       // founder 22 Dec: the cards came up too late; now they are all in within ~0.55 s
       const intro = reduce ? 1 : ease(clamp((now - born) / 650))
       if (b > 0.9 && !reduce) spin += dt * 7
+      setPlay(b > 0.6)
       const turn = spin + clamp((ps - 0.76) / 0.24) * 70
 
       if (panel.current) panel.current.style.transform = `translate3d(0, ${-(a * H + b * (g.drip + 8))}px, 0)`
@@ -217,6 +237,7 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
     return () => {
       io.disconnect()
       cancelAnimationFrame(raf)
+      setPlay(false)
     }
   }, [geo])
 
@@ -324,7 +345,17 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
         <div className="sx-cards" aria-hidden>
           {list.map((ad, k) => (
             <figure key={ad.slug} ref={(n) => void (cards.current[k] = n)} className="sx-card" style={{ zIndex: N - k }}>
-              <img src={ad.poster} alt="" loading={k < 4 ? 'eager' : 'lazy'} decoding="async" draggable={false} />
+              <video
+                ref={(n) => void (vids.current[k] = n)}
+                poster={ad.poster}
+                data-src={ringSrc(ad.video)}
+                muted
+                loop
+                playsInline
+                preload="none"
+                disablePictureInPicture
+                draggable={false}
+              />
               <figcaption>
                 <small>{lang === 'te' && ad.kindTe ? ad.kindTe : ad.kind}</small>
                 {ad.name}

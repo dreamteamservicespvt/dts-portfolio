@@ -71,10 +71,10 @@ export default function Social() {
             />
           </div>
           {wide ? (
-            <ul className="grid grid-cols-4 gap-4 xl:gap-5">
+            <ul className="mx-auto grid max-w-[760px] grid-cols-2 gap-4 xl:max-w-none xl:grid-cols-4 xl:gap-5">
               {pkgs.map((p, i) => (
                 <Reveal as="li" key={p.id} delay={i * 0.05} className="h-full">
-                  <PackageCard p={p} focus={p.id === pkg} />
+                  <PackageCard p={p} focus={p.id === pkg} n={i + 1} />
                 </Reveal>
               ))}
             </ul>
@@ -115,7 +115,7 @@ export default function Social() {
                 })}
               </div>
               <div className="mt-4">
-                <PackageCard p={sel} focus={sel.id === pkg} />
+                <PackageCard p={sel} focus={sel.id === pkg} n={pkgs.indexOf(sel) + 1} />
               </div>
             </div>
           )}
@@ -140,70 +140,75 @@ function PickLabel({ p }: { p: SocialPackage }) {
   )
 }
 
-function PackageCard({ p, focus }: { p: SocialPackage; focus: boolean }) {
+function PackageCard({ p, focus, n }: { p: SocialPackage; focus: boolean; n: number }) {
   const { t, tr, lang } = useLang()
   const items = lang === 'te' && p.items_te?.length ? p.items_te : p.items
   const best = !!p.best
+  const price = inr(p.price)
+  // light that follows the pointer over the card (desktop hover only, CSS ignores it on touch)
+  const onMove = (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
+    e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)
+  }
   return (
     <article
       id={`pkg-${p.id}`}
-      className={`relative flex h-full flex-col overflow-hidden rounded-[30px] p-6 ${best ? 'sx-best text-white' : 'card'} ${focus ? 'spotlight' : ''}`}
+      className={`sx-plan ${best ? 'is-best' : ''} ${focus ? 'spotlight' : ''}`}
       data-testid={`social-${p.id}`}
+      onPointerMove={onMove}
     >
-      {best && (
-        <div
-          aria-hidden
-          className="absolute -right-32 -top-36 h-96 w-96 rounded-full opacity-50"
-          style={{
-            background: 'radial-gradient(closest-side, rgb(245 197 24 / 0.55), rgb(197 27 37 / 0.25) 60%, transparent)',
-          }}
-        />
-      )}
-      <div className="relative flex min-h-[32px] items-center justify-between gap-2">
-        <h3 className="sx-price text-[30px] uppercase leading-none">{tr(p, 'name')}</h3>
+      <span className="sx-plan-glow" aria-hidden />
+      <div className="sx-plan-top">
+        <span className="sx-plan-no" aria-hidden>
+          {String(n).padStart(2, '0')}
+        </span>
+        <h3 className="sx-plan-name">{tr(p, 'name')}</h3>
         <ShareButton
           item={{
             path: `/social/${p.id}`,
             title: `${p.name} Social Media Package`,
-            price: `${inr(p.price)} / month`,
+            price: `${price} / month`,
           }}
           variant="icon"
-          className={`shrink-0 ${best ? '!bg-white/15 !text-white' : ''}`}
+          className="sx-plan-share shrink-0 !bg-white/10 !text-white"
         />
       </div>
       {best && (
-        <span className="badge sx-best-badge relative mt-1 self-start">
-          <Star size={14} fill="currentColor" /> {t('badge.best')}
+        <span className="sx-plan-badge">
+          <Star size={13} fill="currentColor" aria-hidden /> {t('badge.best')}
         </span>
       )}
-      <p className="relative mt-4 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="sx-price text-[52px] leading-none tabular-nums">{inr(p.price)}</span>
-        <span className={`text-[16px] font-semibold ${best ? 'text-white/70' : 'text-ink-3'}`}>{t('price.perMonth')}</span>
+      <p className="sx-plan-price">
+        <span className="sx-plan-cur">{price.slice(0, 1)}</span>
+        <span className="sx-plan-num">{price.slice(1)}</span>
+        <span className="sx-plan-per">{t('price.perMonth')}</span>
       </p>
-      {best && p.badge && <p className="relative mt-2 text-[14px] font-medium text-white/75">{tr(p, 'badge')}</p>}
-      <p className={`relative mt-5 text-[13px] font-semibold uppercase tracking-[0.08em] ${best ? 'text-white/60' : 'text-ink-3'}`}>{t('social.includes')}</p>
-      <ul className="relative mt-3 grid gap-2.5">
+      {best && p.badge && <p className="sx-plan-tag">{tr(p, 'badge')}</p>}
+      <hr className="sx-plan-rule" />
+      <p className="sx-plan-k">{t('social.includes')}</p>
+      <ul className="sx-plan-list">
         {items.map((it, i) => {
           const m = split(it)
           const Icon = ICONS[Math.min(i, ICONS.length - 1)]
           return (
-            <li key={it} className="flex items-center gap-3">
-              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[12px] ${best ? 'bg-white/10' : 'bg-surface-2'}`}>
-                <Icon size={19} aria-hidden />
+            <li key={it}>
+              <span className="sx-plan-ic">
+                <Icon size={17} aria-hidden />
               </span>
               {m ? (
-                <span className="text-[17px] font-medium">
-                  <span className="text-[22px] font-bold tabular-nums">{m[0]}</span> {m[1]}
+                <span className="sx-plan-li">
+                  <b>{m[0]}</b> {m[1]}
                 </span>
               ) : (
-                <span className="text-[15px] font-medium leading-snug">{it}</span>
+                <span className="sx-plan-li is-text">{it}</span>
               )}
             </li>
           )
         })}
       </ul>
-      <div className="relative mt-auto pt-7">
-        <WaButton className="w-full" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want the ${p.name} social media package (${inr(p.price)}/month).`} />
+      <div className="sx-plan-foot">
+        <WaButton className="sx-plan-cta w-full" label={t('cta.bookThis')} text={`Hi Dream Team Services, I want the ${p.name} social media package (${price}/month).`} />
       </div>
     </article>
   )

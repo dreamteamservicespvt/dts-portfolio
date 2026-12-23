@@ -64,9 +64,6 @@ function Shell() {
   return (
     <>
       {!admin && <Intro />}
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-full focus:bg-surface focus:px-5 focus:py-3 focus:shadow-lift">
-        Skip to content
-      </a>
       <TopBar />
       <ScrollTop />
       <main id="main" className="min-h-[70vh]">

@@ -120,7 +120,7 @@
   box-shadow: -18px 34px 60px -18px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.12);
   transform: translate3d(-200vw, 0, 0); will-change: transform; backface-visibility: hidden;
 }
-.sx-card img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--cw, 300px) * 0.06); background: #ddd; }
+.sx-card img, .sx-card video { display: block; pointer-events: none; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--cw, 300px) * 0.06); background: #ddd; }
 .sx-card figcaption {
   position: absolute; left: calc(var(--cw, 300px) * 0.09); right: calc(var(--cw, 300px) * 0.09); bottom: calc(var(--cw, 300px) * 0.08);
   font-family: var(--sx-head); font-weight: 800; font-size: calc(var(--cw, 300px) * 0.075); line-height: 1; color: #fff;
@@ -166,13 +166,72 @@
 .sx-diff .card { color: rgb(var(--ink)); }
 .sx-diff .eyebrow { color: rgb(241 237 255 / 0.7); }
 .sx-price { font-family: var(--sx-head); font-weight: 800; letter-spacing: -0.01em; }
-.sx-best { background: #120d24 !important; color: var(--sx-cream) !important; box-shadow: inset 0 0 0 2px var(--sx-yellow), 0 30px 60px -30px rgb(0 0 0 / 0.6) !important; }
-.sx-best-badge { background: var(--sx-yellow) !important; color: var(--sx-green-d) !important; }
+/* plan cards (founder 23 Dec: "10000 dollars website, price cards super undaali"): dark glass on the violet panel,
+   hairline light edge, pointer-following light, big gradient numerals, the best plan wears a turning gold-violet border */
+@property --sx-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.sx-plan {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; height: 100%; overflow: hidden;
+  padding: 26px 24px 24px; border-radius: 28px; color: var(--sx-cream);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.015) 46%), #16112d;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.14), 0 30px 60px -34px rgb(0 0 0 / 0.75);
+  transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.55s;
+}
+.sx-plan-glow {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 0.4s;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgb(143 145 230 / 0.2), transparent 62%);
+}
+@media (hover: hover) {
+  .sx-plan:hover { transform: translateY(-6px); box-shadow: inset 0 0 0 1px rgb(143 145 230 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.18), 0 44px 80px -34px rgb(92 70 180 / 0.6); }
+  .sx-plan:hover .sx-plan-glow { opacity: 1; }
+}
+.sx-plan-top { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.sx-plan-no { font-family: var(--sx-body); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: rgb(241 237 255 / 0.4); }
+.sx-plan-name { flex: 1; margin: 0; font-family: var(--sx-head); font-weight: 800; text-transform: uppercase; font-size: 26px; line-height: 1; letter-spacing: 0.01em; color: #fff; }
+.sx-plan-badge {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-top: 14px; padding: 0 12px; border-radius: 999px;
+  font-family: var(--sx-body); font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #1a1433;
+  background: linear-gradient(135deg, #ffe58a, #f5c518 55%, #e2a50c); box-shadow: 0 8px 22px -8px rgb(245 197 24 / 0.7);
+}
+.sx-plan-price { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 6px; margin: 22px 0 0; }
+.sx-plan-cur { align-self: flex-start; margin: 4px 3px 0 0; font-family: var(--sx-head); font-weight: 800; font-size: 26px; line-height: 1; color: rgb(241 237 255 / 0.65); }
+.sx-plan-num {
+  font-family: var(--sx-head); font-weight: 800; font-size: clamp(44px, 3.5vw, 58px); line-height: 0.9; letter-spacing: -0.005em; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 30%, #c9c5f3); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.sx-plan-per { white-space: nowrap; margin-left: 8px; font-size: 14px; font-weight: 600; color: rgb(241 237 255 / 0.55); }
+.sx-plan-tag { margin: 10px 0 0; font-size: 14px; line-height: 1.4; font-weight: 500; color: rgb(241 237 255 / 0.72); }
+.sx-plan-rule { height: 1px; margin: 22px 0 18px; border: 0; background: linear-gradient(90deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.04)); }
+.sx-plan-k { margin: 0 0 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: rgb(241 237 255 / 0.45); }
+.sx-plan-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.sx-plan-list li { display: flex; align-items: center; gap: 12px; }
+.sx-plan-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 999px; color: #c9cbff; background: rgb(143 145 230 / 0.12); box-shadow: inset 0 0 0 1px rgb(143 145 230 / 0.26); }
+.sx-plan-li { font-size: 15px; font-weight: 500; line-height: 1.3; color: rgb(241 237 255 / 0.86); }
+.sx-plan-li b { margin-right: 2px; font-family: var(--sx-head); font-weight: 800; font-size: 22px; color: #fff; font-variant-numeric: tabular-nums; }
+.sx-plan-li.is-text { font-size: 14px; color: rgb(241 237 255 / 0.72); }
+.sx-plan-foot { margin-top: auto; padding-top: 26px; }
+.sx-plan .sx-plan-cta { min-height: 52px; border-radius: 999px; background: rgb(255 255 255 / 0.08); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); transition: background 0.3s, box-shadow 0.3s, transform 0.2s; }
+.sx-plan .sx-plan-cta:hover { background: #25d366; color: #0b2a17; box-shadow: none; }
+.sx-plan .sx-plan-cta { gap: 8px; padding-inline: 14px; }
+.sx-plan .sx-plan-cta svg { flex: none; }
+/* the best plan */
+.sx-plan.is-best {
+  background: radial-gradient(120% 60% at 50% 0%, rgb(245 197 24 / 0.17), transparent 62%), linear-gradient(180deg, #241b4a, #130e29);
+  box-shadow: 0 44px 90px -34px rgb(245 197 24 / 0.38), 0 30px 60px -30px rgb(0 0 0 / 0.75);
+}
+.sx-plan.is-best::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--sx-ang), #f5c518, #8f91e6 25%, #ff4f5e 50%, #8f91e6 75%, #f5c518);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: sx-ang 6s linear infinite;
+}
+@keyframes sx-ang { to { --sx-ang: 360deg; } }
+.sx-plan.is-best .sx-plan-cta { background: linear-gradient(135deg, #ffe58a, #f5c518 55%, #e2a50c); color: #1a1433; box-shadow: 0 12px 28px -12px rgb(245 197 24 / 0.75); }
+.sx-plan.is-best .sx-plan-cta:hover { filter: brightness(1.06); }
 .sx-diff [role='radiogroup'] { background: rgb(0 0 0 / 0.22); box-shadow: none; }
 .sx-diff [role='radiogroup'] [aria-checked='false'] { color: rgb(241 237 255 / 0.7); }
 
 @media (prefers-reduced-motion: reduce) {
-  .sx-l > span, .sx-darts, .sx-sub, .sx-cta { animation: none; }
+  .sx-l > span, .sx-darts, .sx-sub, .sx-cta, .sx-plan.is-best::before { animation: none; }
 }
 
 /* top bar glass turns green on this page (the bar lives outside .sx-page) */
