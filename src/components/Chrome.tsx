@@ -160,7 +160,7 @@ export function FloatingActions() {
     // The /ads price gallery has its own WhatsApp button: hide the floating pair while it fills the screen
     const on = () => {
       // also the home "Websites we built" full-screen slider (its corner holds the slide number)
-      const covered = ['prices', 'work-stage', 'sector-pin', 'ad-stage', 'sx-stage', 'vh-stage'].some((id) => {
+      const covered = ['prices', 'work-stage', 'sector-pin', 'ad-stage', 'sx-stage', 'ag-stage'].some((id) => {
         const r = document.getElementById(id)?.getBoundingClientRect()
         return !!r && r.top < innerHeight * 0.55 && r.bottom > innerHeight * 0.45
       })
@@ -171,10 +171,12 @@ export function FloatingActions() {
     const late = setTimeout(on, 400) // the page's stage renders after this bar: look again once it is there
     window.addEventListener('scroll', on, { passive: true })
     window.addEventListener('resize', on)
+    window.addEventListener('dts:stage', on) // a stage mounted or left (lazy page chunks can arrive after 400 ms)
     return () => {
       clearTimeout(late)
       window.removeEventListener('scroll', on)
       window.removeEventListener('resize', on)
+      window.removeEventListener('dts:stage', on)
     }
   }, [pathname])
   // Home hero already has the big WhatsApp button: the floating one appears once the hero is scrolled away

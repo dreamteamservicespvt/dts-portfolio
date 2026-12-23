@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Play, Search, X } fro
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { VideoHero } from '../components/videohero/VideoHero'
+import { AdGallery } from '../components/adgallery/AdGallery'
 import { CatArt } from '../components/VideoArt'
 import { ShareButton } from '../components/Share'
 import { WaButton } from '../components/ui'
@@ -69,19 +69,11 @@ export default function AdVideos() {
     const top = gridTop.current
     if (top && top.getBoundingClientRect().top < 0) window.scrollTo({ top: top.offsetTop - 70 })
   }
-  // hero: "Explore <category>" / the film icon = open that part of the grid; the search icon = the search box
-  const toGrid = () => {
+  // the gallery: "Watch all <type> ads" / "All videos" opens that part of the grid below it
+  const openCat = (slug: string | null) => {
+    nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
     const top = gridTop.current
     if (top) window.scrollTo({ top: top.offsetTop - 64, behavior: 'smooth' })
-  }
-  const explore = (slug: string | null) => {
-    nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
-    toGrid()
-  }
-  const searchBox = useRef<HTMLInputElement>(null)
-  const focusSearch = () => {
-    toGrid()
-    searchBox.current?.focus({ preventScroll: true })
   }
 
   // lightbox state lives in ?v=<id> so one video can be shared
@@ -122,14 +114,13 @@ export default function AdVideos() {
   const shown = list.slice(0, limit)
   return (
     <>
-      <VideoHero videos={all} activeSlug={active?.slug} paused={!!current} onPlay={open} onExplore={explore} onSearch={focusSearch} />
+      <AdGallery title={t('videos.title')} sub={t('videos.sub')} activeSlug={active?.slug} catName={catName} paused={!!current} onOpen={openCat} />
 
       <div ref={gridTop} className="glass sticky top-[64px] z-30 border-y border-[rgb(var(--line)/var(--line-a))]">
         <div className="container-x flex flex-col gap-2 py-2.5 lg:flex-row lg:items-center lg:gap-4">
           <label className="relative flex min-h-[44px] items-center lg:w-[280px] lg:shrink-0">
             <Search size={18} className="pointer-events-none absolute left-4 text-ink-3" aria-hidden />
             <input
-              ref={searchBox}
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}

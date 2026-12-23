@@ -1,4 +1,4 @@
-// Uploads public/shots, public/logos and the DTS logo through the unsigned preset and writes
+// Uploads public/shots, public/logos, public/social, public/worlds (the /ads/videos planets) and the DTS logo through the unsigned preset and writes
 // src/data/cloudinary-map.json ("/shots/x.webp" -> secure_url). Re-run safe: skips files already in the map
 // unless --force. Run after `npm run sync-assets`.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -11,7 +11,7 @@ const MAP_FILE = 'src/data/cloudinary-map.json'
 const map = existsSync(MAP_FILE) ? JSON.parse(readFileSync(MAP_FILE, 'utf8')) : {}
 
 const files = []
-for (const dir of ['shots', 'logos', 'social']) {
+for (const dir of ['shots', 'logos', 'social', 'worlds']) {
   if (!existsSync(`public/${dir}`)) continue
   for (const f of readdirSync(`public/${dir}`)) if (/\.(png|jpe?g|webp|svg|ico)$/i.test(f)) files.push(`/${dir}/${f}`)
 }

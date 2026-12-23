@@ -1,0 +1,168 @@
+/* /ads/videos hero: the reel's curved 3D gallery, dark mode. See AdGallery.tsx. */
+.ag {
+  position: relative;
+  margin-top: -64px; /* the room runs under the top bar; data-hdr turns the bar dark */
+  background: #060609;
+  color: #fff;
+}
+.ag-stage {
+  --ag-h: 700px; --w: 300px; --fh: 533px; --r: 1300px; --p: 900px; --eye: 320px; --top: 80px; --sh: 520px; --sw: 292px; --k: 0.4;
+  position: relative;
+  height: var(--ag-h);
+  overflow: hidden;
+  perspective: var(--p);
+  perspective-origin: 50% var(--eye);
+  touch-action: pan-y;
+  -webkit-user-select: none; user-select: none;
+  cursor: grab;
+  isolation: isolate;
+}
+.ag-stage.is-drag { cursor: grabbing; }
+.ag-room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
+.ag-ring {
+  position: absolute; left: 50%; top: var(--eye); width: 0; height: 0; z-index: 1;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.ag-frame {
+  position: absolute;
+  left: calc(var(--w) / -2); top: calc(var(--fh) / -2);
+  width: var(--w); height: var(--fh);
+  padding: 0; border: 0; background: none; cursor: pointer;
+  transform: rotateY(calc(var(--i) * (360deg / 23))) translateZ(calc(var(--r) * -1));
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+.ag-frame img {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 5px solid #f2f2f2; /* a light print border, like the reel's framed works */
+  box-sizing: border-box;
+  background: #1a1a22;
+  box-shadow: 0 34px 60px -18px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.ag-play {
+  position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px;
+  display: grid; place-items: center; border-radius: 50%;
+  background: rgb(0 0 0 / 0.45); color: #fff;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7);
+  transition: transform 0.25s, background 0.25s;
+}
+.ag-play svg { margin-left: 4px; width: 30px; height: 30px; }
+.ag-cap {
+  position: absolute; left: 0; right: 0; top: calc(100% + 18px);
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace; letter-spacing: 0.04em;
+}
+.ag-cap b { font-size: 20px; font-weight: 700; color: rgb(255 255 255 / 0.82); line-height: 1.2; }
+.ag-cap i { font-style: normal; font-size: 17px; color: rgb(255 255 255 / 0.48); }
+.ag-frame.is-active img { border-color: #ffd166; }
+.ag-frame:focus-visible img { border-color: #8ab4ff; }
+@media (hover: hover) and (pointer: fine) {
+  .ag-frame:hover .ag-play { transform: scale(1.12); background: rgb(0 0 0 / 0.6); }
+}
+
+/* the reel's "LOOK CLOSER" pill, following the mouse over a frame */
+.ag-pill {
+  position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none;
+  padding: 7px 12px; border-radius: 999px;
+  background: #111; color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  opacity: 0; transition: opacity 0.15s;
+  will-change: transform;
+}
+.ag-pill.on { opacity: 1; }
+
+/* ---- HUD ---- */
+.ag-all {
+  position: absolute; right: clamp(14px, 3vw, 40px); top: calc(64px + 14px); z-index: 5;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border-radius: 999px;
+  border: 0; cursor: pointer; background: #f2f2f2; color: #0a0a0d;
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.ag-all:hover { background: #fff; }
+.ag-now {
+  position: absolute; left: 50%; bottom: clamp(18px, 4.2svh, 46px); transform: translateX(-50%); z-index: 4;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(92%, 760px); text-align: center;
+}
+.ag-now small {
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  color: rgb(255 255 255 / 0.55);
+}
+.ag-now strong {
+  font-family: 'Oswald Variable', 'Oswald', sans-serif; font-weight: 500; text-transform: uppercase;
+  font-size: clamp(26px, min(4vw, 6svh), 52px); line-height: 1; letter-spacing: 0.01em;
+  animation: ag-in 0.45s ease both;
+}
+.ag-now strong:lang(te) { font-family: 'Noto Sans Telugu Variable', 'Noto Sans Telugu', sans-serif; font-weight: 700; text-transform: none; font-size: clamp(22px, min(3.2vw, 5svh), 42px); line-height: 1.25; }
+@keyframes ag-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ag-watch {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 999px;
+  border: 0; cursor: pointer; background: rgb(255 255 255 / 0.1); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  font-size: 13.5px; font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+}
+.ag-watch:hover { background: rgb(255 255 255 / 0.18); }
+.ag-arrows { position: absolute; right: clamp(14px, 3vw, 40px); bottom: clamp(18px, 4.2svh, 46px); z-index: 5; display: flex; gap: 8px; }
+.ag-arrows button {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgb(255 255 255 / 0.08); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  -webkit-tap-highlight-color: transparent;
+}
+.ag-arrows button:hover { background: rgb(255 255 255 / 0.18); }
+.ag-hint {
+  position: absolute; left: clamp(14px, 3vw, 40px); bottom: clamp(26px, 4.6svh, 54px); z-index: 4; margin: 0; max-width: 24ch;
+  font-size: 11.5px; line-height: 1.4; color: rgb(255 255 255 / 0.4);
+}
+
+/* ---- the frame that plays: it grows from the centre frame to a watchable size ---- */
+.ag-player { position: absolute; inset: 0; z-index: 8; }
+.ag-dim { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(4 4 6 / 0.72); opacity: 0; transition: opacity 0.3s; cursor: default; }
+.ag-player.is-grown .ag-dim { opacity: 1; }
+.ag-screen {
+  position: absolute; left: 50%; top: var(--top);
+  width: var(--sw); height: var(--sh);
+  /* starts exactly over the centre frame, then grows to the watchable size */
+  transform: translate(-50%, calc(var(--eye) - var(--top) - 50%)) scale(var(--k));
+  border-radius: 14px; overflow: hidden;
+  clip-path: inset(0 round 14px); -webkit-mask-image: -webkit-radial-gradient(white, black);
+  background: #000; box-shadow: 0 0 0 5px #f2f2f2, 0 40px 90px rgb(0 0 0 / 0.7);
+  transition: transform 0.42s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.ag-player.is-grown .ag-screen { transform: translate(-50%, 0); }
+.ag-screen video, .ag-screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; background: #000; }
+.ag-close {
+  position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgb(0 0 0 / 0.55); color: #fff;
+}
+.ag-spin { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid rgb(255 255 255 / 0.25); border-top-color: #fff; animation: ag-spin 0.8s linear infinite; }
+@keyframes ag-spin { to { transform: rotate(360deg); } }
+.ag-player-foot {
+  position: absolute; left: 50%; top: calc(var(--top) + var(--sh) + 14px); transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(94vw, 560px);
+  opacity: 0; transition: opacity 0.3s 0.15s;
+}
+.ag-player.is-grown .ag-player-foot { opacity: 1; }
+.ag-now, .ag-all, .ag-arrows, .ag-hint { transition: opacity 0.25s; }
+.ag-stage.is-playing .ag-now, .ag-stage.is-playing .ag-all, .ag-stage.is-playing .ag-arrows, .ag-stage.is-playing .ag-hint { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
+.ag-player-foot .ag-watch { background: #f2f2f2; color: #0a0a0d; box-shadow: none; min-height: 44px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-screen, .ag-dim, .ag-player-foot { transition: none; }
+  .ag-now strong { animation: none; }
+}
+
+/* ---- phones ---- */
+@media (max-width: 639px) {
+  .ag-frame img { border-width: 6px; border-radius: 12px; }
+  .ag-cap b { font-size: 22px; }
+  .ag-cap i { font-size: 19px; }
+  .ag-play { width: 88px; height: 88px; margin: -44px 0 0 -44px; }
+  .ag-all { top: calc(64px + 10px); right: 12px; font-size: 10px; min-height: 32px; padding: 0 12px; }
+  .ag-now { bottom: calc(var(--tabbar-h, 0px) * 0 + 64px); gap: 5px; }
+  .ag-watch { min-height: 40px; font-size: 13px; }
+  .ag-arrows { left: 50%; right: auto; transform: translateX(-50%); bottom: 14px; gap: 14px; }
+  .ag-arrows button { width: 42px; height: 42px; }
+  .ag-hint { display: none; }
+}
