@@ -1,0 +1,46 @@
+/* /social 'Client reviews' desktop = reel 'Dust' frame (founder 23 Dec): solid review in the middle, dust clouds at the sides */
+.rd-stage {
+  position: relative; isolation: isolate; overflow: hidden;
+  height: clamp(640px, 84svh, 800px);
+  background: #eeebf6;
+}
+.rd-stage .ad-canvas { cursor: default; }
+.rd-live { position: absolute; z-index: 2; transition: opacity 0.25s ease; }
+.rd-nav { position: absolute; z-index: 3; left: 50%; bottom: 14px; translate: -50% 0; display: flex; gap: 10px; }
+.rd-nav button {
+  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 999px;
+  background: rgb(255 255 255 / 0.85); color: #121214; font-size: 24px; line-height: 1; box-shadow: 0 6px 18px rgb(20 16 40 / 0.12);
+}
+@media (max-width: 699px) {
+  .rd-stage { height: clamp(540px, 76svh, 640px); }
+}
+/* founder 23 Dec: 'Client reviews' title = bold retro script like his 'Creative' image: white letters, thick black outline, black 3D drop + soft grey shadow */
+.rd-script {
+  display: inline-block; padding: 0.04em 0.14em 0.16em 0.02em;
+  font-family: 'Lobster', 'Lobster Two', cursive; font-weight: 400; text-transform: none; letter-spacing: 0.01em;
+  font-size: clamp(48px, 7.4vw, 96px); line-height: 1.12;
+  color: #fff; -webkit-text-stroke: 0.085em #111214; paint-order: stroke fill;
+  filter: drop-shadow(0.022em 0.022em 0 #111214) drop-shadow(0.022em 0.022em 0 #111214) drop-shadow(0.05em 0.05em 0 rgb(17 18 20 / 0.16));
+}
+/* founder 23 Dec (late): tagline in tracked retro caps (Oswald) = the classic script + caps sign lockup */
+.rd-head--en .lead {
+  font-family: 'Oswald', 'Oswald Variable', 'Noto Sans Telugu Variable', sans-serif; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 0.2em; line-height: 1.5;
+  font-size: clamp(13px, 1.2vw, 19px); color: #251e3b;
+}
+/* founder 23 Dec (late): title BIG and centred, tagline centred under it between two short rules; phones the same ('mobile lo kuda laptop lo unnatu gane') */
+.rd-head > div { flex-direction: column; align-items: center; text-align: center; }
+.rd-head > div > div { max-width: none; display: flex; flex-direction: column; align-items: center; }
+.rd-head--en .lead { display: flex; align-items: center; justify-content: center; gap: 1em; margin-top: 0.5rem; text-wrap: balance; }
+.rd-head--en .lead::before, .rd-head--en .lead::after {
+  content: ''; flex: none; width: 3em; height: 2px; border-radius: 2px; background: currentColor; opacity: 0.55;
+}
+.rd-head--en .lead::after { margin-left: -0.2em; } /* cancels the letter-spacing after the last letter so it sits truly centred */
+@media (min-width: 640px) {
+  .rd-head .rd-script { font-size: clamp(84px, 9.4vw, 152px); line-height: 1.06; }
+}
+@media (max-width: 639px) {
+  /* the wrapped 2-line tagline box is full width, so side rules would sit at the screen edges: phones = no rules */
+  .rd-head--en .lead { display: block; margin-top: 0.3rem; letter-spacing: 0.14em; }
+  .rd-head--en .lead::before, .rd-head--en .lead::after { content: none; }
+}

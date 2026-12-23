@@ -1,7 +1,8 @@
 /* Space footer (founder 23 Dec, reel references/ref_Cr_fCrmNWQL_space-website.mp4, sections 1 + 2, then the dive to our office).
-   The scroll run is 380svh (340 on phones); the stage is sticky; JS drives the Earth, the text blocks, the clouds and the map. */
+   The scroll run is 520svh (470 on phones: the Earth + map part as before, then 140 / 130 for the street window);
+   the stage is sticky; JS drives the Earth, the text blocks, the clouds, the map and the street window. */
 .ft.fs { padding-bottom: 0; background: #020308; }
-.fs-run { position: relative; height: 380svh; }
+.fs-run { position: relative; height: 520svh; }
 .fs-stage {
   position: sticky; top: 0; height: 100svh; overflow: hidden; isolation: isolate; contain: paint; color: #fff;
   background:
@@ -116,7 +117,7 @@
 
 /* phones and small tablets */
 @media (max-width: 899px) {
-  .fs-run { height: 340svh; }
+  .fs-run { height: 470svh; }
   .fs-s1 { top: clamp(78px, 10svh, 96px); }
   .fs-title, .fs-s2 .fs-title { font-size: clamp(40px, 12.4vw, 66px); }
   .fs-copy { font-size: 14px; }
@@ -167,6 +168,8 @@
   letter-spacing: 0.24em; text-transform: uppercase; color: #fff; text-shadow: 0 0 18px rgb(133 135 227 / 0.9), 0 2px 10px rgb(0 0 0 / 0.8);
 }
 .fs-mk-pin { width: 0; height: 0; pointer-events: none; transform-origin: 0 0; }
+/* (labels and the pin fade through this inner span: MapLibre sets the marker element's own opacity) */
+.fs-mk-in { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .fs-mk-pin > * { scale: var(--mk-s, 1); }
 .fs-mk-pin .fs-pin-dot { left: -8px; top: -8px; width: 16px; height: 16px; box-shadow: 0 0 0 4px rgb(133 135 227 / 0.75), 0 0 26px 8px rgb(90 210 232 / 0.6); }
 .fs-pin-ring.is-late { animation-delay: 0.95s; }
@@ -177,6 +180,13 @@
   background: rgb(6 10 24 / 0.72); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24), 0 6px 18px rgb(0 0 0 / 0.45), 0 0 22px -4px rgb(133 135 227 / 0.7);
 }
 .fs-mk-label.is-brand { opacity: 0; }
+/* in the city: a big KAKINADA above the pin (founder 23 Dec: "Kakinada place clear ga kanipinchali") */
+.fs-mk-big {
+  position: absolute; left: 0; bottom: 26px; translate: -50% 0; white-space: nowrap; opacity: 0;
+  font-family: 'Cinzel Variable', 'Noto Sans Telugu', Georgia, serif; font-size: clamp(22px, 2.6vw, 38px); font-weight: 600; line-height: 1;
+  letter-spacing: 0.22em; text-indent: 0.22em; text-transform: uppercase; color: #fff;
+  text-shadow: 0 0 22px rgb(133 135 227 / 0.95), 0 2px 12px rgb(0 0 0 / 0.85);
+}
 .fs-card {
   position: absolute; left: max(40px, calc((100% - 1240px) / 2)); bottom: calc(var(--fs-foot, 60px) + 28px + env(safe-area-inset-bottom));
   width: min(420px, 44%); padding: 26px 26px 24px; border-radius: 22px; pointer-events: auto;
@@ -202,6 +212,113 @@
   .fs-card .fs-actions { margin-top: 12px; }
   .fs-scrim { height: 62%; }
 }
+
+/* the floating WhatsApp / back-to-top buttons step aside while the card is up on phones and while the street window is open */
+[data-float] { transition: opacity 0.3s, translate 0.3s, visibility 0s linear 0s; }
+html.fs-landed [data-float] { opacity: 0; translate: 0 24px; visibility: hidden; transition: opacity 0.3s, translate 0.3s, visibility 0s linear 0.3s; }
+html.fs-landed [data-float] * { pointer-events: none; }
+
+/* laptops: the map credits sit in the column beside the street window */
+.fs-map .maplibregl-ctrl-top-left { top: 76px; left: max(30px, calc((100% - 1240px) / 2 - 10px)); pointer-events: auto; }
+.fs-map .maplibregl-ctrl-top-left .maplibregl-ctrl-attrib { max-width: var(--fs-colw, 420px); }
+
+/* 5. the street window (founder 23 Dec): Google's satellite of our street, then the 360 Street View inside it.
+   JS sets its box, opens it out of the pin with clip-path (also Safari's rounded corners on iframes) and zooms the views. */
+.fs-dim { position: absolute; inset: 0; background: #020308; opacity: 0; visibility: hidden; pointer-events: none; }
+.fs-win-glow {
+  position: absolute; border-radius: 22px; opacity: 0; visibility: hidden; pointer-events: none;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 34px 90px -30px rgb(0 0 0 / 0.95), 0 0 80px -18px rgb(133 135 227 / 0.6);
+}
+.fs-win {
+  position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; border-radius: 22px; background: #070a16;
+  opacity: 0; visibility: hidden; pointer-events: none; outline: none; -webkit-tap-highlight-color: transparent;
+}
+.fs-win.is-live { pointer-events: auto; cursor: pointer; }
+.fs-win::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); pointer-events: none; }
+.fs-win:focus-visible::after { box-shadow: inset 0 0 0 2px #fff; }
+.fs-win-view { position: absolute; inset: 0; transform-origin: 50% 50%; background: #070a16; will-change: transform; }
+.fs-win-view.is-street { opacity: 0; visibility: hidden; }
+.fs-win-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; }
+.fs-win-frame.is-ready { opacity: 1; }
+.fs-win-load {
+  position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.14); border-top-color: #8f91ff; animation: fl-spin 0.9s linear infinite;
+}
+/* "tap to look around": shows for a moment once the 360 view has settled (and on hover with a mouse) */
+.fs-win-hint {
+  position: absolute; left: 50%; bottom: 46px; translate: -50% 0; display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px;
+  border-radius: 999px; white-space: nowrap; pointer-events: none; opacity: 0;
+  font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 11.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #fff;
+  background: rgb(6 10 24 / 0.74); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24), 0 10px 30px rgb(0 0 0 / 0.5), 0 0 26px -6px rgb(133 135 227 / 0.8);
+}
+.fs-win-hint .is-mouse { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .fs-win-hint .is-touch { display: none; }
+  .fs-win-hint .is-mouse { display: inline; }
+  .fs-win.is-live:hover .fs-win-hint { opacity: 1; transition: opacity 0.25s; }
+}
+.fs-win.is-hint .fs-win-hint { animation: fs-hint 3.6s ease-out 0.2s both; }
+@keyframes fs-hint { 0% { opacity: 0; transform: translateY(8px); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (max-width: 899px) {
+  .fs-win, .fs-win-glow { border-radius: 18px; }
+  .fs-win-hint { bottom: 40px; height: 36px; padding: 0 14px; font-size: 10.5px; letter-spacing: 0.12em; }
+}
+/* while the interactive view is open over the page, the window behind it stops drawing */
+body:has(.fl) .fs-win { visibility: hidden !important; }
+
+/* ---------- "look around our office": Google Street View + satellite, full screen ---------- */
+.fl { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; background: #04060e; color: #fff; overscroll-behavior: contain; }
+.fl-bar {
+  position: relative; z-index: 2; display: flex; align-items: center; gap: 16px; touch-action: none;
+  padding: calc(14px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 14px max(24px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, #080b1c, #04060e); box-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.fl-head { flex: 1; min-width: 0; }
+.fl-eyebrow { margin: 0; font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 10.5px; font-weight: 700; line-height: 1.2; letter-spacing: 0.3em; text-transform: uppercase; color: rgb(255 255 255 / 0.58); }
+.fl-title { margin: 5px 0 0; font-family: 'Cinzel Variable', 'Noto Sans Telugu', Georgia, serif; font-size: clamp(18px, 1.6vw, 24px); font-weight: 600; line-height: 1.15; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.fl-tabs button {
+  height: 36px; padding: 0 18px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 11.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(255 255 255 / 0.72);
+  transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+}
+.fl-tabs button:hover { color: #fff; }
+.fl-tabs button.is-on { background: #f2f5ff; color: #091022; box-shadow: 0 0 22px rgb(140 190 255 / 0.45); }
+.fl .fs-pill { margin: 0; height: 44px; gap: 8px; padding: 0 22px; }
+.fl-close {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; cursor: pointer; color: #fff;
+  background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); transition: background 0.2s, transform 0.3s;
+}
+.fl-close:hover { background: rgb(255 255 255 / 0.16); transform: rotate(90deg); }
+.fl button:focus-visible, .fl a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fl-view { position: relative; flex: 1; min-height: 0; background: radial-gradient(80% 70% at 50% 45%, #10152c, #04060e); }
+.fl-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; visibility: hidden; transition: opacity 0.45s, visibility 0s linear 0.45s; }
+.fl-frame.is-on.is-ready { opacity: 1; visibility: visible; transition: opacity 0.45s; }
+.fl-load {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; touch-action: none;
+  font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 11.5px; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: rgb(255 255 255 / 0.6);
+}
+.fl-spin { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.14); border-top-color: #8f91ff; animation: fl-spin 0.9s linear infinite; }
+@keyframes fl-spin { to { rotate: 360deg; } }
+.fl-hint {
+  position: absolute; left: 50%; bottom: 64px; translate: -50% 0; padding: 10px 16px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+  font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: #fff;
+  background: rgb(6 10 24 / 0.78); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2), 0 10px 30px rgb(0 0 0 / 0.45);
+  opacity: 0; animation: fl-hint 3.8s 0.6s both;
+}
+@keyframes fl-hint { 0% { opacity: 0; transform: translateY(8px); } 14%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+.fl-foot { display: none; }
+@media (max-width: 899px) {
+  .fl-bar { flex-wrap: wrap; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
+  .fl-title { font-size: 17px; }
+  .fl-tabs { order: 3; display: flex; width: 100%; }
+  .fl-tabs button { flex: 1 1 0; min-width: 0; padding: 0 8px; font-size: 11px; letter-spacing: 0.1em; }
+  .fl-dir-top { display: none; }
+  .fl-foot { display: block; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #04060e; box-shadow: 0 -1px 0 rgb(255 255 255 / 0.08); touch-action: none; }
+  .fl-foot .fs-pill { display: flex; width: 100%; }
+  .fl-hint { bottom: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .fl-hint { animation: none; opacity: 0; } }
 
 /* reduced motion: no pin, no dive, only section 2 with a still Earth */
 .fs.is-still .fs-run { height: auto; }

@@ -6,7 +6,9 @@ import apOutline from './ap-outline.json'
  * The footer's real map (founder 23 Dec: "zoom in chesinapudu open source maps vaadu"; "Andhra clear ga, Kakinada highlight").
  * MapLibre (open source) with open imagery: NASA Blue Marble (public domain) for the state view, Sentinel-2 cloudless 2016
  * by EOX (CC BY 4.0) for the city, OpenFreeMap / OpenStreetMap for roads and town names, and the Andhra Pradesh outline
- * from OpenStreetMap. No country borders are drawn. The footer's scroll drives the camera through view(t).
+ * from OpenStreetMap. No country borders are drawn. The footer's scroll drives the camera through view(t, push, fade).
+ * The flight ends on the whole of Kakinada (founder 23 Dec: "Kakinada place clear ga"); the street itself is Google's sharp
+ * imagery in the footer's street window (SpaceFooter.tsx), which opens out of our pin.
  * Loaded on demand (dynamic import), so the library costs nothing until someone reaches the footer.
  */
 export const OFFICE: [number, number] = [82.2330859, 16.9388698]
@@ -20,10 +22,15 @@ const EARTH_M = 40075016.686
 export type MapLabels = { state: string; city: string; brand: string }
 export type Pad = { top: number; bottom: number; left: number; right: number }
 export type OfficeMap = {
-  /** t: 0 = Andhra in view (just after the clouds), 1 = landed on the office */
-  view: (t: number) => void
+  /**
+   * t: 0 = Andhra in view (just after the clouds), 1 = landed on Kakinada with our pin in the middle;
+   * push: 0..1 = a further push-in on the office while the street window opens; fade: 0..1 = the labels and the pin fade out
+   */
+  view: (t: number, push?: number, fade?: number) => void
   setPadding: (p: Pad) => void
   setLabels: (l: MapLabels) => void
+  /** true once the map has drawn its first full view (its tiles are in) */
+  loaded: () => boolean
   destroy: () => void
 }
 
@@ -125,28 +132,37 @@ export function createOfficeMap(el: HTMLElement, labels: MapLabels): OfficeMap {
     pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     fadeDuration: 150,
   })
-  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right')
+  // laptops: top left, in the column beside the card (the street window takes the right); phones: the (i) button at the top right
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), el.clientWidth >= 900 ? 'top-left' : 'top-right')
   // phones: the credits fold into the (i) button, they would cover a third of the screen
   if (el.clientWidth < 900) map.once('load', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
 
   // Andhra Pradesh: a tracked label over the glowing outline
-  const stateEl = document.createElement('div')
-  stateEl.className = 'fs-mk-state'
-  const state = new maplibregl.Marker({ element: stateEl }).setLngLat(AP_LABEL).addTo(map)
-  // Kakinada / our office: a pulsing pin, "KAKINADA" from afar, our name once we are in the city
+  // (markers fade through an inner span: MapLibre owns the marker element's own opacity)
+  const stateBox = document.createElement('div')
+  stateBox.className = 'fs-mk-state'
+  stateBox.innerHTML = '<span class="fs-mk-in"></span>'
+  const stateEl = stateBox.firstElementChild as HTMLElement
+  const state = new maplibregl.Marker({ element: stateBox }).setLngLat(AP_LABEL).addTo(map)
+  // Kakinada / our office: a pulsing pin, "KAKINADA" under it from afar; in the city a big KAKINADA above it and our name under it
   const pinEl = document.createElement('div')
   pinEl.className = 'fs-mk-pin'
   pinEl.innerHTML =
-    '<span class="fs-pin-ring"></span><span class="fs-pin-ring is-late"></span><span class="fs-pin-dot"></span><span class="fs-mk-label is-city"></span><span class="fs-mk-label is-brand"></span>'
+    '<span class="fs-mk-in"><span class="fs-pin-ring"></span><span class="fs-pin-ring is-late"></span><span class="fs-pin-dot"></span><span class="fs-mk-label is-city"></span><span class="fs-mk-label is-brand"></span><span class="fs-mk-big"></span></span>'
   const pin = new maplibregl.Marker({ element: pinEl }).setLngLat(OFFICE).addTo(map)
+  const pinIn = pinEl.firstElementChild as HTMLElement
   const cityEl = pinEl.querySelector<HTMLElement>('.is-city')!
   const brandEl = pinEl.querySelector<HTMLElement>('.is-brand')!
+  const bigEl = pinEl.querySelector<HTMLElement>('.fs-mk-big')!
   const setLabels = (l: MapLabels) => {
     stateEl.textContent = l.state
     cityEl.textContent = l.city
     brandEl.textContent = l.brand
+    bigEl.textContent = l.city
   }
   setLabels(labels)
+  let isLoaded = false
+  map.once('load', () => (isLoaded = true))
 
   // padK = the final view's free area (the page passes it: clear of the header, the card, the bottom row);
   // padA = the Andhra view's (no card yet, only the header and the bottom row)
@@ -167,19 +183,24 @@ export function createOfficeMap(el: HTMLElement, labels: MapLabels): OfficeMap {
     const aw = (W - padA.left - padA.right) * 0.86
     const ah = (H - padA.top - padA.bottom) * 0.86
     zA = Math.log2(Math.min(aw / (bw * 512), ah / (bh * 512)))
-    // the city: about 12 km across on a laptop, 6 km on a phone
-    const span = W >= 900 ? 12000 : 6000
+    // the whole city across the free area (the street window's width): 12 km on a laptop, 7 km on a phone
+    // (Sentinel-2 is 10 m a pixel, so the city stays sharp; the street itself comes from Google in the window)
+    const span = W >= 900 ? 12000 : 7000
     zK = Math.log2((EARTH_M * Math.cos((OFFICE[1] * Math.PI) / 180) * (W - padK.left - padK.right)) / (512 * span))
     lastKey = ''
   }
   map.on('resize', fit)
   fit()
 
-  const view = (t: number) => {
+  const set = (e: HTMLElement, v: number) => {
+    const s = v.toFixed(3)
+    if (e.style.opacity !== s) e.style.opacity = s
+  }
+  const view = (t: number, push = 0, fade = 0) => {
     // Andhra: a slow push-in while the clouds clear, a short hold, then the flight to the office
     const ta = out(clamp(t / 0.36))
     const tk = inOut(clamp((t - 0.42) / 0.58))
-    const zoom = lerp(zA - 0.55, zA, ta) + (zK - zA) * tk
+    const zoom = lerp(zA - 0.55, zA, ta) + (zK - zA) * tk + 1.4 * push
     // the office glides to the centre: its screen offset shrinks while the zoom grows (a smooth "fly to")
     const m = ramp(tk, 0, 0.75)
     const k = (1 - m) * Math.pow(2, zA - zoom)
@@ -187,6 +208,13 @@ export function createOfficeMap(el: HTMLElement, labels: MapLabels): OfficeMap {
     const py = my(OFFICE[1])
     const cx = px - (px - mx(cA[0])) * k
     const cy = py - (py - my(cA[1])) * k
+    // labels by zoom: the state from afar, "KAKINADA" on the way, a big KAKINADA + our name in the city
+    const keep = 1 - fade
+    set(stateEl, 1 - ramp(zoom, zA + 1.1, zA + 2))
+    set(cityEl, 1 - ramp(zoom, 10.2, 11))
+    set(brandEl, ramp(zoom, 10.4, 11.2))
+    set(bigEl, ramp(zoom, 10.8, 11.6))
+    set(pinIn, keep)
     const key = `${zoom.toFixed(4)}|${cx.toFixed(7)}|${cy.toFixed(7)}`
     if (key === lastKey) return
     lastKey = key
@@ -198,10 +226,6 @@ export function createOfficeMap(el: HTMLElement, labels: MapLabels): OfficeMap {
       right: lerp(padA.right, padK.right, kp),
     }
     map.jumpTo({ zoom, center: [lngOf(cx), latOf(cy)], padding })
-    // labels by zoom: the state from afar, "KAKINADA" on the way, our name in the city
-    stateEl.style.opacity = String(1 - ramp(zoom, zA + 1.1, zA + 2))
-    cityEl.style.opacity = String(1 - ramp(zoom, 10.2, 11))
-    brandEl.style.opacity = String(ramp(zoom, 10.4, 11.2))
     pin.getElement().style.setProperty('--mk-s', (0.9 + 0.3 * ramp(zoom, 8, 12)).toFixed(3))
   }
   view(0)
@@ -229,6 +253,7 @@ export function createOfficeMap(el: HTMLElement, labels: MapLabels): OfficeMap {
       fit()
     },
     setLabels,
+    loaded: () => isLoaded,
     destroy: () => {
       state.remove()
       pin.remove()

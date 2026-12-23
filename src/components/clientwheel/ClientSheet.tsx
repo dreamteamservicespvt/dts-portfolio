@@ -1,11 +1,11 @@
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, type Variants } from 'motion/react'
-import { Play, Share2, X } from 'lucide-react'
+import { ArrowUpRight, Play, Share2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { Client } from '../../data/types'
+import type { Client, SocialPlatform } from '../../data/types'
 import { useLang } from '../../i18n/lang'
 import { dict, type StringKey } from '../../i18n/strings'
-import { WhatsAppIcon } from '../../lib/brandIcons'
+import { BrandIcon, WhatsAppIcon } from '../../lib/brandIcons'
 import { hasAsset, img, logoPath } from '../../lib/img'
 import { absUrl, waTo } from '../../lib/site'
 import { ShareSheet, useShare } from '../Share'
@@ -14,6 +14,9 @@ import { ClientVideoPlayer, clientVideos, PLAYER_ID } from './ClientVideoPlayer'
 
 /** Where the popup flies out from (the tapped card) and the colour of that card. */
 export type SheetOrigin = { x: number; y: number; h: number; s: number }
+/** Optional account block (/social deck): the real profile screenshot, tap = open the profile. */
+export type SheetSocial = { platform: SocialPlatform; url: string; handle: string; shot: string }
+const PLATFORM_LABEL: Record<SocialPlatform, string> = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube' }
 
 const EASE = [0.22, 1, 0.36, 1] as const
 
@@ -68,7 +71,7 @@ function Magnetic({ children, className = '' }: { children: ReactNode; className
   )
 }
 
-export function ClientSheet({ client, origin, onClose }: { client: Client | null; origin: SheetOrigin | null; onClose: () => void }) {
+export function ClientSheet({ client, origin, onClose, social }: { client: Client | null; origin: SheetOrigin | null; onClose: () => void; social?: SheetSocial }) {
   const { t, tr, lang } = useLang()
   const reduce = useReducedMotion()
   const { open: shareOpen, share, close: closeShare } = useShare()
@@ -187,7 +190,7 @@ export function ClientSheet({ client, origin, onClose }: { client: Client | null
               role="dialog"
               aria-modal="true"
               aria-labelledby="cs-name"
-              className="cs-panel"
+              className={`cs-panel ${social ? 'has-social' : ''}`}
               variants={panelV}
               data-testid="client-sheet"
               tabIndex={-1}
@@ -237,7 +240,25 @@ export function ClientSheet({ client, origin, onClose }: { client: Client | null
                 </motion.p>
               )}
 
-              {servicesShown.length > 0 && (
+              {social && (
+                <motion.a href={social.url} target="_blank" rel="noopener noreferrer" className="cs-social" variants={itemV} data-testid="open-profile" aria-label={`${t('cs.openOn').replace('{p}', PLATFORM_LABEL[social.platform])}: ${social.handle}`}>
+                  {social.shot && hasAsset(social.shot) && (
+                    <span className="cs-social-shot">
+                      <img src={img(social.shot, 900)} alt={`${c.name} ${PLATFORM_LABEL[social.platform]} profile`} decoding="async" />
+                    </span>
+                  )}
+                  {/* founder 23 Dec: a button, not the link text */}
+                  <span className="cs-social-bar">
+                    <span className="cs-social-btn">
+                      <BrandIcon name={social.platform} size={20} brandColor aria-hidden />
+                      {t('cs.openOn').replace('{p}', PLATFORM_LABEL[social.platform])}
+                      <ArrowUpRight size={17} strokeWidth={2.4} />
+                    </span>
+                  </span>
+                </motion.a>
+              )}
+
+              {servicesShown.length > 0 && !social && (
                 <motion.div className="cs-did" variants={itemV}>
                   <span className="cs-did-label">{t('cs.did')}</span>
                   <span className="cs-chips">
@@ -259,7 +280,7 @@ export function ClientSheet({ client, origin, onClose }: { client: Client | null
                     </span>
                     <span className="cs-play-text">
                       <span className="cs-play-label">{t('cs.play')}</span>
-                      <span className="cs-play-sub">{videos.length === 1 ? t('cs.oneVideo') : t('cs.nVideos').replace('{n}', String(videos.length))}</span>
+                      <span className="cs-play-sub">{videos.length === 1 ? t('cs.oneVideo') : t('cs.nVideos')}{/* founder 23 Dec: no count */}</span>
                     </span>
                   </button>
                 </motion.div>

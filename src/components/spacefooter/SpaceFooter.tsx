@@ -1,11 +1,12 @@
 import '@fontsource-variable/cinzel'
 import { useReducedMotion } from 'motion/react'
-import { Navigation, Phone } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { Navigation, Phone, Rotate3d } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useContent } from '../../data/content'
 import { useLang } from '../../i18n/lang'
 import { BrandIcon, WhatsAppIcon, type BrandName } from '../../lib/brandIcons'
 import { DTS_MAP_LINK, PHONE_DISPLAY, PHONE_TEL, waTo } from '../../lib/site'
+import { OfficeLook, STREET, satSrc, type LookTab } from './OfficeLook'
 import type { OfficeMap } from './officeMap'
 import './spacefooter.css'
 
@@ -16,7 +17,10 @@ import './spacefooter.css'
  *  2. the Earth glides up to the right and shrinks, "LET'S TALK" rises in on the left;
  *  3. the Earth comes to the middle, a pin drops on Kakinada, the camera dives in and clouds rush past;
  *  4. the clouds clear over a real open-source map (founder 23 Dec: "Andhra clear ga, Kakinada highlight"): Andhra Pradesh
- *     with a glowing outline, then the flight down to our office in Kakinada, with a Visit us card (see officeMap.ts).
+ *     with a glowing outline, then the flight down to the whole of Kakinada with our pin, and a Visit us card (see officeMap.ts);
+ *  5. the street, by scroll alone (founder 23 Dec: "360 button vaddu, scroll chesthe ala raavali; Kakinada clear, street clear,
+ *     next 360"): a window opens out of our pin onto Google's sharp satellite of our street, then the 360 Street View opens
+ *     out of the same pin inside it. A tap on the window opens the interactive view (OfficeLook).
  * The Earth is a real NASA photo (DSCOVR EPIC, 21 Mar 2024 07:20 UTC, India facing us; public domain) and the passing clouds
  * are cut from the same photo. Everything moves with transform/opacity only, so it stays smooth on phones.
  * The stage is pinned (sticky) inside a tall run; the scroll drives everything (smoothed); the loop sleeps when still.
@@ -31,6 +35,10 @@ const DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${OFFICE.
 /** Kakinada on the Earth photo, as a share of the disc radius from its centre (+x right, +y down); measured on the photo. */
 const KKD = { x: 0.0808, y: -0.1516 }
 const KKD_R = Math.hypot(KKD.x, KKD.y)
+/** the street window's satellite: about this much ground across (Google's unit; smaller = closer) */
+const SAT_D = 180
+/** the street part of the run, in screen heights, after the Earth + map part (the CSS run grew by the same) */
+const STREET_RUN = { phone: 1.3, laptop: 1.4 }
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -100,9 +108,12 @@ function paintStars(c: HTMLCanvasElement, W: number, H: number) {
 }
 
 /** opacity without needless style writes; a fully hidden layer is also visibility:hidden so the compositor skips it */
-const setOpacity = (el: HTMLElement | null, v: number) => {
+const setOpacity = (el: HTMLElement | null, v: number, keepDrawn = false) => {
   if (!el) return
-  const s = v < 0.002 ? '0' : v > 0.998 ? '1' : v.toFixed(3)
+  let s = v < 0.002 ? '0' : v > 0.998 ? '1' : v.toFixed(3)
+  // keepDrawn: an invisible layer that must keep drawing (a hidden iframe is not drawn and would open blank;
+  // WebKit also skips a layer at opacity 0), so it rests at 1 %, which nobody can see
+  if (keepDrawn && s === '0') s = '0.01'
   if (el.style.opacity !== s) el.style.opacity = s
   const vis = s === '0' ? 'hidden' : 'visible'
   if (el.style.visibility !== vis) el.style.visibility = vis
@@ -112,7 +123,7 @@ const setInert = (el: HTMLElement | null, v: boolean) => {
 }
 
 export function SpaceFooter() {
-  const { t, tr } = useLang()
+  const { t, tr, lang } = useLang()
   const co = useContent().company
   const links = co.social as Record<string, string | undefined>
   const social = SOCIAL.filter((s) => links[s])
@@ -122,6 +133,11 @@ export function SpaceFooter() {
   const labels = { state: t('ft.state'), city: t('ft.pin'), brand: co.name }
   const labelsRef = useRef(labels)
   labelsRef.current = labels
+  const frameText = useRef({ sat: '', street: '', hl: 'en' })
+  frameText.current = { sat: t('ft.sat'), street: t('ft.street'), hl: lang === 'te' ? 'te' : 'en' }
+  // a tap on the street window opens the interactive view (Street View / satellite) as a circle from the tap
+  const [look, setLook] = useState<{ x: number; y: number; tab: LookTab } | null>(null)
+  const satFrame = useRef<HTMLIFrameElement | null>(null)
   const run = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const planet = useRef<HTMLDivElement>(null)
@@ -139,6 +155,11 @@ export function SpaceFooter() {
   const mapBox = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLDivElement>(null)
   const scrim = useRef<HTMLSpanElement>(null)
+  const dim = useRef<HTMLSpanElement>(null)
+  const win = useRef<HTMLDivElement>(null)
+  const winGlow = useRef<HTMLSpanElement>(null)
+  const winSat = useRef<HTMLDivElement>(null)
+  const winStreet = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const el = run.current
@@ -158,6 +179,17 @@ export function SpaceFooter() {
     let mapDone = reduce
     let dead = false
     let pad = { top: 0, bottom: 0, left: 0, right: 0 }
+    let phone = false
+    // the street window's box; compact = too little room beside / above the card (a phone on its side)
+    let wr = { x: 0, y: 0, w: 1, h: 1 }
+    let compact = false
+    let zNow = 0
+    let frames = false
+    let frT = 0
+    let frT2 = 0
+    const made: HTMLIFrameElement[] = []
+    let clipW = ''
+    let clipS = ''
 
     const measure = () => {
       const W = st.clientWidth
@@ -165,12 +197,33 @@ export function SpaceFooter() {
       // the bottom row's height: the Let's talk block and the map card sit above it, however many lines it wraps to
       if (foot.current) st.style.setProperty('--fs-foot', `${foot.current.offsetHeight}px`)
       const textTop = s2.current ? s2.current.offsetTop : H * 0.5
-      // the map's free area (clear of the header, the card on phones and the bottom row): the office lands in its middle
+      phone = W < 900
       const fh = foot.current ? foot.current.offsetHeight : 60
-      const ch = card.current ? card.current.offsetHeight : 0
-      pad = W < 900 ? { top: 72, bottom: ch + fh + 40, left: 0, right: 0 } : { top: 72, bottom: fh + 24, left: 0, right: 0 }
+      const cd = card.current
+      const cTop = cd ? cd.offsetTop : H - fh - 220
+      const cBot = cd ? cd.offsetTop + cd.offsetHeight : H - fh - 28
+      const cRight = cd ? cd.offsetLeft + cd.offsetWidth : 460
+      // the street window: phones = between the header and the card; laptops = right of the card, its foot in line with the card's
+      wr = phone
+        ? { x: 12, y: 68, w: W - 24, h: cTop - 12 - 68 }
+        : { x: cRight + 28, y: 76, w: W - Math.max(40, (W - 1240) / 2) - cRight - 28, h: cBot - 76 }
+      compact = wr.h < 200 || wr.w < 260
+      if (compact) wr = { x: 12, y: 60, w: W - 24, h: Math.max(120, H - fh - 32 - 60) }
+      for (const o of [win.current, winGlow.current]) {
+        if (!o) continue
+        o.style.left = `${wr.x}px`
+        o.style.top = `${wr.y}px`
+        o.style.width = `${wr.w}px`
+        o.style.height = `${wr.h}px`
+      }
+      clipW = ''
+      // laptops: the map credits stay in the card's column, beside the window
+      st.style.setProperty('--fs-colw', `${cd ? cd.offsetWidth : 360}px`)
+      // the map lands centred on the window, so our pin sits right where the window opens out of it
+      pad = { top: wr.y, bottom: H - wr.y - wr.h, left: wr.x, right: W - wr.x - wr.w }
       mapApi.current?.setPadding(pad)
-      geo = geometry(W, H, textTop, (W + pad.left - pad.right) / 2, (H + pad.top - pad.bottom) / 2)
+      // the Earth dive aims at the same height (laptops: the middle of the screen; the map then glides over to the window)
+      geo = geometry(W, H, textTop, phone || compact ? wr.x + wr.w / 2 : W / 2, wr.y + wr.h / 2)
       box = Math.max(1, Math.round(Math.max(geo.r1, geo.r2)))
       pl.style.width = pl.style.height = `${box * 2}px`
       if (photo.current) photo.current.sizes = `${box * 2}px`
@@ -188,16 +241,22 @@ export function SpaceFooter() {
       const r = el.getBoundingClientRect()
       const { W, H } = g
       const enter = clamp((window.innerHeight - r.top) / window.innerHeight)
-      const p = reduce ? 1 : clamp(-r.top / Math.max(1, r.height - H))
+      // the whole run's scroll; D0 = its Earth + map part (as long as before the street was added)
+      const D = Math.max(1, r.height - H)
+      const D0 = Math.max(1, D - (phone ? STREET_RUN.phone : STREET_RUN.laptop) * H)
+      const p = reduce ? 1 : clamp(-r.top / D)
       const k = Math.min(1, dt * 9)
       ps = ps < 0 || reduce ? p : ps + (p - ps) * k
       pe = pe < 0 || reduce ? enter : pe + (enter - pe) * k
       if (Math.abs(p - ps) < 0.0005) ps = p
       if (Math.abs(enter - pe) < 0.0005) pe = enter
 
-      // the run: S1 -> S2 (tt), a short pause on S2, then the dive (z), then the map card holds to the end
-      const tt = reduce ? 1 : clamp((ps - 0.02) / 0.2)
-      const z = reduce ? 0 : clamp((ps - 0.3) / 0.62)
+      // the run: S1 -> S2 (tt), a short pause on S2, then the dive (z) down to Kakinada, then the street (e)
+      const po = Math.min(1, (ps * D) / D0)
+      const e = reduce ? 0 : clamp((ps * D - 0.93 * D0) / (D - 0.93 * D0))
+      const tt = reduce ? 1 : clamp((po - 0.02) / 0.2)
+      const z = reduce ? 0 : clamp((po - 0.3) / 0.62)
+      zNow = z
       const rise = out(pe)
       const cy1 = H + g.r1 - g.cap * (0.3 + 0.7 * rise)
       let cx = lerp(g.x1, g.x2, inOut(tt))
@@ -259,10 +318,51 @@ export function SpaceFooter() {
       const wash = ramp(d, 0.74, 1) * (1 - ramp(z, 0.47, 0.57))
       setOpacity(haze.current, wash * 0.94)
 
-      // 4. the map appears under the white-out (Andhra), then flies down to the office; the card rises in at the end
-      setOpacity(mapBox.current, ramp(z, 0.42, 0.46))
-      if (z > 0.4) mapApi.current?.view(clamp((z - 0.46) / 0.48))
-      const kc = ramp(z, 0.9, 0.98)
+      // 5. the street: the window opens out of our pin (w), then the 360 view opens out of the same pin inside it (sv)
+      const w = inOut(clamp((e - 0.06) / 0.3))
+      const sv = inOut(clamp((e - 0.5) / 0.3))
+      // 4. the map appears under the white-out (Andhra), then flies down to Kakinada; the card rises in at the end.
+      //    While the window opens the map keeps pushing in and dims (phones: it is all behind the window, so it rests)
+      setOpacity(mapBox.current, ramp(z, 0.42, 0.46) * (phone ? 1 - ramp(w, 0.7, 1) : 1))
+      if (z > 0.4 && (!phone || w < 1)) mapApi.current?.view(clamp((z - 0.46) / 0.48), inOut(clamp(e / 0.5)), ramp(w, 0, 0.45))
+      setOpacity(dim.current, ramp(e, 0.04, 0.36) * (phone || compact ? 0.86 : 0.55))
+      const wn = win.current
+      if (wn) {
+        // once the Google views exist they keep drawing while invisible, so the window never opens on a blank map
+        setOpacity(wn, ramp(e, 0.05, 0.09), frames)
+        // the window: from a small circle on the pin to the full rounded box (its content zooms in as it opens)
+        const r0 = 26
+        const R = phone ? 18 : 22
+        const iy = (1 - w) * Math.max(0, wr.h / 2 - r0)
+        const ix = (1 - w) * Math.max(0, wr.w / 2 - r0)
+        const c1 = `inset(${iy.toFixed(1)}px ${ix.toFixed(1)}px round ${lerp(r0, R, w).toFixed(1)}px)`
+        if (c1 !== clipW) wn.style.clipPath = clipW = c1
+        const sat = winSat.current
+        if (sat) {
+          sat.style.transform = `scale(${(w < 1 ? lerp(0.7, 1, w) : lerp(1, 1.3, sv)).toFixed(4)})`
+          // once the 360 view covers it, the satellite stops drawing
+          setOpacity(sat, sv >= 1 ? 0 : 1)
+        }
+        const sw = winStreet.current
+        if (sw) {
+          setOpacity(sw, ramp(sv, 0, 0.1), frames)
+          // (closed = no clip at all while invisible, so the 360 view is already drawn when its circle opens)
+          const c2 = sv >= 1 || sv <= 0 ? 'none' : `circle(${((Math.hypot(wr.w, wr.h) / 2 + 2) * sv).toFixed(1)}px at 50% 50%)`
+          if (c2 !== clipS) sw.style.clipPath = clipS = c2
+          sw.style.transform = `scale(${lerp(0.82, 1, ramp(sv, 0, 0.6)).toFixed(4)})`
+        }
+        // open = tappable (a tap opens the interactive view, on the street or the satellite, whichever is showing)
+        const open = e > 0.36
+        wn.classList.toggle('is-live', open)
+        setInert(wn, !open)
+        wn.dataset.tab = sv > 0.5 ? 'street' : 'sat'
+        // "tap to look around" shows once the 360 view has settled (again after scrolling back up past it)
+        wn.classList.toggle('is-hint', e > 0.86 || (e > 0.7 && wn.classList.contains('is-hint')))
+      }
+      setOpacity(winGlow.current, ramp(w, 0.85, 1))
+      // the window's two Google views load when the scroll rests in the dive, at the latest just before Kakinada
+      if (z > 0.85) makeFrames(true)
+      const kc = ramp(z, 0.9, 0.98) * (compact ? 1 - ramp(w, 0, 0.4) : 1)
       setOpacity(scrim.current, ramp(z, 0.86, 0.97))
       const c = card.current
       if (c) {
@@ -270,6 +370,9 @@ export function SpaceFooter() {
         setOpacity(c, kc)
         setInert(c, kc < 0.5)
       }
+      // the floating WhatsApp / back-to-top buttons step aside while the card is up on phones and while the window is open
+      // (the card has both actions; nothing may cover Google's credits in the window)
+      document.documentElement.classList.toggle('fs-landed', (phone && kc > 0.4) || w > 0.15)
 
       // section 1 lifts away, section 2 rises in and leaves at lock-on (opacity + transform only), sides drift out
       const k1 = smooth(clamp(tt / 0.42))
@@ -295,9 +398,9 @@ export function SpaceFooter() {
         setInert(sd, ks > 0.5)
       }
       // the bottom row: in with section 2, dimmed while the clouds pass over it
-      setOpacity(foot.current, reduce ? 1 : ramp(ps, 0.18, 0.26) * (1 - wash * 0.9))
+      setOpacity(foot.current, reduce ? 1 : ramp(po, 0.18, 0.26) * (1 - wash * 0.9))
       if (sky.current) {
-        sky.current.style.transform = `translate3d(0, ${(-ps * 28).toFixed(1)}px, 0)`
+        sky.current.style.transform = `translate3d(0, ${(-po * 28).toFixed(1)}px, 0)`
         setOpacity(sky.current, 1 - ramp(d, 0.45, 0.85))
       }
       return ps !== p || pe !== enter
@@ -327,9 +430,44 @@ export function SpaceFooter() {
         performance.now() - mapAsk > 2500 ? 0 : 350,
       )
     }
+    // the street window's Google views (satellite, then 360) as iframes, made once; never before the dive has begun,
+    // so pages that only touch the footer load none. They are pictures here (no pointer events): the scroll stays the page's
+    function makeFrames(force = false) {
+      const a = winSat.current
+      const b = winStreet.current
+      if (frames || reduce || dead || !a || !b) return
+      // not while the map's own tiles are still coming in (they would share the line); at the latest near Kakinada
+      if (!force && !mapApi.current?.loaded()) return
+      frames = true
+      const mk = (box: HTMLElement, src: string, title: string) => {
+        const f = document.createElement('iframe')
+        f.className = 'fs-win-frame'
+        f.title = title
+        f.tabIndex = -1
+        f.setAttribute('aria-hidden', 'true')
+        f.referrerPolicy = 'no-referrer-when-downgrade'
+        f.allowFullscreen = true
+        // Google draws its map a moment after its page loads: fade in after that (no grey flash)
+        f.addEventListener('load', () => window.setTimeout(() => f.classList.add('is-ready'), 600))
+        f.dataset.src = src
+        f.src = src
+        box.appendChild(f)
+        made.push(f)
+        return f
+      }
+      satFrame.current = mk(a, satSrc(frameText.current.hl, SAT_D), frameText.current.sat)
+      // the 360 view a moment later, so the two never start up at the same time
+      frT2 = window.setTimeout(() => {
+        if (!dead) mk(b, STREET, frameText.current.street)
+      }, 900)
+    }
     // scroll wakes the loop; it sleeps again once everything has caught up (no work while the page is still)
     const kick = () => {
       mapTry()
+      if (!frames) {
+        window.clearTimeout(frT)
+        frT = window.setTimeout(() => zNow > 0.2 && makeFrames(), 450)
+      }
       if (!live || raf) return
       last = performance.now()
       raf = requestAnimationFrame(tick)
@@ -363,10 +501,15 @@ export function SpaceFooter() {
     window.addEventListener('scroll', kick, { passive: true })
     return () => {
       dead = true
+      document.documentElement.classList.remove('fs-landed')
       io.disconnect()
       ro.disconnect()
       cancelAnimationFrame(raf)
       window.clearTimeout(mapT)
+      window.clearTimeout(frT)
+      window.clearTimeout(frT2)
+      for (const f of made) f.remove()
+      satFrame.current = null
       window.removeEventListener('scroll', kick)
       mapApi.current?.destroy()
       mapApi.current = null
@@ -376,6 +519,16 @@ export function SpaceFooter() {
   useEffect(() => {
     mapApi.current?.setLabels(labels)
   }, [labels.state, labels.city, labels.brand]) // eslint-disable-line react-hooks/exhaustive-deps
+  // and so does the window's satellite (Google's place card)
+  useEffect(() => {
+    const f = satFrame.current
+    const src = satSrc(lang === 'te' ? 'te' : 'en', SAT_D)
+    if (!f || f.dataset.src === src) return
+    f.classList.remove('is-ready')
+    f.dataset.src = src
+    f.src = src
+  }, [lang])
+  const openLook = (x: number, y: number) => setLook({ x, y, tab: win.current?.dataset.tab === 'sat' ? 'sat' : 'street' })
 
   const year = new Date().getFullYear()
   const follow =
@@ -419,7 +572,37 @@ export function SpaceFooter() {
           {/* the place: Andhra Pradesh, then our office in Kakinada, on an open-source map revealed when the clouds clear */}
           <div className="fs-land">
             <div ref={mapBox} className="fs-map" role="img" aria-label={t('ft.mapTitle')} />
+            <span ref={dim} className="fs-dim" aria-hidden />
             <span ref={scrim} className="fs-scrim" aria-hidden />
+            {/* the street window: Google's satellite of our street, then the 360 Street View, opened by the scroll alone */}
+            <span ref={winGlow} className="fs-win-glow" aria-hidden />
+            <div
+              ref={win}
+              className="fs-win"
+              role="button"
+              tabIndex={0}
+              aria-label={t('ft.lookTitle')}
+              data-testid="footer-street"
+              onClick={(ev) => openLook(ev.clientX, ev.clientY)}
+              onKeyDown={(ev) => {
+                if (ev.key !== 'Enter' && ev.key !== ' ') return
+                ev.preventDefault()
+                const b = ev.currentTarget.getBoundingClientRect()
+                openLook(b.left + b.width / 2, b.top + b.height / 2)
+              }}
+            >
+              <div ref={winSat} className="fs-win-view">
+                <span className="fs-win-load" aria-hidden />
+              </div>
+              <div ref={winStreet} className="fs-win-view is-street">
+                <span className="fs-win-load" aria-hidden />
+              </div>
+              <span className="fs-win-hint" aria-hidden>
+                <Rotate3d size={16} aria-hidden />
+                <span className="is-touch">{t('ft.lookTap')}</span>
+                <span className="is-mouse">{t('ft.lookClick')}</span>
+              </span>
+            </div>
             <div ref={card} className="fs-card">
               <p className="fs-eyebrow">{t('ft.visitUs')}</p>
               <h2 className="fs-card-name">{co.name}</h2>
@@ -506,6 +689,7 @@ export function SpaceFooter() {
           </div>
         </div>
       </div>
+      {look && <OfficeLook from={look} tab={look.tab} directions={DIRECTIONS} onClose={() => setLook(null)} />}
     </footer>
   )
 }

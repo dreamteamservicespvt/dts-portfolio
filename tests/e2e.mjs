@@ -274,8 +274,18 @@ async function run(engineName, engine) {
     await page.locator('#pkg-ultra-pro').waitFor()
     assert.match(await page.locator('#pkg-ultra-pro').textContent(), /₹30,000/)
     assert.ok((await page.getByTestId('social-account').count()) >= 1, 'accounts we manage')
+    // reviews = Dust ReviewDeck: the real card is laid over the deck once it is in view and built
+    await page.locator('#reviews').scrollIntoViewIfNeeded()
+    await page.getByTestId('testimonial').first().waitFor({ timeout: 10000 })
     assert.ok((await page.getByTestId('testimonial').count()) >= 1, 'client reviews strip')
+    // accounts deck (WebGL Fold/Dust): tap the middle card -> popup with the profile screenshot link
+    await page.getByTestId('account-deck').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(1200)
+    const deckBox = await page.locator('.ad-stage').boundingBox()
+    await page.mouse.click(deckBox.x + deckBox.width / 2, deckBox.y + deckBox.height / 2)
+    await page.getByTestId('client-sheet').waitFor()
     const href = await page.getByTestId('open-profile').first().getAttribute('href')
+    await page.keyboard.press('Escape')
     assert.match(href, /^https:\/\/(www\.)?(instagram|facebook|youtube)\.com\//)
     ok(`${engineName}: /social picker, accounts, reviews`)
     await ctx.close()

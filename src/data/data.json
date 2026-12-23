@@ -662,6 +662,7 @@
     {
       "slug": "lk-chemicals",
       "name": "LK Chemicals",
+      "logo": "lk-chemicals.png",
       "services": [
         "social"
       ],

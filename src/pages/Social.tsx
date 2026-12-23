@@ -2,7 +2,10 @@ import { Check, Clapperboard, Image as ImageIcon, LayoutGrid, Megaphone, Star, T
 import { motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { SocialClientCard, TestimonialCard, bySocialStrength, useTestimonials } from '../components/Clients'
+import { AccountDeck } from '../components/accountdeck/AccountDeck'
+import { AccountsTitle } from '../components/accountdeck/AccountsTitle'
+import { TestimonialCard, bySocialStrength, useTestimonials } from '../components/Clients'
+import { ReviewDeck } from '../components/reviewdeck/ReviewDeck'
 import { Logo } from '../components/Media'
 import { SocialLogos } from '../components/socialstory/SocialLogos'
 import { SocialStory } from '../components/socialstory/SocialStory'
@@ -124,7 +127,7 @@ export default function Social() {
         </div>
       </section>
 
-      <Reviews />
+      <SocialReviews />
       <Accounts clients={c.clients} />
     </div>
   )
@@ -291,40 +294,59 @@ function Compare({ pkgs, sel }: { pkgs: SocialPackage[]; sel: string }) {
   )
 }
 
+/** Phones: the Home page's "Client reviews" (torn-paper cards on the dark band), founder 23 Dec; desktop keeps the strip. */
+/** founder 23 Dec: phones too = the reel's Dust frame (ReviewDeck), same as desktop */
+function SocialReviews() {
+  return <Reviews />
+}
+
 export function Reviews({ className = 'pt-20 sm:pt-28' }: { className?: string }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const list = useTestimonials()
   if (!list.length) return null
-  return (
-    <section className={`container-x ${className}`} aria-labelledby="reviews">
-      <SectionHead title={<span id="reviews">{t('reviews.title')}</span>} sub={t('reviews.sub')} />
-      <ul className={`no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 sm:mx-0 sm:px-0 ${list.length === 1 ? 'justify-center sm:justify-start' : ''}`}>
+  const strip = (
+    <ul className={`no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 sm:mx-0 sm:px-0 ${list.length === 1 ? 'justify-center sm:justify-start' : ''}`}>
         {list.map(({ t: item, client }) => (
           <li key={item.id} className="w-[74%] max-w-[300px] shrink-0 snap-start sm:w-[280px]">
             <TestimonialCard item={item} client={client} />
           </li>
         ))}
       </ul>
+  )
+  // founder 23 Dec: exactly the reel's 'Dust' frame: the review solid in the middle, dust clouds left and right
+  return (
+    <section className={className} aria-labelledby="reviews">
+      {/* founder 23 Dec (late): desktop = title big + centred, tagline under it in retro caps that suit the script */}
+      <div className={`container-x rd-head ${lang === 'te' ? '' : 'rd-head--en'}`}>
+        {/* founder 23 Dec: English title in a bold retro script (white, black outline + 3D shadow) like his 'Creative' image */}
+        <SectionHead title={<span id="reviews" className={lang === 'te' ? undefined : 'rd-script'}>{t('reviews.title')}</span>} sub={t('reviews.sub')} />
+      </div>
+      <ReviewDeck fallback={<div className="container-x">{strip}</div>} />
     </section>
   )
 }
 
+/** Deck order = strongest accounts; founder 23 Dec: Dr Ramesh Babu out, a business with a real logo (Gayatri Associates) in his place. */
+const DECK_SWAP: Record<string, string> = { 'dr-ramesh-babu-mutiki-neurologist': 'gayatri-associates' }
+const deckClients = (linked: Client[], smm: Client[]) =>
+  linked.map((c) => (DECK_SWAP[c.slug] ? smm.find((x) => x.slug === DECK_SWAP[c.slug]) : c)).filter((c): c is Client => !!c)
+
 function Accounts({ clients }: { clients: Client[] }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const smm = clients.filter((c) => c.services.includes('social'))
   const linked = smm.filter((c) => c.social.length).sort(bySocialStrength)
   return (
     <>
       {linked.length > 0 && (
-        <section id="accounts" className="container-x pt-20 sm:pt-28" aria-labelledby="acc">
-          <SectionHead title={<span id="acc">{t('social.accountsTitle')}</span>} sub={t('social.accountsSub')} />
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {linked.map((c, i) => (
-              <Reveal as="li" key={c.slug} delay={Math.min(i * 0.04, 0.2)}>
-                <SocialClientCard c={c} />
-              </Reveal>
-            ))}
-          </ul>
+        <section id="accounts" className="pt-20 sm:pt-28" aria-labelledby="acc">
+          <div className="container-x">
+            {/* founder 23 Dec (late): English title = varsity lockup like his 'VARSITY Athletic Club' image; Telugu keeps the normal head */}
+            {lang === 'te'
+              ? <SectionHead align="center" title={<span id="acc">{t('social.accountsTitle')}</span>} sub={t('social.accountsSub')} />
+              : <AccountsTitle id="acc" title={t('social.accountsTitle')} sub={t('social.accountsSub')} />}
+          </div>
+          {/* founder 23 Dec: cards copied from reference reel EM6CWlqPt (Fold / Dust WebGL deck), tap = account popup */}
+          <AccountDeck clients={deckClients(linked, smm)} />
         </section>
       )}
       {/* founder 23 Dec: "More businesses we manage" list -> the "Our CLIENTS" logo rows, tap = client popup */}
