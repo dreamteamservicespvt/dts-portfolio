@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Play, Search, X } fro
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PageHero } from '../components/PageHero'
+import { VideoHero } from '../components/videohero/VideoHero'
 import { CatArt } from '../components/VideoArt'
 import { ShareButton } from '../components/Share'
 import { WaButton } from '../components/ui'
@@ -69,6 +69,20 @@ export default function AdVideos() {
     const top = gridTop.current
     if (top && top.getBoundingClientRect().top < 0) window.scrollTo({ top: top.offsetTop - 70 })
   }
+  // hero: "Explore <category>" / the film icon = open that part of the grid; the search icon = the search box
+  const toGrid = () => {
+    const top = gridTop.current
+    if (top) window.scrollTo({ top: top.offsetTop - 64, behavior: 'smooth' })
+  }
+  const explore = (slug: string | null) => {
+    nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
+    toGrid()
+  }
+  const searchBox = useRef<HTMLInputElement>(null)
+  const focusSearch = () => {
+    toGrid()
+    searchBox.current?.focus({ preventScroll: true })
+  }
 
   // lightbox state lives in ?v=<id> so one video can be shared
   const vid = params.get('v')
@@ -108,17 +122,14 @@ export default function AdVideos() {
   const shown = list.slice(0, limit)
   return (
     <>
-      <PageHero service="ads" title={t('videos.title')} sub={t('videos.sub')} share={{ path: active ? `/ads/videos/${active.slug}` : '/ads/videos', title: active ? `${active.count} ${active.category} ads by Dream Team Services` : `${total} ad videos by Dream Team Services` }}>
-        <span className="badge bg-surface py-2 text-[15px] text-ink shadow-card hairline">
-          <span className="text-grad text-[18px] font-bold tabular-nums">{total.toLocaleString('en-IN')}</span> {t('videos.count')}
-        </span>
-      </PageHero>
+      <VideoHero videos={all} activeSlug={active?.slug} paused={!!current} onPlay={open} onExplore={explore} onSearch={focusSearch} />
 
       <div ref={gridTop} className="glass sticky top-[64px] z-30 border-y border-[rgb(var(--line)/var(--line-a))]">
         <div className="container-x flex flex-col gap-2 py-2.5 lg:flex-row lg:items-center lg:gap-4">
           <label className="relative flex min-h-[44px] items-center lg:w-[280px] lg:shrink-0">
             <Search size={18} className="pointer-events-none absolute left-4 text-ink-3" aria-hidden />
             <input
+              ref={searchBox}
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
