@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { useLocation, useParams } from 'react-router-dom'
+import { ArrowUpRight } from 'lucide-react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { WorkSlider } from '../components/workslider/WorkSlider'
 import { SectorList } from '../components/workslider/SectorList'
 import { desktopShot } from '../components/Media'
@@ -54,6 +55,10 @@ export default function Websites() {
       />
 
       <section className="container-x pt-16 sm:pt-20">
+        <DemoTeaser />
+      </section>
+
+      <section className="container-x pt-16 sm:pt-20">
         <WantSection
           title={t('web.likeThis')}
           sub={`${t('web.startsAt')} ${inr(from)}. ${t('web.ctaSub')}`}
@@ -66,6 +71,28 @@ export default function Websites() {
   )
 }
 
+
+/** Live online-store demo (/demo/fashion): the fashion landing page from the founder's reference reel, phone-first. */
+function DemoTeaser() {
+  const { lang } = useLang()
+  const te = lang === 'te'
+  return (
+    <Link to="/demo/fashion" data-testid="demo-fashion-link" className="card group relative flex flex-col gap-5 overflow-hidden p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+      <div>
+        <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-3">{te ? 'లైవ్ డెమో' : 'Live demo'}</p>
+        <h2 className="mt-2 text-[24px] font-bold leading-tight tracking-[-0.02em] sm:text-[30px]">{te ? 'ఆన్‌లైన్ స్టోర్ డెమో – Fashion.' : 'Online store demo – Fashion.'}</h2>
+        <p className="mt-3 max-w-[52ch] text-[16px] text-ink-2">
+          {te
+            ? 'కార్డ్‌లు విచ్చుకునే హీరో, స్క్రోల్ చేస్తే ప్రోడక్ట్ రో, ఒక్క ట్యాప్‌తో ప్రోడక్ట్ పేజీ. ఫోన్‌లో ఓపెన్ చేసి చూడండి.'
+            : 'Fan-out hero, scroll into a product row, one-tap product page with size and colour. Open it on your phone.'}
+        </p>
+      </div>
+      <span className="btn-primary shrink-0 self-start sm:self-auto">
+        {te ? 'డెమో ఓపెన్ చేయండి' : 'Open the demo'} <ArrowUpRight size={18} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      </span>
+    </Link>
+  )
+}
 
 const LEAD = ['sreerasthu-silvers', 'indus-crop-care', 'standard-elevators', 'brightix', 'liveteck']
 /** strongest work first, only sites that have a desktop screenshot */

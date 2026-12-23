@@ -17,6 +17,7 @@ const AdVideos = lazy(() => import('./pages/AdVideos'))
 const Clients = lazy(() => import('./pages/Clients'))
 const Admin = lazy(() => import('./pages/Admin'))
 const NotFound = lazy(() => import('./pages/NotFound'))
+const FashionDemo = lazy(() => import('./pages/FashionDemo'))
 
 class Boundary extends Component<{ children: ReactNode }, { err: boolean }> {
   state = { err: false }
@@ -61,10 +62,12 @@ const group = (p: string) => (p.startsWith('/ads/videos') ? '/ads/videos' : p.st
 function Shell() {
   const location = useLocation()
   const admin = location.pathname.startsWith('/admin')
+  // /demo/*: standalone demo sites (own nav, no DTS chrome)
+  const bare = admin || location.pathname.startsWith('/demo')
   return (
     <>
-      {!admin && <Intro />}
-      <TopBar />
+      {!bare && <Intro />}
+      {!bare && <TopBar />}
       <ScrollTop />
       <main id="main" className="min-h-[70vh]">
         <Boundary>
@@ -96,6 +99,7 @@ function Shell() {
                   <Route path="/clients" element={<Clients />} />
                   <Route path="/clients/:slug" element={<Clients />} />
                   <Route path="/admin" element={<Admin />} />
+                  <Route path="/demo/fashion" element={<FashionDemo />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
@@ -103,8 +107,8 @@ function Shell() {
           </AnimatePresence>
         </Boundary>
       </main>
-      {!admin && <Footer />}
-      {!admin && <FloatingActions />}
+      {!bare && <Footer />}
+      {!bare && <FloatingActions />}
     </>
   )
 }

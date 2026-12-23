@@ -8,6 +8,7 @@ Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone
 Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.md` (open only when a detail is needed).
 
 ## State
+- 23 Dec (night, Fable): NEW `/demo/fashion` = live online-store demo copied from the founder's reference reel (Dts ads/references/fashion_landing_ref_DD68KjVzghB.mp4, Figma "Fashion." landing): `src/components/fashion/` (FashionStore.tsx, fashion.css, products.ts) + `src/pages/FashionDemo.tsx`; App.tsx hides Intro/TopBar/Footer/FloatingActions on `/demo/*`. One pinned stage (175svh desktop / 160svh phone, 100lvh stage + 100svh panel), phases intro -> fan -> row from scroll progress (0.32 / 0.24 hysteresis); same 6 cards fan out (x/y/rotate springs from measured slot centres) then straighten into a snapping horizontal scroller; card tap = product page overlay (layoutId shared image, size/colour pickers, Add to cart bumps the bag badge, Esc/Back closes, page scroll locked). Fonts: static `@fontsource/quicksand` 300/500/600/700 (WebKit draws the variable one thin). Photos: Unsplash hot-links in products.ts (swap for client photos when this becomes a real store). Teaser card on /websites (`demo-fashion-link`), SEO route + sitemap entry. Checks: `node shots-review/fashion.mjs <out> [base] [engines]` (Chromium+WebKit 1440/390/360: intro, fan, row, detail, back, fan again) and e2e step 11. Chromium e2e 29/29 PASS on the preview build; WebKit suite stopped at the known intro-timing flake, WebKit demo flow passed via fashion.mjs. NOT pushed.
 - Git: origin (dreamteamservicespvt/dts-portfolio) + copy repo (Satyanarayana2417/dts-portfolio) pushed together; the copy repo auto-deploys https://dts-portfolio-5med.vercel.app (commit author = the Siva GitHub noreply email, see Deploy). 23 Dec night: everything up to the videos hero is pushed + live-checked.
 - Site is DARK for everyone (`LIGHT_THEME_ENABLED=false`, src/lib/theme.ts). /social sections sit on lavender paper (#eeebf6).
 - Founder watches the Vite dev server on :5173 (HMR), so he sees CSS/TS edits live.
@@ -29,6 +30,7 @@ Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.
 - Shot scripts (preview or dev server): `node shots-review/heads.mjs <out> [base]` (both heads, Chromium+WebKit 1440/390/360), `shots-review/rdust.mjs <out> [base] [engines]` (review dust stage), deck.mjs, logos.mjs, sreviews.mjs.
 
 ## Next steps
+0. Founder's feedback on /demo/fashion (phone first): fan spacing, speeds, copy; then push with the rest.
 1. Founder's next feedback on the 3 changes above (reviews head, varsity Accounts head, card-shaped dust).
 2. Gayatri Associates: no Instagram link found (card says 'Social media' + 'View our work'): ask the founder for the link.
 3. Founder "push" -> `git push`, then deploy (see Deploy), open live /, /social, /clients/jemini-tiffins on a real iPhone.
