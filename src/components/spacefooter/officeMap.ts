@@ -92,7 +92,33 @@ function style(): StyleSpecification {
         'source-layer': 'transportation',
         minzoom: 9.5,
         filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary']]],
-        paint: { 'line-color': '#ffffff', 'line-opacity': fade([9.5, 0, 11, 0.38]), 'line-width': fade([10, 0.5, 14, 1.8]) },
+        paint: { 'line-color': '#ffffff', 'line-opacity': fade([9.5, 0, 11, 0.38, 14, 0.5]), 'line-width': fade([10, 0.5, 14, 1.8, 16, 4]) },
+      },
+      // the street dive (founder 23 Dec: "street clear ga kanipinchali"): the small streets, then their names
+      {
+        id: 'streets',
+        type: 'line',
+        source: 'omt',
+        'source-layer': 'transportation',
+        minzoom: 13.2,
+        filter: ['in', ['get', 'class'], ['literal', ['minor', 'service']]],
+        paint: { 'line-color': '#ffffff', 'line-opacity': fade([13.4, 0, 14.6, 0.42]), 'line-width': fade([13.4, 0.4, 16, 2.6]) },
+      },
+      {
+        id: 'street-names',
+        type: 'symbol',
+        source: 'omt',
+        'source-layer': 'transportation_name',
+        minzoom: 14,
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': fade([14, 11, 16, 13.5]),
+          'text-letter-spacing': 0.04,
+          'text-max-angle': 30,
+        },
+        paint: { 'text-color': 'rgba(255,255,255,0.92)', 'text-halo-color': 'rgba(0,0,0,0.8)', 'text-halo-width': 1.4, 'text-opacity': fade([14.2, 0, 14.9, 1]) },
       },
       { id: 'ap-fill', type: 'fill', source: 'ap', paint: { 'fill-color': '#8587e3', 'fill-opacity': fade([5, 0.2, 8, 0.12, 9.5, 0]) } },
       { id: 'ap-glow', type: 'line', source: 'ap', paint: { 'line-color': '#8f91ff', 'line-width': 10, 'line-blur': 8, 'line-opacity': fade([5, 0.95, 8.5, 0.55, 10, 0]) } },
@@ -200,7 +226,8 @@ export function createOfficeMap(el: HTMLElement, labels: MapLabels): OfficeMap {
     // Andhra: a slow push-in while the clouds clear, a short hold, then the flight to the office
     const ta = out(clamp(t / 0.36))
     const tk = inOut(clamp((t - 0.42) / 0.58))
-    const zoom = lerp(zA - 0.55, zA, ta) + (zK - zA) * tk + 1.4 * push
+    // push = the street dive after the landing: three zoom levels, from the whole city down to our street
+    const zoom = lerp(zA - 0.55, zA, ta) + (zK - zA) * tk + 3 * push
     // the office glides to the centre: its screen offset shrinks while the zoom grows (a smooth "fly to")
     const m = ramp(tk, 0, 0.75)
     const k = (1 - m) * Math.pow(2, zA - zoom)
@@ -213,7 +240,7 @@ export function createOfficeMap(el: HTMLElement, labels: MapLabels): OfficeMap {
     set(stateEl, 1 - ramp(zoom, zA + 1.1, zA + 2))
     set(cityEl, 1 - ramp(zoom, 10.2, 11))
     set(brandEl, ramp(zoom, 10.4, 11.2))
-    set(bigEl, ramp(zoom, 10.8, 11.6))
+    set(bigEl, ramp(zoom, 10.8, 11.6) * (1 - ramp(zoom, 13.4, 14.1)))
     set(pinIn, keep)
     const key = `${zoom.toFixed(4)}|${cx.toFixed(7)}|${cy.toFixed(7)}`
     if (key === lastKey) return
@@ -230,9 +257,9 @@ export function createOfficeMap(el: HTMLElement, labels: MapLabels): OfficeMap {
   }
   view(0)
 
-  // warm the cache for the city view (EOX tiles are cached for a week), so the landing is sharp
+  // warm the cache for the city view and the street window's push-in (EOX tiles are cached for a week), so both are sharp
   map.once('idle', () => {
-    for (let z = 10; z <= 14; z++) {
+    for (let z = 10; z <= 15; z++) {
       const n = 2 ** z
       const tx = Math.floor(mx(OFFICE[0]) * n)
       const ty = Math.floor(my(OFFICE[1]) * n)

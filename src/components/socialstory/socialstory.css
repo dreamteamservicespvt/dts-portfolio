@@ -292,3 +292,20 @@ html.sx-on { --bar: 15 11 32; }
 
 /* /social phones: Home's Client reviews block, on Home's near-black canvas (founder 23 Dec: same as Home) */
 .sx-reviews-dark { margin-top: 80px; background: rgb(5 5 8); color: rgb(246 246 253); overflow: hidden; }
+
+/* founder 23 Dec: phone package card walks Starter -> Ultra Pro by itself; all cards in one grid cell, the shown one fades/lifts in */
+.sx-pk-stack { display: grid; }
+.sx-pk-slot { grid-area: 1 / 1; min-width: 0; transition: opacity 0.5s ease, translate 0.5s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s; }
+.sx-pk-slot:not(.is-on) { opacity: 0; translate: 0 10px; pointer-events: none; visibility: hidden; transition: opacity 0.35s ease, translate 0.35s ease, visibility 0s linear 0.35s; }
+.sx-pk-slot > * { height: 100%; }
+@media (prefers-reduced-motion: reduce) { .sx-pk-slot, .sx-pk-slot:not(.is-on) { transition: none; translate: none; } }
+
+/* founder 23 Dec ("ee border konchem section lo kalispoyela"): the lavender page melts into the black footer. The footer's
+   6rem gap showed the black canvas, so its fade lay half on lavender (a grey band) and ended in a hard edge. Here the
+   footer sits right under the page, and a taller fade runs through the page's own violet into black, all on lavender. */
+main:has(.sx-page) + .ft { margin-top: 0; }
+main:has(.sx-page) + .ft::before {
+  height: clamp(200px, 20vw, 320px);
+  background: linear-gradient(180deg, rgb(26 20 51 / 0), rgb(26 20 51 / 0.07) 20%, rgb(26 20 51 / 0.24) 40%, rgb(20 15 40 / 0.52) 60%, rgb(10 8 22 / 0.82) 80%, #000);
+}
+main .sx-page { padding-bottom: clamp(210px, 21vw, 330px); }

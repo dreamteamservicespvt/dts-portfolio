@@ -9,8 +9,8 @@ export function Logo({ variant = 'full', className = '', alt = 'Dream Team Servi
   const [w, h] = variant === 'full' ? [368, 181] : [368, 120]
   return (
     <>
-      <img src={`/brand/${f}-on-light.png`} width={w} height={h} alt={alt} className={`dark:hidden ${className}`} decoding="async" />
-      <img src={`/brand/${f}-on-dark.png`} width={w} height={h} alt={alt} className={`hidden dark:block ${className}`} decoding="async" loading="lazy" />
+      <img src={`/brand/${f}-on-light.png`} width={w} height={h} alt={alt} className={`logo-on-light dark:hidden ${className}`} decoding="async" />
+      <img src={`/brand/${f}-on-dark.png`} width={w} height={h} alt={alt} className={`logo-on-dark hidden dark:block ${className}`} decoding="async" loading="lazy" />
     </>
   )
 }

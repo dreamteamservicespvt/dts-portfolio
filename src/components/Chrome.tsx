@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
 import { ArrowUp, Moon, Sun } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useContent } from '../data/content'
 import { useLang } from '../i18n/lang'
@@ -10,6 +10,7 @@ import { useTheme, LIGHT_THEME_ENABLED } from '../lib/theme'
 import { Logo } from './Media'
 import { SpaceFooter } from './spacefooter/SpaceFooter'
 import { MenuButton, MobileMenu } from './MobileMenu'
+import { useHeaderTone } from './headerTone'
 import type { StringKey } from '../i18n/strings'
 
 const NAV: { to: string; key: StringKey }[] = [
@@ -99,11 +100,17 @@ export function TopBar() {
   }, [])
   useEffect(() => setHidden(false), [pathname])
   const hide = hidden && !menu
+  // desktop: the bar takes the colour of the section under it (light sections get a light bar with dark text)
+  const bar = useRef<HTMLElement>(null)
+  const tone = useHeaderTone(bar, pathname)
   return (
     <header
+      ref={bar}
       data-hidden={hide || undefined}
+      data-tone={tone ? (tone.light ? 'light' : 'dark') : undefined}
       onFocusCapture={() => setHidden(false)}
-      className={`sticky top-0 transition-[background-color,border-color,transform] duration-300 ease-out ${hide ? 'max-md:-translate-y-full' : ''} ${menu ? 'z-[80] border-b border-transparent bg-canvas/0' : scrolled ? 'z-50 glass hairline-b' : 'z-50 border-b border-transparent bg-canvas/0'}`}>
+      style={tone ? ({ '--bar': tone.rgb } as CSSProperties) : undefined}
+      className={`sticky top-0 transition-[background-color,border-color,transform] duration-300 ease-out lg:duration-500 ${tone?.light ? 'hdr-light' : ''} ${hide ? 'max-md:-translate-y-full' : ''} ${menu ? 'z-[80] border-b border-transparent bg-canvas/0' : scrolled ? 'z-50 glass hairline-b' : 'z-50 border-b border-transparent bg-canvas/0'}`}>
       <div className="container-x flex h-[64px] items-center justify-between gap-4">
         <Link to="/" className="press -ml-1 flex items-center rounded-xl p-1" aria-label="Dream Team Services – Home">
           <Logo variant="mark" className="h-[26px] w-auto sm:h-[30px]" />

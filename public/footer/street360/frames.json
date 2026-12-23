@@ -1,0 +1,19 @@
+{
+ "count": 60,
+ "laptop": {
+  "dir": "l",
+  "w": 1120,
+  "h": 840
+ },
+ "phone": {
+  "dir": "p",
+  "w": 600,
+  "h": 800
+ },
+ "credit": "Imagery © 2026 Google",
+ "loop": true,
+ "v": 1798018975,
+ "motion": "pan on the spot at our gate, turning right one full circle (6 degrees a frame)",
+ "office": 0,
+ "boards": "frames 0-7 and 53-59 show the office with the DTS boards; frame 0 faces the gate"
+}

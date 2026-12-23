@@ -1,0 +1,10 @@
+
+FAIL locator.waitFor: Timeout 4000ms exceeded.
+Call log:
+[2m  - waiting for getByTestId('intro') to be visible[22m
+
+    at run (C:\Users\Latitude\OneDrive\Attachments\Desktop\Dts ads\DTS PORTFOLIO WEBSITE\tests\e2e.mjs:18:37)
+    at async file:///C:/Users/Latitude/OneDrive/Attachments/Desktop/Dts%20ads/DTS%20PORTFOLIO%20WEBSITE/tests/e2e.mjs:360:3 {
+  log: [ "  - waiting for getByTestId('intro') to be visible" ],
+  name: 'TimeoutError'
+}

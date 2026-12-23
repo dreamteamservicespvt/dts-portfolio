@@ -127,6 +127,22 @@
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     backdrop-filter: saturate(180%) blur(20px);
   }
+  /* desktop header over a light section (headerTone.ts): dark text and the dark-on-light logo */
+  @media (min-width: 1024px) {
+    header.hdr-light > .container-x {
+      --ink: 22 22 28;
+      --ink-2: 62 62 74;
+      --ink-3: 104 104 118;
+      --surface: 255 255 255;
+      --surface-2: 234 234 241;
+      --line: 0 0 0;
+      --line-a: 0.1;
+      color-scheme: light;
+    }
+    header.hdr-light.hairline-b { border-bottom-color: rgb(0 0 0 / 0.08); }
+    header.hdr-light .logo-on-dark { display: none; }
+    header.hdr-light .logo-on-light { display: block; }
+  }
   .text-grad {
     background: var(--grad);
     -webkit-background-clip: text;

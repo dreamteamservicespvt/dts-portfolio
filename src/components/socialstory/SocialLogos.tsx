@@ -1,5 +1,5 @@
 import '@fontsource/kaushan-script/latin-400.css'
-import { useCallback, useMemo, useState, type MouseEvent } from 'react'
+import { useCallback, useMemo, useState, type MouseEvent, type SyntheticEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { Client } from '../../data/types'
 import { useLang } from '../../i18n/lang'
@@ -16,7 +16,19 @@ const logoOf = (c: Client) => c.logoUrl || logoPath(c.logo) || ''
 
 export function SocialLogos({ clients }: { clients: Client[] }) {
   const { t, tr } = useLang()
-  const withLogo = useMemo(() => clients.filter((c) => hasAsset(logoOf(c))), [clients])
+  // founder 23 Dec: a logo that fails to load must never show a broken box: retry once, then drop that tile
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set())
+  const onImgError = useCallback((slug: string, e: SyntheticEvent<HTMLImageElement>) => {
+    const el = e.currentTarget
+    if (!el.dataset.retried) {
+      el.dataset.retried = '1'
+      const src = el.getAttribute('src') || ''
+      window.setTimeout(() => { el.src = src + (src.includes('?') ? '&' : '?') + 'r=1' }, 900)
+      return
+    }
+    setFailed((f) => (f.has(slug) ? f : new Set(f).add(slug)))
+  }, [])
+  const withLogo = useMemo(() => clients.filter((c) => hasAsset(logoOf(c)) && !failed.has(c.slug)), [clients, failed])
   const rows = useMemo(() => {
     const a: Client[] = []
     const b: Client[] = []
@@ -62,7 +74,7 @@ export function SocialLogos({ clients }: { clients: Client[] }) {
                         aria-label={tr(c, 'name')}
                         data-testid={copy ? undefined : `logo-${c.slug}`}
                       >
-                        <img src={img(logoOf(c), 360)} alt="" loading="lazy" decoding="async" draggable={false} />
+                        <img src={img(logoOf(c), 360)} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => onImgError(c.slug, e)} />
                       </button>
                     </li>
                   ))}

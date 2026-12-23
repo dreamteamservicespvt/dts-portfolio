@@ -1,6 +1,6 @@
 import { Check, Clapperboard, Image as ImageIcon, LayoutGrid, Megaphone, Star, Timer } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { AccountDeck } from '../components/accountdeck/AccountDeck'
 import { AccountsTitle } from '../components/accountdeck/AccountsTitle'
@@ -49,7 +49,33 @@ export default function Social() {
   const fromUi = (loc.state as { ui?: boolean } | null)?.ui
   useSpotlight(pkg && !fromUi ? `pkg-${pkg}` : undefined, [pkg])
   const pkgs = c.socialPackages
-  const sel = pkgs.find((p) => p.id === pkg) ?? pkgs.find((p) => p.best) ?? pkgs[0]
+  const best = pkgs.find((p) => p.best) ?? pkgs[0]
+  // founder 23 Dec: phones = the picker walks Starter -> Plus -> Pro -> Ultra Pro by itself while it is on screen;
+  // one step every 2 s (founder 23 Dec: "2 seconds ki oka sari change avvali"); the first touch / press / click on the
+  // picker stops it for good ("stop chesthey agaali"). No URL change while it walks. Reduced motion = stays on the best value.
+  const reduceMotion = useRef(typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches).current
+  const [autoI, setAutoI] = useState(() => (reduceMotion ? Math.max(0, pkgs.indexOf(best)) : 0))
+  const [held, setHeld] = useState(false)
+  const pickBox = useRef<HTMLDivElement>(null)
+  const walk = !wide && !pkg && !held && !reduceMotion && pkgs.length > 1
+  useEffect(() => {
+    const el = pickBox.current
+    if (!walk || !el) return
+    let timer = 0
+    const io = new IntersectionObserver(
+      ([e]) => {
+        window.clearInterval(timer)
+        if (e?.isIntersecting) timer = window.setInterval(() => setAutoI((i) => (i + 1) % pkgs.length), 2000)
+      },
+      { threshold: 0.35 },
+    )
+    io.observe(el)
+    return () => {
+      io.disconnect()
+      window.clearInterval(timer)
+    }
+  }, [walk, pkgs.length])
+  const sel = (pkg ? pkgs.find((p) => p.id === pkg) : undefined) ?? (wide ? undefined : pkgs[autoI]) ?? best
   if (pkg && !pkgs.some((p) => p.id === pkg)) return <NotFound />
   return (
     <div className="sx-page">
@@ -83,7 +109,7 @@ export default function Social() {
               ))}
             </ul>
           ) : (
-            <div className="mx-auto max-w-[560px]">
+            <div ref={pickBox} className="mx-auto max-w-[560px]" onPointerDown={() => setHeld(true)} onClick={() => setHeld(true)}>
               <div role="radiogroup" aria-label={t('social.pick')} className="grid grid-cols-4 gap-1 rounded-[22px] bg-surface-2 p-1 hairline">
                 {pkgs.map((p) => {
                   const on = p.id === sel.id
@@ -118,8 +144,16 @@ export default function Social() {
                   )
                 })}
               </div>
-              <div className="mt-4">
-                <PackageCard p={sel} focus={sel.id === pkg} n={pkgs.indexOf(sel) + 1} />
+              {/* all cards share one grid cell: the box keeps the tallest card's height, so the page never jumps while it walks */}
+              <div className="sx-pk-stack mt-4">
+                {pkgs.map((p, i) => {
+                  const on = p.id === sel.id
+                  return (
+                    <div key={p.id} className={`sx-pk-slot ${on ? 'is-on' : ''}`} aria-hidden={on ? undefined : true} {...({ inert: on ? undefined : '' } as object)}>
+                      <PackageCard p={p} focus={p.id === pkg} n={i + 1} />
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )}
