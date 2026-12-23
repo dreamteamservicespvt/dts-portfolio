@@ -4,7 +4,7 @@
 .ft.fs { padding-bottom: 0; background: #020308; }
 .fs-run { position: relative; height: 620svh; }
 .fs-stage {
-  position: sticky; top: 0; height: 100svh; overflow: hidden; isolation: isolate; contain: paint; color: #fff;
+  position: sticky; top: 0; height: 100svh; height: 100dvh; /* founder 23 Dec: dvh, so the stage grows when the phone URL bar hides (svh left a dark strip under the footer) */ overflow: hidden; isolation: isolate; contain: paint; color: #fff;
   background:
     radial-gradient(110% 62% at 50% 112%, rgb(18 32 78 / 0.9) 0%, rgb(8 12 34 / 0.65) 38%, transparent 72%),
     radial-gradient(70% 55% at 80% 38%, rgb(133 135 227 / 0.1), transparent 70%),

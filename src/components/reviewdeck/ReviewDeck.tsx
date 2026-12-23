@@ -55,6 +55,25 @@ export function ReviewDeck({ fallback }: { fallback: ReactNode }) {
   const [moving, setMoving] = useState(false)
   const [box, setBox] = useState<{ l: number; t: number; w: number } | null>(null)
   const real = list.length
+  const live = useRef<HTMLDivElement>(null)
+  const placeRef = useRef<() => void>(() => {})
+
+  // founder 23 Dec: 'see what we did' was cut on his phone (bigger system text). Centre the card AND its
+  // caption in the stage: lift the deck by half the caption's real height, re-measured whenever it changes.
+  const hasBox = box !== null
+  useEffect(() => {
+    const el = live.current
+    if (!el || state !== 'gl') return
+    const fit = () => {
+      const cap = Math.max(0, el.offsetHeight - (el.offsetWidth * 16) / 9)
+      engine.current?.setLift(cap / 2)
+      placeRef.current()
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [state, hasBox])
 
   useEffect(() => {
     if (!real || !canvas.current) return
@@ -71,8 +90,12 @@ export function ReviewDeck({ fallback }: { fallback: ReactNode }) {
       if (!g || !s) return
       const r = g.middleRect()
       const b = s.getBoundingClientRect()
-      setBox({ l: r.left - b.left, t: r.top - b.top, w: r.width })
+      setBox((o) => {
+        const n = { l: r.left - b.left, t: r.top - b.top, w: r.width }
+        return o && Math.abs(o.l - n.l) < 0.5 && Math.abs(o.t - n.t) < 0.5 && Math.abs(o.w - n.w) < 0.5 ? o : n
+      })
     }
+    placeRef.current = place
     void Promise.all(list.map(({ t }) => loadImg(posterSrc(t, 540)))).then((ims) => {
       if (dead || !canvas.current) return
       if (ims.some((im) => !im) || !DeckGL.supported()) return setState('off')
@@ -143,7 +166,7 @@ export function ReviewDeck({ fallback }: { fallback: ReactNode }) {
     <div className="rd-stage" ref={stage} data-testid="review-deck">
       <canvas ref={canvas} className={`ad-gl ad-canvas ${state === 'gl' ? 'is-ready' : ''}`} aria-hidden />
       {state === 'gl' && box && (
-        <div className="rd-live" style={{ left: box.l, top: box.t, width: box.w, opacity: moving ? 0 : 1 }}>
+        <div ref={live} className="rd-live" style={{ left: box.l, top: box.t, width: box.w, opacity: moving ? 0 : 1 }}>
           <TestimonialCard key={cur.t.id} item={cur.t} client={cur.client} />
         </div>
       )}

@@ -211,6 +211,7 @@ export class DeckGL {
   private dragVel = 0
   private visible = false
   private paused = false
+  private lift = 0
   private nextAuto = 0
   private W = 0
   private H = 0
@@ -390,6 +391,12 @@ export class DeckGL {
     if (v) this.nextAuto = Math.max(this.nextAuto, performance.now() + 700)
     this.kick()
   }
+  /** move the whole deck up by px (world units = px at the card plane), e.g. to leave room for a caption under the middle card */
+  setLift(px: number) {
+    if (Math.abs(px - this.lift) < 0.5) return
+    this.lift = px
+    this.kick()
+  }
   setPaused(p: boolean) {
     this.paused = p
     this.nextAuto = performance.now() + 1500
@@ -467,7 +474,7 @@ export class DeckGL {
         const t = smooth(0.0, 1.05, a)
         if (t <= 0.001) continue
         gl.bindTexture(gl.TEXTURE_2D, this.texs[i]!)
-        gl.uniform3f(this.loc.duPos!, d * space, 0, 0)
+        gl.uniform3f(this.loc.duPos!, d * space, this.lift, 0)
         gl.uniform1f(this.loc.duT!, t)
         gl.uniform1f(this.loc.duDrift!, this.o.drift ?? 1)
         gl.uniform1f(this.loc.duKeep!, this.o.keep ?? 0)
@@ -522,7 +529,7 @@ export class DeckGL {
     const gl = this.gl
     gl.bindTexture(gl.TEXTURE_2D, this.texs[i]!)
     gl.uniform2f(this.loc.cuSize!, w, h)
-    gl.uniform3f(this.loc.cuPos!, x, 0, z)
+    gl.uniform3f(this.loc.cuPos!, x, this.lift, z)
     gl.uniform1f(this.loc.cuRot!, rot)
     gl.uniform1f(this.loc.cuK!, k)
     gl.uniform1f(this.loc.cuBow!, bow)
@@ -568,7 +575,7 @@ export class DeckGL {
   middleRect() {
     const r = this.o.canvas.getBoundingClientRect()
     const { w, h } = this.layout()
-    return new DOMRect(r.left + r.width / 2 - w / 2, r.top + r.height / 2 - h / 2, w, h)
+    return new DOMRect(r.left + r.width / 2 - w / 2, r.top + r.height / 2 - h / 2 - this.lift, w, h)
   }
 
   private bindInput() {
