@@ -126,6 +126,10 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
   const sides = useRef<HTMLDivElement>(null)
   const centre = useRef<HTMLDivElement>(null)
   const cards = useRef<(HTMLElement | null)[]>([])
+  // founder 23 Dec phone video: the URL bar hiding fires a resize -> new geo -> the loop below restarts.
+  // The deal-in intro and the ring's spin live here so they never start over (the stack blinked out and flew in again).
+  const born = useRef(0)
+  const spin = useRef(0)
   const vids = useRef<(HTMLVideoElement | null)[]>([])
   const [geo, setGeo] = useState<Geo | null>(null)
   const list = useMemo(() => (ads as Ad[]).slice(0, N), [])
@@ -156,9 +160,8 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0
     let ps = -1
-    let spin = 0
     let last = performance.now()
-    const born = last
+    if (!born.current) born.current = last
     let live = true
     // ring videos: load + play only once the ring forms, pause when it folds back or leaves the screen
     let playing = false
@@ -191,10 +194,10 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
       const a = ease(clamp((ps - 0.08) / 0.34))
       const b = ease(clamp((ps - 0.5) / 0.26))
       // founder 22 Dec: the cards came up too late; now they are all in within ~0.55 s
-      const intro = reduce ? 1 : ease(clamp((now - born) / 650))
-      if (b > 0.9 && !reduce) spin += dt * 7
+      const intro = reduce ? 1 : ease(clamp((now - born.current) / 650))
+      if (b > 0.9 && !reduce) spin.current += dt * 7
       setPlay(b > 0.6)
-      const turn = spin + clamp((ps - 0.76) / 0.24) * 70
+      const turn = spin.current + clamp((ps - 0.76) / 0.24) * 70
 
       if (panel.current) panel.current.style.transform = `translate3d(0, ${-(a * H + b * (g.drip + 8))}px, 0)`
       if (title.current) {
