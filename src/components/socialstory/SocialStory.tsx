@@ -345,17 +345,22 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
         <div className="sx-cards" aria-hidden>
           {list.map((ad, k) => (
             <figure key={ad.slug} ref={(n) => void (cards.current[k] = n)} className="sx-card" style={{ zIndex: N - k }}>
-              <video
-                ref={(n) => void (vids.current[k] = n)}
-                poster={ad.poster}
-                data-src={ringSrc(ad.video)}
-                muted
-                loop
-                playsInline
-                preload="none"
-                disablePictureInPicture
-                draggable={false}
-              />
+              {/* poster stays underneath; the video fades in only once it really plays (WebKit showed white cards while it loaded) */}
+              <span className="sx-media">
+                <img src={ad.poster} alt="" loading={k < 4 ? 'eager' : 'lazy'} decoding="async" draggable={false} />
+                <video
+                  ref={(n) => void (vids.current[k] = n)}
+                  data-src={ringSrc(ad.video)}
+                  muted
+                  loop
+                  playsInline
+                  preload="none"
+                  disablePictureInPicture
+                  draggable={false}
+                  onPlaying={(e) => e.currentTarget.classList.add('is-on')}
+                  onError={(e) => e.currentTarget.classList.remove('is-on')}
+                />
+              </span>
               <figcaption>
                 <small>{lang === 'te' && ad.kindTe ? ad.kindTe : ad.kind}</small>
                 {ad.name}
