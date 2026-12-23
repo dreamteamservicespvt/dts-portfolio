@@ -2,7 +2,7 @@
    The scroll run is 620svh (570 on phones: the Earth + map part as before, then 240 / 230 for the street window);
    the stage is sticky; JS drives the Earth, the text blocks, the clouds, the map and the street window. */
 .ft.fs { padding-bottom: 0; background: #020308; }
-.fs-run { position: relative; height: 620svh; }
+.fs-run { position: relative; height: 620svh; background: rgb(9 15 38); } /* founder 23 Dec: the dark of the stage bottom, so the moment the phone URL bar slides away (before dvh catches up) shows no strip */
 .fs-stage {
   position: sticky; top: 0; height: 100svh; height: 100dvh; /* founder 23 Dec: dvh, so the stage grows when the phone URL bar hides (svh left a dark strip under the footer) */ overflow: hidden; isolation: isolate; contain: paint; color: #fff;
   background:

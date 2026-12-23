@@ -45,7 +45,7 @@
 
 .sx-pin { position: relative; height: 380vh; height: 380svh; margin-top: -64px; }
 .sx-stage {
-  position: sticky; top: 0; height: 100vh; height: 100svh; height: 100dvh; /* founder 23 Dec: dvh, svh left a white strip when the phone URL bar hid */ overflow: hidden;
+  position: sticky; top: 0; height: 100vh; height: 100lvh; /* founder 23 Dec: lvh = never shorter than the screen while the phone URL bar slides (svh/dvh showed a white strip); layout inside uses svh, see SocialStory */ overflow: hidden;
   background: var(--sx-paper);
   isolation: isolate;
 }

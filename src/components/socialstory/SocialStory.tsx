@@ -45,7 +45,7 @@ const mix = (a: Pose, b: Pose, t: number): Pose => ({
   s: lerp(a.s, b.s, t),
 })
 
-function geometry(W: number, H: number, ctaB = 0) {
+function geometry(W: number, H: number, ctaB = 0, SH = H) {
   const phone = W < 900
   // phones: the stack starts just under the Go viral button (measured), shrinking to fit the space left below it
   const room = ctaB ? (H - ctaB - 14) / 1.14 : Infinity
@@ -74,7 +74,24 @@ function geometry(W: number, H: number, ctaB = 0) {
     rs: hr / ch,
     R: ringD / 2 - hr / 2,
     rc: { x: W / 2, y: H * (phone ? 0.52 : 0.56) },
+    W,
+    H,
+    SH,
+    ctaB,
   }
+}
+
+/* founder 23 Dec phone videos ("permanent ga fix cheyi"): on phones the URL bar slides away while scrolling, so the
+   screen height changes. The stage is 100lvh (the tallest the screen gets), so no strip can ever show under it, not
+   even mid-slide. Everything inside is laid out from 100svh (the smallest; it never changes when the bar moves), so
+   nothing jumps, blinks or drifts off the ring centre. Desktop: svh = lvh = innerHeight. */
+function viewportPx(unit: 'svh' | 'lvh') {
+  const d = document.createElement('div')
+  d.style.cssText = `position:fixed;top:0;left:0;width:1px;height:100${unit};visibility:hidden;pointer-events:none`
+  document.body.appendChild(d)
+  const h = d.getBoundingClientRect().height
+  d.remove()
+  return h || window.innerHeight
 }
 type Geo = ReturnType<typeof geometry>
 
@@ -146,7 +163,12 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
       // where the Go viral button ends inside the green panel (independent of the panel's scroll offset)
       const cta = panel.current?.querySelector('.sx-cta')?.getBoundingClientRect()
       const top = panel.current?.getBoundingClientRect().top ?? 0
-      setGeo(geometry(window.innerWidth, window.innerHeight, cta ? cta.bottom - top : 0))
+      const W = window.innerWidth
+      const H = viewportPx('svh')
+      const SH = Math.max(H, viewportPx('lvh'))
+      const ctaB = Math.round(cta ? cta.bottom - top : 0)
+      // the URL bar moving fires resize too: same numbers = keep the same geo (the loop never restarts)
+      setGeo((o) => (o && o.W === W && Math.abs(o.H - H) < 1 && Math.abs(o.SH - SH) < 1 && o.ctaB === ctaB ? o : geometry(W, H, ctaB, SH)))
     }
     on()
     window.addEventListener('resize', on)
@@ -157,6 +179,8 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
     if (!geo) return
     const el = pin.current
     if (!el) return
+    // the 'DTS 2,096+' block sits on the ring's own centre (px from the same svh layout), not on a % of the taller stage
+    if (centre.current) centre.current.style.top = `${geo.rc.y}px`
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0
     let ps = -1
@@ -186,11 +210,11 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
       raf = 0
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      const H = window.innerHeight
-      const r = el!.getBoundingClientRect()
-      const p = clamp(-r.top / Math.max(1, r.height - H))
-      ps = ps < 0 || reduce ? p : ps + (p - ps) * Math.min(1, dt * 9)
       const g = geo!
+      const H = g.H
+      const r = el!.getBoundingClientRect()
+      const p = clamp(-r.top / Math.max(1, r.height - g.SH))
+      ps = ps < 0 || reduce ? p : ps + (p - ps) * Math.min(1, dt * 9)
       const a = ease(clamp((ps - 0.08) / 0.34))
       const b = ease(clamp((ps - 0.5) / 0.26))
       // founder 22 Dec: the cards came up too late; now they are all in within ~0.55 s
@@ -199,7 +223,8 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
       setPlay(b > 0.6)
       const turn = spin.current + clamp((ps - 0.76) / 0.24) * 70
 
-      if (panel.current) panel.current.style.transform = `translate3d(0, ${-(a * H + b * (g.drip + 8))}px, 0)`
+      // the green panel is as tall as the stage (lvh): it travels the full stage height so it always clears it
+      if (panel.current) panel.current.style.transform = `translate3d(0, ${-(a * g.SH + b * (g.drip + 8))}px, 0)`
       if (title.current) {
         title.current.style.transform = `translate3d(0, ${(1 - a) * H * 0.3 - b * H * 0.36}px, 0)`
         title.current.style.opacity = String(1 - b)
