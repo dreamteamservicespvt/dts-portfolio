@@ -121,10 +121,10 @@ void main() {
   // spread: most grains stay near their spot, a few fly far, so the cloud edge is soft and uneven
   vec3 r = aR.yzw - 0.5;
   float far = 0.55 + 1.6 * aR.x * aR.x * aR.x;
-  // keep (reviews): most grains hold the card's shape and only shimmer; ~14% fly off as smoke (the soft halo)
-  float fly = step(0.86, aR.x);
-  float hold = mix(1.0, mix(0.3, 1.0, fly), uKeep);
-  float calm = mix(1.0, mix(0.12, 1.25, fly), uKeep);
+  // keep (reviews): most grains hold the card's shape and only shimmer; ~7% drift off close to the card (clean, like the ref frame)
+  float fly = step(0.93, aR.x);
+  float hold = mix(1.0, mix(0.26, 0.55, fly), uKeep);
+  float calm = mix(1.0, mix(0.1, 0.6, fly), uKeep);
   float lift = mix(1.0, fly, uKeep);
   vec3 off = r * far * vec3(uSize.x * 0.42, uSize.y * 0.24, uSize.x * 0.55) * tp * hold;
   off.x += uDir * tp * uSize.x * 0.12 * (aR.y + 0.15);

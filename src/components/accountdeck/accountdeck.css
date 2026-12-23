@@ -106,7 +106,8 @@
 .vs-star--l { left: 0.2em; } .vs-star--r { right: 0.2em; }
 .vs-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; margin: 1.6rem 0 0; }
 .vs-tags span {
-  background: #141024; color: #fff; padding: 0.44em 0.95em 0.4em;
+  background: #141024; color: #fff; padding: 0.44em 0.95em 0.4em; border-radius: 0.6em; /* brain rule: no square chips */
+  box-shadow: 0 6px 16px -6px rgb(20 16 36 / 0.45);
   font-family: 'Oswald', 'Oswald Variable', 'Noto Sans Telugu Variable', sans-serif; font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.14em; font-size: clamp(11.5px, 1.1vw, 15px); line-height: 1.2;
 }
