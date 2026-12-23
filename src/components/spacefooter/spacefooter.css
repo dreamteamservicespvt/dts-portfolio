@@ -1,0 +1,210 @@
+/* Space footer (founder 23 Dec, reel references/ref_Cr_fCrmNWQL_space-website.mp4, sections 1 + 2, then the dive to our office).
+   The scroll run is 380svh (340 on phones); the stage is sticky; JS drives the Earth, the text blocks, the clouds and the map. */
+.ft.fs { padding-bottom: 0; background: #020308; }
+.fs-run { position: relative; height: 380svh; }
+.fs-stage {
+  position: sticky; top: 0; height: 100svh; overflow: hidden; isolation: isolate; contain: paint; color: #fff;
+  background:
+    radial-gradient(110% 62% at 50% 112%, rgb(18 32 78 / 0.9) 0%, rgb(8 12 34 / 0.65) 38%, transparent 72%),
+    radial-gradient(70% 55% at 80% 38%, rgb(133 135 227 / 0.1), transparent 70%),
+    #000; /* founder 23 Dec: our dark theme = black, so the page above melts straight into the footer */
+}
+.fs-sky { position: absolute; left: 0; top: 0; width: 100%; height: 108%; pointer-events: none; }
+.fs-planet {
+  position: absolute; left: 0; top: 0; width: 600px; height: 600px; border-radius: 50%; pointer-events: none;
+  will-change: transform; transform-origin: 50% 50%; backface-visibility: hidden;
+  /* until the photo has loaded: a dark blue disc, never an empty hole */
+  background: radial-gradient(circle at 42% 38%, #2a5a9a, #0c2148 62%, #040b1c);
+}
+.fs-planet.is-ready { background: none; }
+.fs-photo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 50%; user-select: none; -webkit-user-drag: none; }
+/* thin blue atmosphere just outside the limb, inside the planet's own box so it scales with it */
+.fs-glow {
+  position: absolute; inset: -12%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle closest-side, transparent 80.5%, rgb(150 195 255 / 0.36) 82.5%, rgb(90 150 255 / 0.16) 87%, rgb(60 120 255 / 0.05) 93%, transparent 100%);
+}
+
+/* shared type (reel: tracked sans eyebrow, classic serif title, short cyan rule, white glowing pills) */
+.fs-eyebrow { margin: 0; font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 1.2; letter-spacing: 0.32em; text-transform: uppercase; color: rgb(255 255 255 / 0.8); }
+.fs-title {
+  margin: 12px 0 0; font-family: 'Cinzel Variable', 'Noto Sans Telugu', Georgia, serif; font-weight: 500; text-transform: uppercase;
+  font-size: clamp(48px, 7.4vw, 116px); line-height: 0.96; letter-spacing: 0.02em; color: #fff;
+  text-shadow: 0 0 40px rgb(140 190 255 / 0.18);
+}
+.fs-rule { display: block; width: 56px; height: 2px; margin-top: 22px; border-radius: 2px; background: linear-gradient(90deg, #8587e3, #5ad2e8); box-shadow: 0 0 12px rgb(133 135 227 / 0.55); }
+.fs-copy { margin: 18px 0 0; max-width: 46ch; font-size: 15px; line-height: 1.6; color: rgb(255 255 255 / 0.74); }
+.fs-pill {
+  display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 28px; margin-top: 26px; border-radius: 999px;
+  background: #f2f5ff; color: #091022; font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 0 26px rgb(140 190 255 / 0.5);
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.fs-pill:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px #fff, 0 0 40px rgb(140 190 255 / 0.75); }
+.fs-stage a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 999px; }
+
+/* section 1: centred */
+.fs-s1 {
+  position: absolute; left: 0; right: 0; top: clamp(88px, 11svh, 108px); padding: 0 24px; /* founder 23 Dec: less empty space above DREAM TEAM */
+  display: flex; flex-direction: column; align-items: center; text-align: center; will-change: transform, opacity;
+}
+.fs-s1 .fs-copy { max-width: 52ch; }
+
+/* the small planets at the sides */
+.fs-sides { position: absolute; inset: 0; pointer-events: none; }
+.fs-side {
+  position: absolute; top: 57%; display: flex; align-items: center; gap: 16px; pointer-events: auto;
+  font-family: 'Cinzel Variable', Georgia, serif; font-size: 12px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: rgb(255 255 255 / 0.72);
+  transition: color 0.2s;
+}
+.fs-side:hover { color: #fff; }
+.fs-side.is-left { left: 0; transform: translateX(calc(-1 * var(--fs-out, 0px))); }
+.fs-side.is-right { right: 0; transform: translateX(var(--fs-out, 0px)); }
+.fs-moon, .fs-mars { flex: none; width: 66px; height: 66px; border-radius: 50%; }
+.fs-moon {
+  margin-left: -28px;
+  background: radial-gradient(circle at 64% 36%, #efede8, #b4b0a8 40%, #5a5752 74%, #1d1c1b);
+  box-shadow: inset -9px -7px 16px rgb(0 0 0 / 0.6), 0 0 20px rgb(255 255 255 / 0.08);
+}
+.fs-mars {
+  margin-right: -28px;
+  background: radial-gradient(circle at 34% 34%, #f7a86c, #d4652e 38%, #7d2b12 72%, #2a0d06);
+  box-shadow: inset 9px -7px 16px rgb(0 0 0 / 0.55), 0 0 24px rgb(255 120 60 / 0.2);
+}
+
+/* section 2: copy on the left, the Earth on the right */
+.fs-s2 {
+  position: absolute; left: max(48px, calc((100% - 1240px) / 2)); top: 50%; translate: 0 -50%; width: min(540px, 46%);
+  opacity: 0; will-change: transform, opacity;
+}
+.fs-s2 .fs-title { font-size: clamp(54px, 6.4vw, 108px); }
+/* founder 23 Dec: DREAM TEAM = the old footer word (heavy sans, edge to edge, faint white fading down) */
+.fs-brand {
+  width: calc(100% + 48px); margin: 14px -24px 0; overflow: hidden; user-select: none;
+  font-family: 'Inter Variable', 'Noto Sans Telugu Variable', system-ui, sans-serif; text-transform: uppercase;
+  font-size: clamp(44px, 14.6vw, 290px); font-weight: 800; line-height: 0.82; letter-spacing: -0.045em; text-align: center; white-space: nowrap;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.018) 92%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.fs-rows { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.fs-rows a { display: inline-flex; align-items: center; gap: 11px; min-height: 36px; font-size: 15px; font-weight: 500; color: rgb(255 255 255 / 0.84); transition: color 0.2s; }
+.fs-rows a:hover { color: #fff; }
+.fs-rows svg { flex: none; opacity: 0.85; }
+.fs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; }
+.fs-actions .fs-pill { margin-top: 0; }
+.fs-round {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 999px; background: rgb(242 245 255 / 0.92); color: #091022;
+  box-shadow: 0 0 24px rgb(140 190 255 / 0.5); transition: transform 0.25s;
+}
+.fs-round:hover { transform: translateY(-2px); }
+.fs-follow { display: inline-flex; gap: 8px; margin-left: 8px; }
+.fs-follow a {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; color: #fff;
+  background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); transition: background 0.2s;
+}
+.fs-follow a:hover { background: rgb(255 255 255 / 0.16); }
+
+.fs-bottom {
+  position: absolute; left: max(24px, calc((100% - 1240px) / 2)); right: max(24px, calc((100% - 1240px) / 2)); bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 28px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 0.08);
+  font-size: 12.5px; color: rgb(255 255 255 / 0.5); opacity: 0;
+}
+.fs-bottom p { margin: 0; }
+.fs-bottom a { color: rgb(255 255 255 / 0.66); transition: color 0.2s; }
+.fs-bottom a:hover { color: #fff; }
+/* desktop: keep the row clear of the floating WhatsApp / back-to-top buttons */
+@media (min-width: 900px) { .fs-bottom { right: max(132px, calc((100% - 1240px) / 2)); } }
+
+/* phones and small tablets */
+@media (max-width: 899px) {
+  .fs-run { height: 340svh; }
+  .fs-s1 { top: clamp(78px, 10svh, 96px); }
+  .fs-title, .fs-s2 .fs-title { font-size: clamp(40px, 12.4vw, 66px); }
+  .fs-copy { font-size: 14px; }
+  .fs-side { top: 55%; gap: 10px; font-size: 10.5px; letter-spacing: 0.24em; }
+  .fs-moon, .fs-mars { width: 42px; height: 42px; }
+  .fs-moon { margin-left: -16px; }
+  .fs-mars { margin-right: -16px; }
+  .fs-s2 { left: 24px; right: 24px; width: auto; top: auto; translate: none; bottom: calc(var(--fs-foot, 60px) + 32px + env(safe-area-inset-bottom)); }
+  .fs-s2 .fs-rule { margin-top: 16px; }
+  .fs-s2 .fs-copy { margin-top: 12px; }
+  .fs-rows { margin-top: 14px; gap: 0; }
+  .fs-rows a { min-height: 32px; font-size: 14px; }
+  .fs-actions { margin-top: 16px; gap: 10px; }
+  .fs-actions .fs-pill, .fs-round { height: 42px; }
+  .fs-round { width: 42px; }
+  .fs-follow { margin-left: 2px; gap: 6px; }
+  .fs-follow a { width: 36px; height: 36px; }
+  .fs-bottom { right: 86px; flex-direction: column; gap: 1px; padding-top: 10px; font-size: 11px; line-height: 1.45; }
+}
+@media (max-width: 899px) and (max-height: 700px) {
+  .fs-s2 .fs-tag { display: none; }
+}
+
+/* 3. the dive (founder 23 Dec): the pin on Kakinada, the clouds, the white-out, the office map and the Visit us card */
+.fs-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; visibility: hidden; pointer-events: none; will-change: transform, opacity; }
+.fs-pin-dot { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgb(133 135 227 / 0.65), 0 0 18px 6px rgb(90 210 232 / 0.55); }
+.fs-pin-ring { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.85); animation: fs-ping 1.9s cubic-bezier(0.2, 0.7, 0.3, 1) infinite; }
+@keyframes fs-ping { from { transform: scale(0.3); opacity: 0.95; } to { transform: scale(1.7); opacity: 0; } }
+.fs-pin-label {
+  position: absolute; left: 18px; top: -12px; height: 24px; padding: 0 12px; display: flex; align-items: center; white-space: nowrap; border-radius: 999px;
+  font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.26em; text-transform: uppercase; color: #fff;
+  background: rgb(6 10 24 / 0.62); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 6px 18px rgb(0 0 0 / 0.4);
+}
+.fs-land { position: absolute; inset: 0; pointer-events: none; }
+/* the open-source map (MapLibre, officeMap.ts): full-bleed, not interactive (it is driven by the scroll) */
+/* (.fs-stage .fs-map: MapLibre's own .maplibregl-map rule sets position: relative, this must win) */
+.fs-stage .fs-map { position: absolute; inset: 0; overflow: hidden; background: #03060d; opacity: 0; visibility: hidden; will-change: opacity; }
+.fs-map .maplibregl-canvas { outline: none; }
+.fs-map .maplibregl-ctrl-top-right { top: 76px; pointer-events: auto; }
+.fs-map .maplibregl-ctrl-attrib.maplibregl-compact { background: rgb(6 10 24 / 0.72); color: rgb(255 255 255 / 0.75); }
+.fs-map .maplibregl-ctrl-attrib a { color: #fff; }
+.fs-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
+/* a dark fade at the bottom so the card and the bottom row read over the satellite image */
+.fs-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(180deg, transparent, rgb(2 3 8 / 0.62) 55%, rgb(2 3 8 / 0.9)); opacity: 0; visibility: hidden; }
+/* map labels: Andhra Pradesh over its glowing outline, the pin on our office (KAKINADA from afar, our name in the city) */
+.fs-mk-state {
+  white-space: nowrap; pointer-events: none; font-family: 'Cinzel Variable', 'Noto Sans Telugu', Georgia, serif; font-size: clamp(15px, 1.7vw, 24px); font-weight: 600;
+  letter-spacing: 0.24em; text-transform: uppercase; color: #fff; text-shadow: 0 0 18px rgb(133 135 227 / 0.9), 0 2px 10px rgb(0 0 0 / 0.8);
+}
+.fs-mk-pin { width: 0; height: 0; pointer-events: none; transform-origin: 0 0; }
+.fs-mk-pin > * { scale: var(--mk-s, 1); }
+.fs-mk-pin .fs-pin-dot { left: -8px; top: -8px; width: 16px; height: 16px; box-shadow: 0 0 0 4px rgb(133 135 227 / 0.75), 0 0 26px 8px rgb(90 210 232 / 0.6); }
+.fs-pin-ring.is-late { animation-delay: 0.95s; }
+/* the map pin's label sits centred under the dot, so it never runs off a phone screen */
+.fs-mk-label {
+  position: absolute; left: 0; top: 20px; translate: -50% 0; height: 26px; padding: 0 12px; display: flex; align-items: center; white-space: nowrap; border-radius: 999px;
+  font-family: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif; font-size: 11.5px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: #fff;
+  background: rgb(6 10 24 / 0.72); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24), 0 6px 18px rgb(0 0 0 / 0.45), 0 0 22px -4px rgb(133 135 227 / 0.7);
+}
+.fs-mk-label.is-brand { opacity: 0; }
+.fs-card {
+  position: absolute; left: max(40px, calc((100% - 1240px) / 2)); bottom: calc(var(--fs-foot, 60px) + 28px + env(safe-area-inset-bottom));
+  width: min(420px, 44%); padding: 26px 26px 24px; border-radius: 22px; pointer-events: auto;
+  background: linear-gradient(160deg, rgb(16 20 44 / 0.94), rgb(6 8 20 / 0.94));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 30px 70px -24px rgb(0 0 0 / 0.85), 0 0 46px -12px rgb(133 135 227 / 0.4);
+  opacity: 0; visibility: hidden; will-change: transform, opacity;
+}
+.fs-card-name { margin: 10px 0 0; font-family: 'Cinzel Variable', Georgia, serif; font-size: clamp(24px, 2.2vw, 32px); font-weight: 600; line-height: 1.1; letter-spacing: 0.02em; text-transform: uppercase; color: #fff; }
+.fs-card-city { display: inline-flex; align-items: center; gap: 9px; margin-top: 10px; min-height: 32px; font-size: 14.5px; color: rgb(255 255 255 / 0.8); transition: color 0.2s; }
+.fs-card-city:hover { color: #fff; }
+.fs-card .fs-actions { margin-top: 18px; }
+.fs-card .fs-pill { gap: 8px; padding: 0 22px; }
+.fs-cloud { position: absolute; left: 0; top: 0; width: 512px; height: 512px; opacity: 0; visibility: hidden; pointer-events: none; user-select: none; transform-origin: 50% 50%; will-change: transform, opacity; }
+.fs-haze {
+  position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; will-change: opacity;
+  background: radial-gradient(120% 95% at 50% 45%, rgb(246 248 252) 0%, rgb(230 236 245) 50%, rgb(204 214 232) 100%);
+}
+@media (max-width: 899px) {
+  /* phones: the card sits over the bottom of the map, just above the bottom row */
+  .fs-card { left: 16px; right: 16px; bottom: calc(var(--fs-foot, 60px) + 16px + env(safe-area-inset-bottom)); width: auto; padding: 18px 18px 16px; border-radius: 18px; }
+  .fs-card-name { margin-top: 8px; font-size: 22px; }
+  .fs-card-city { margin-top: 6px; font-size: 13.5px; }
+  .fs-card .fs-actions { margin-top: 12px; }
+  .fs-scrim { height: 62%; }
+}
+
+/* reduced motion: no pin, no dive, only section 2 with a still Earth */
+.fs.is-still .fs-run { height: auto; }
+.fs.is-still .fs-stage { position: relative; height: max(100svh, 640px); }
+.fs.is-still .fs-s1, .fs.is-still .fs-sides, .fs.is-still .fs-pin, .fs.is-still .fs-land, .fs.is-still .fs-cloud, .fs.is-still .fs-haze { display: none; }
+.fs.is-still .fs-s2, .fs.is-still .fs-bottom { opacity: 1; }

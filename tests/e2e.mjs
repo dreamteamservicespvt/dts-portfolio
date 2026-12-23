@@ -297,7 +297,8 @@ async function run(engineName, engine) {
     assert.equal(Number(await page.getByTestId('video-grid').getAttribute('data-count')), cats.total)
     assert.equal(await page.getByTestId('video-card').count(), 24, 'first page = 24')
     assert.equal(await page.locator('iframe').count(), 0, 'no iframes before a tap')
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    // end of the GRID, not the page: the space footer under it is several screens tall
+    await page.evaluate(() => { const g = document.querySelector('[data-testid="video-grid"]'); window.scrollTo(0, g.getBoundingClientRect().bottom + scrollY - innerHeight) })
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="video-card"]').length >= 48, null, { timeout: 8000 })
     ok(`${engineName}: /ads/videos lazy JSON, ${cats.total} videos, 24 per page + infinite scroll`)
     const months = await page.evaluate(async () => (await (await fetch('/data/videos.json')).json()).map((v) => v.date || ''))

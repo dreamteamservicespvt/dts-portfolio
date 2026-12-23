@@ -8,6 +8,7 @@ import { WhatsAppIcon, type BrandName } from '../lib/brandIcons'
 import { DTS_MAP_LINK, PHONE_DISPLAY, PHONE_TEL, waTo } from '../lib/site'
 import { useTheme, LIGHT_THEME_ENABLED } from '../lib/theme'
 import { Logo } from './Media'
+import { SpaceFooter } from './spacefooter/SpaceFooter'
 import { MenuButton, MobileMenu } from './MobileMenu'
 import type { StringKey } from '../i18n/strings'
 
@@ -211,25 +212,26 @@ export function FloatingActions() {
   )
 }
 
+/** Footer = the space footer (founder 23 Dec: the Earth from the reel, sections 1 + 2; Services / Our work columns removed). */
+export function Footer() {
+  const { theme } = useTheme()
+  // founder 23 Dec: the space footer is for the dark theme only (light is switched off for now, see lib/theme)
+  return theme === 'dark' ? <SpaceFooter /> : <ClassicFooter />
+}
+
 const SOCIAL: BrandName[] = ['instagram', 'facebook', 'youtube', 'linkedin']
 
 const SOCIAL_NAME: Partial<Record<string, string>> = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', linkedin: 'LinkedIn' }
 
-/** Dark footer (reference: big faint brand word on top, brand + four link columns, small bottom row). Same look on every page and theme. */
-export function Footer() {
+/** Light-theme footer: big faint DREAM TEAM word, brand, contact, follow us, bottom row (Services / Our work removed 23 Dec). */
+function ClassicFooter() {
   const { t, tr } = useLang()
   const c = useContent()
   const co = c.company
   const links = co.social as Record<string, string | undefined>
   const social = SOCIAL.filter((s) => links[s])
-  const work: { to: string; label: string }[] = [
-    { to: '/ads/videos', label: t('nav.videos') },
-    { to: '/websites', label: t('nav.websites') },
-    { to: '/clients', label: t('nav.clients') },
-    { to: '/offers', label: t('nav.offers') },
-  ]
   return (
-    <footer className="ft">
+    <footer className="ft" data-testid="site-footer">
       <p aria-hidden className="ft-word">
         DREAM TEAM
       </p>
@@ -241,26 +243,6 @@ export function Footer() {
             </Link>
             <p className="ft-about">{t('footer.about')}</p>
           </div>
-          <nav className="ft-col" aria-labelledby="ft-services">
-            <h2 id="ft-services">{t('footer.services')}</h2>
-            <ul>
-              {c.services.map((s) => (
-                <li key={s.id}>
-                  <Link to={`/${s.id}`}>{tr(s, 'name')}</Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <nav className="ft-col" aria-labelledby="ft-work">
-            <h2 id="ft-work">{t('footer.work')}</h2>
-            <ul>
-              {work.map((w) => (
-                <li key={w.to}>
-                  <Link to={w.to}>{w.label}</Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
           <div className="ft-col ft-contact">
             <h2>{t('footer.contact')}</h2>
             <ul>
@@ -270,11 +252,9 @@ export function Footer() {
                 </a>
               </li>
               <li>
-                {/* tel: = the phone's dial pad opens with the number */}
                 <a href={`tel:${PHONE_TEL}`} data-testid="footer-call">Call {PHONE_DISPLAY}</a>
               </li>
               <li>
-                {/* founder 21 Dec: the city opens our Google profile (map) */}
                 <a href={DTS_MAP_LINK} target="_blank" rel="noopener noreferrer" data-testid="footer-map">
                   {tr(co, 'city')}
                 </a>
