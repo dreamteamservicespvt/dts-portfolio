@@ -268,3 +268,48 @@ html.fs-landed [data-float] * { pointer-events: none; }
 .fs.is-still .fs-stage { position: relative; height: max(100svh, 640px); }
 .fs.is-still .fs-s1, .fs.is-still .fs-sides, .fs.is-still .fs-pin, .fs.is-still .fs-land, .fs.is-still .fs-cloud, .fs.is-still .fs-haze { display: none; }
 .fs.is-still .fs-s2, .fs.is-still .fs-bottom { opacity: 1; }
+
+/* founder 23 Dec: /social PHONES, the lavender page melts into the footer's space (no hard line): a band at the bottom
+   of the page's empty end, lavender -> violet haze -> space black, with lavender dust falling into the stars */
+@media (max-width: 899px) {
+  html.sx-on .ft.fs { position: relative; }
+  html.sx-on .ft.fs::before {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 132px; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(1.1px 1.1px at 94.9% 96.0%, rgb(190 180 245 / 0.46) 70%, transparent 100%),
+      radial-gradient(1.3px 1.3px at 53.0% 66.1%, rgb(190 180 245 / 0.81) 70%, transparent 100%),
+      radial-gradient(1.8px 1.8px at 22.1% 67.5%, rgb(238 235 246 / 0.9) 70%, transparent 100%),
+      radial-gradient(1.8px 1.8px at 71.0% 38.4%, rgb(255 255 255 / 0.46) 70%, transparent 100%),
+      radial-gradient(1.1px 1.1px at 5.8% 61.6%, rgb(214 206 250 / 0.74) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 97.1% 78.7%, rgb(190 180 245 / 0.73) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 28.1% 98.3%, rgb(255 255 255 / 0.74) 70%, transparent 100%),
+      radial-gradient(1.8px 1.8px at 48.3% 47.4%, rgb(214 206 250 / 0.79) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 17.9% 47.8%, rgb(214 206 250 / 0.79) 70%, transparent 100%),
+      radial-gradient(1.8px 1.8px at 8.2% 76.4%, rgb(190 180 245 / 0.47) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 28.1% 96.8%, rgb(190 180 245 / 0.5) 70%, transparent 100%),
+      radial-gradient(1.8px 1.8px at 89.5% 73.9%, rgb(190 180 245 / 0.72) 70%, transparent 100%),
+      radial-gradient(1.1px 1.1px at 62.0% 44.8%, rgb(255 255 255 / 0.8) 70%, transparent 100%),
+      radial-gradient(1.1px 1.1px at 54.5% 52.5%, rgb(214 206 250 / 0.92) 70%, transparent 100%),
+      radial-gradient(1.8px 1.8px at 3.4% 67.8%, rgb(214 206 250 / 0.65) 70%, transparent 100%),
+      radial-gradient(1.3px 1.3px at 68.7% 89.7%, rgb(238 235 246 / 0.85) 70%, transparent 100%),
+      radial-gradient(1.1px 1.1px at 98.8% 73.6%, rgb(255 255 255 / 0.62) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 3.7% 70.6%, rgb(214 206 250 / 0.68) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 45.9% 86.6%, rgb(238 235 246 / 0.56) 70%, transparent 100%),
+      radial-gradient(1.3px 1.3px at 65.0% 74.8%, rgb(255 255 255 / 0.58) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 1.2% 46.2%, rgb(255 255 255 / 0.78) 70%, transparent 100%),
+      radial-gradient(1.8px 1.8px at 89.5% 89.9%, rgb(214 206 250 / 0.48) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 42.5% 74.1%, rgb(238 235 246 / 0.84) 70%, transparent 100%),
+      radial-gradient(1.3px 1.3px at 10.8% 90.6%, rgb(255 255 255 / 0.62) 70%, transparent 100%),
+      radial-gradient(1.1px 1.1px at 95.2% 53.3%, rgb(238 235 246 / 0.62) 70%, transparent 100%),
+      radial-gradient(1.8px 1.8px at 56.1% 52.2%, rgb(190 180 245 / 0.85) 70%, transparent 100%),
+      radial-gradient(1.3px 1.3px at 37.7% 26.6%, rgb(255 255 255 / 0.82) 70%, transparent 100%),
+      radial-gradient(1.3px 1.3px at 68.1% 49.6%, rgb(255 255 255 / 0.78) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 42.0% 97.6%, rgb(214 206 250 / 0.69) 70%, transparent 100%),
+      radial-gradient(1.1px 1.1px at 29.8% 72.8%, rgb(238 235 246 / 0.56) 70%, transparent 100%),
+      radial-gradient(1.1px 1.1px at 49.8% 92.7%, rgb(255 255 255 / 0.79) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 32.0% 56.7%, rgb(190 180 245 / 0.85) 70%, transparent 100%),
+      radial-gradient(1.8px 1.8px at 34.1% 97.9%, rgb(255 255 255 / 0.47) 70%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 88.3% 86.7%, rgb(255 255 255 / 0.8) 70%, transparent 100%),
+      linear-gradient(to bottom, rgb(238 235 246 / 0) 0%, rgb(206 198 240 / 0.55) 26%, rgb(112 96 196 / 0.62) 52%, rgb(34 26 78 / 0.9) 80%, #020308 100%);
+  }
+}
