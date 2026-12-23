@@ -68,7 +68,9 @@ export function useSpotlight(id: string | undefined, deps: unknown[] = []) {
       if (!el) return
       done.current = id
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
+      // far below (e.g. /social/pro under the long pinned story): jump, don't crawl through screens of animation
+      const far = Math.abs(el.getBoundingClientRect().top) > window.innerHeight * 2
+      el.scrollIntoView({ behavior: reduce || far ? 'auto' : 'smooth', block: 'center' })
       el.classList.remove('spotlight')
       void el.offsetWidth
       el.classList.add('spotlight')
