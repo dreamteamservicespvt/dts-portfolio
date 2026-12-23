@@ -282,6 +282,8 @@ const en = {
   'social.accountsSub': 'Real pages of our clients. Open any of them.',
   'social.openProfile': 'Open profile',
   'social.moreClients': 'More businesses we manage',
+  'sx.our': 'Our',
+  'sx.clientsBig': 'Clients',
 
   // ad videos portfolio
   'nav.videos': 'Videos',
@@ -576,6 +578,8 @@ const te: Record<StringKey, string> = {
   'social.accountsSub': 'మా క్లయింట్ల నిజమైన పేజీలు. ఏదైనా ఓపెన్ చేసి చూడండి.',
   'social.openProfile': 'ప్రొఫైల్ ఓపెన్ చేయండి',
   'social.moreClients': 'మేము చూసుకునే ఇంకా బిజినెస్‌లు',
+  'sx.our': 'మా',
+  'sx.clientsBig': 'క్లయింట్స్',
 
   'nav.videos': 'వీడియోలు',
   'videos.title': 'మా యాడ్ వీడియోలు',

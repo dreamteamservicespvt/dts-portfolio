@@ -1,9 +1,10 @@
 import { Check, Clapperboard, Image as ImageIcon, LayoutGrid, Megaphone, Star, Timer } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ClientTile, SocialClientCard, TestimonialCard, bySocialStrength, useTestimonials } from '../components/Clients'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { SocialClientCard, TestimonialCard, bySocialStrength, useTestimonials } from '../components/Clients'
 import { Logo } from '../components/Media'
+import { SocialLogos } from '../components/socialstory/SocialLogos'
 import { SocialStory } from '../components/socialstory/SocialStory'
 import { ShareButton } from '../components/Share'
 import { Reveal, SectionHead, WaButton, useSpotlight } from '../components/ui'
@@ -312,7 +313,6 @@ function Accounts({ clients }: { clients: Client[] }) {
   const { t } = useLang()
   const smm = clients.filter((c) => c.services.includes('social'))
   const linked = smm.filter((c) => c.social.length).sort(bySocialStrength)
-  const rest = smm.filter((c) => !c.social.length)
   return (
     <>
       {linked.length > 0 && (
@@ -327,30 +327,8 @@ function Accounts({ clients }: { clients: Client[] }) {
           </ul>
         </section>
       )}
-      {rest.length > 0 && (
-        <section className="container-x pt-16 sm:pt-20" aria-labelledby="more-smm">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <h2 id="more-smm" className="text-[26px] font-bold tracking-[-0.02em] sm:text-[32px]">
-              {linked.length ? t('social.moreClients') : t('social.accountsTitle')}
-            </h2>
-            <p className="text-[15px] font-semibold text-ink-3">
-              <span className="text-grad text-[28px] font-bold tabular-nums">{smm.length}</span> {t('clients.count')}
-            </p>
-          </div>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {rest.map((c) => (
-              <li key={c.slug}>
-                <ClientTile c={c} />
-              </li>
-            ))}
-          </ul>
-          <p className="mt-8 text-center">
-            <Link to="/clients?s=social" className="btn-ghost">
-              {t('clients.title')}
-            </Link>
-          </p>
-        </section>
-      )}
+      {/* founder 23 Dec: "More businesses we manage" list -> the "Our CLIENTS" logo rows, tap = client popup */}
+      <SocialLogos clients={smm} />
     </>
   )
 }
