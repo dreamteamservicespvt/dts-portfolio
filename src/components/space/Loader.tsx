@@ -35,11 +35,21 @@ export function Loader({ onReveal, onDone }: { onReveal: () => void; onDone: () 
     const timers: number[] = []
     let fontsReady = false
     document.fonts?.ready.then(() => (fontsReady = true)).catch(() => (fontsReady = true))
-    const start = performance.now()
     const MIN = 1700
     const MAX = 2800
+    // Loader time = sum of frame gaps, each capped at 50 ms. Phones (iPhone WebKit) block the main thread for ~1 s
+    // while the page boots; with wall-clock time the % jumped 0 -> 85 in one frame. Capped gaps keep the count
+    // visible from 0. Starting from the first frame also avoids a negative % (rAF time can be before the effect ran).
+    // Never more than LAG behind the wall clock, so a low-fps phone doesn't stretch the loader to 6 s.
+    const LAG = 900
+    let el = 0
+    let last = -1
+    let first = -1
     const step = (now: number) => {
-      const el = now - start
+      if (first < 0) first = now
+      if (last >= 0) el += Math.min(50, Math.max(0, now - last))
+      el = Math.max(el, now - first - LAG)
+      last = now
       // ease-out to 92% by MIN, then finish once fonts are in (or MAX passes)
       const base = Math.min(1, el / MIN)
       let p = 92 * (1 - Math.pow(1 - base, 3))
