@@ -1,4 +1,5 @@
 {
+  "buildCommand": "VITE_SITE_URL=https://www.thedreamteamservices.com npm run build",
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
