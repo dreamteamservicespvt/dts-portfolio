@@ -30,6 +30,7 @@ Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.
 - Shot scripts (preview or dev server): `node shots-review/heads.mjs <out> [base]` (both heads, Chromium+WebKit 1440/390/360), `shots-review/rdust.mjs <out> [base] [engines]` (review dust stage), deck.mjs, logos.mjs, sreviews.mjs.
 
 ## Next steps
+- **BLOCKED (25 Dec):** Siva's first push (3d788e0, docs only) = Vercel "Deployment was blocked"; live still serves 08c0066. Waiting for the founder to fix it on Vercel. Local main has the unpushed /software app screens (33444ed) + merges: Chromium e2e 28/28, WebKit 27/28 (known intro timing). Push them only after the block is fixed and Siva says yes.
 0. /software (reel store): swap the temporary cards for the real app screens if not done; founder feedback on phone (fan spacing, speed, copy); then push with the rest.
 1. Founder's next feedback on the 3 changes above (reviews head, varsity Accounts head, card-shaped dust).
 2. Gayatri Associates: no Instagram link found (card says 'Social media' + 'View our work'): ask the founder for the link.
