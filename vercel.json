@@ -1,6 +1,15 @@
 {
+  "buildCommand": "VITE_SITE_URL=https://www.thedreamteamservices.com npm run build",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/about", "destination": "/", "permanent": false },
+    { "source": "/services", "destination": "/", "permanent": false },
+    { "source": "/contact", "destination": "/", "permanent": false },
+    { "source": "/investors", "destination": "/", "permanent": false },
+    { "source": "/portfolio", "destination": "/clients", "permanent": false },
+    { "source": "/ai-robotics", "destination": "/software", "permanent": false }
+  ],
   "rewrites": [{ "source": "/(.*)", "destination": "/" }],
   "headers": [
     { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }] },
