@@ -1,6 +1,6 @@
 # DTS Portfolio - HANDOFF
 
-Last updated: 2026-12-25 (Deploy section corrected: www.thedreamteamservices.com is the live site)
+Last updated: 2026-12-25 (2nd push done, Vercel still blocks the deploy)
 
 ## Goal
 Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone-first, English/Telugu, deep links +
@@ -30,7 +30,7 @@ Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.
 - Shot scripts (preview or dev server): `node shots-review/heads.mjs <out> [base]` (both heads, Chromium+WebKit 1440/390/360), `shots-review/rdust.mjs <out> [base] [engines]` (review dust stage), deck.mjs, logos.mjs, sreviews.mjs.
 
 ## Next steps
-- **BLOCKED (25 Dec):** Siva's first push (3d788e0, docs only) = Vercel "Deployment was blocked"; live still serves 08c0066. Waiting for the founder to fix it on Vercel. Local main has the unpushed /software app screens (33444ed) + merges: Chromium e2e 28/28, WebKit 27/28 (known intro timing). Push them only after the block is fixed and Siva says yes.
+- **STILL BLOCKED (25 Dec, 2nd try):** 33ff1b8 (with the /software app screens 33444ed) IS pushed to origin/main, but Vercel again says "Deployment was blocked" (https://vercel.com/dream-team-services-projects/dts-portfolio/CxVAALJWt8VSG9H2HKbCZyceaa59). Live still serves the old cards (school-1-400.webp = 23672 bytes; new = 12460). Owner-authored 08c0066 deployed fine; both blocked commits are authored by snsnarayanac@gmail.com, which GitHub links to the account `Satyanarayana-2417` (with a hyphen), NOT `Satyanarayana2417` that has write access. Likely cause (not confirmed, the reason shows only on that Vercel page): Hobby plan + private repo + non-owner author. Nothing more to push for this: the owner has to open that page, fix the cause and redeploy 33ff1b8, then check status + live.
 0. /software (reel store): swap the temporary cards for the real app screens if not done; founder feedback on phone (fan spacing, speed, copy); then push with the rest.
 1. Founder's next feedback on the 3 changes above (reviews head, varsity Accounts head, card-shaped dust).
 2. Gayatri Associates: no Instagram link found (card says 'Social media' + 'View our work'): ask the founder for the link.
