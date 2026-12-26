@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Play, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Maximize, Minimize, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -229,6 +229,55 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   const closeBtn = useRef<HTMLButtonElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   useEffect(() => setLoaded(false), [v.id])
+  // Fit the player to the free stage using the video's own shape (from its thumbnail): vertical reels and wide ads both fill the space.
+  const stage = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  const [box, setBox] = useState({ w: 0, h: 0 })
+  const [ratio, setRatio] = useState(9 / 16)
+  const [fs, setFs] = useState(false)
+  useEffect(() => {
+    setRatio(9 / 16)
+    if (!v.thumbnail) return
+    const img = new Image()
+    img.referrerPolicy = 'no-referrer'
+    img.onload = () => {
+      if (img.naturalWidth > 1 && img.naturalHeight > 1) setRatio(Math.min(2, Math.max(0.5, img.naturalWidth / img.naturalHeight)))
+    }
+    img.src = v.thumbnail
+    return () => {
+      img.onload = null
+    }
+  }, [v.id, v.thumbnail])
+  useEffect(() => {
+    const el = stage.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  useEffect(() => {
+    const on = () => setFs(!!(document.fullscreenElement || (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement))
+    document.addEventListener('fullscreenchange', on)
+    document.addEventListener('webkitfullscreenchange', on)
+    return () => {
+      document.removeEventListener('fullscreenchange', on)
+      document.removeEventListener('webkitfullscreenchange', on)
+    }
+  }, [])
+  const toggleFs = () => {
+    const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void }
+    if (d.fullscreenElement || d.webkitFullscreenElement) {
+      if (d.exitFullscreen) void d.exitFullscreen()
+      else d.webkitExitFullscreen?.()
+      return
+    }
+    const el = frame.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null
+    if (el?.requestFullscreen) void el.requestFullscreen().catch(() => window.open(driveView(v.id), '_blank', 'noopener'))
+    else if (el?.webkitRequestFullscreen) el.webkitRequestFullscreen()
+    else window.open(driveView(v.id), '_blank', 'noopener') // iPhone Safari: no element fullscreen, Drive's own player has it
+  }
+  const fitW = box.w && box.h ? Math.min(box.w, box.h * ratio) : 0
+  const fitH = fitW ? fitW / ratio : 0
   useEffect(() => {
     const root = document.documentElement
     const prev = root.style.overflow
@@ -279,19 +328,22 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
             {index + 1} / {total.toLocaleString('en-IN')}
           </p>
           <div className="flex items-center gap-2">
-            <ShareButton item={{ path: `/ads/videos?v=${v.id}`, title: `${v.category} ad by Dream Team Services` }} variant="icon" className="!bg-white/15 !text-white" />
-            <button ref={closeBtn} type="button" onClick={onClose} aria-label={t('videos.close')} className="press grid h-12 w-12 place-items-center rounded-full bg-white/15" data-testid="video-close">
-              <X size={22} />
+            <ShareButton item={{ path: `/ads/videos?v=${v.id}`, title: `${v.category} ad by Dream Team Services` }} variant="icon" className="!h-10 !w-10 !bg-white/15 !text-white" />
+            <button ref={closeBtn} type="button" onClick={onClose} aria-label={t('videos.close')} className="press grid h-10 w-10 place-items-center rounded-full bg-white/15" data-testid="video-close">
+              <X size={19} />
             </button>
           </div>
         </div>
-        <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
-          <button type="button" onClick={() => onStep(-1)} aria-label={t('videos.prev')} className="press absolute left-4 top-1/2 z-10 hidden h-14 w-14 -translate-y-1/2 place-items-center rounded-full bg-white/12 hover:bg-white/20 md:grid" style={{ background: 'rgb(255 255 255 / 0.12)' }}>
-            <ChevronLeft size={28} />
+        <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 md:px-20">
+          <button type="button" onClick={() => onStep(-1)} aria-label={t('videos.prev')} className="press absolute left-4 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full hover:bg-white/20 md:grid" style={{ background: 'rgb(255 255 255 / 0.12)' }}>
+            <ChevronLeft size={22} />
           </button>
+          <div ref={stage} className="absolute inset-y-0 left-3 right-3 md:left-20 md:right-20" aria-hidden />
           <div
-            className="relative aspect-[9/16] overflow-hidden rounded-[24px] bg-[#111] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)]"
-            style={{ height: 'min(100%, calc((100vw - 24px) * 16 / 9))', clipPath: 'inset(0 round 24px)', WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
+            ref={frame}
+            className={`relative overflow-hidden bg-[#111] ${fs ? '' : 'rounded-[20px] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)]'}`}
+            style={fs ? { width: '100%', height: '100%' } : { width: fitW || undefined, height: fitH || undefined, visibility: fitW ? 'visible' : 'hidden', clipPath: 'inset(0 round 20px)', WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
+            data-testid="video-frame"
           >
             {!loaded && (
               <>
@@ -311,26 +363,29 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
               className="absolute inset-0 h-full w-full border-0"
               data-testid="video-iframe"
             />
+            <button type="button" onClick={toggleFs} aria-label={fs ? 'Exit full screen' : 'Full screen'} className="press absolute left-2.5 top-2.5 z-10 grid h-9 w-9 place-items-center rounded-full text-white backdrop-blur-sm" style={{ background: 'rgb(0 0 0 / 0.55)' }} data-testid="video-fullscreen">
+              {fs ? <Minimize size={17} /> : <Maximize size={17} />}
+            </button>
           </div>
-          <button type="button" onClick={() => onStep(1)} aria-label={t('videos.next')} className="press absolute right-4 top-1/2 z-10 hidden h-14 w-14 -translate-y-1/2 place-items-center rounded-full hover:bg-white/20 md:grid" style={{ background: 'rgb(255 255 255 / 0.12)' }}>
-            <ChevronRight size={28} />
+          <button type="button" onClick={() => onStep(1)} aria-label={t('videos.next')} className="press absolute right-4 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full hover:bg-white/20 md:grid" style={{ background: 'rgb(255 255 255 / 0.12)' }}>
+            <ChevronRight size={22} />
           </button>
         </div>
-        <div className="mx-auto flex w-full max-w-[520px] flex-col gap-3 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
-          <div className="flex items-center gap-3">
-            <button type="button" onClick={() => onStep(-1)} aria-label={t('videos.prev')} className="press grid h-12 w-12 shrink-0 place-items-center rounded-full md:hidden" style={{ background: 'rgb(255 255 255 / 0.14)' }} data-testid="video-prev">
-              <ChevronLeft size={24} />
+        <div className="mx-auto flex w-full max-w-[520px] flex-col items-center gap-2 px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">
+          <div className="flex w-full items-center gap-3">
+            <button type="button" onClick={() => onStep(-1)} aria-label={t('videos.prev')} className="press grid h-10 w-10 shrink-0 place-items-center rounded-full md:hidden" style={{ background: 'rgb(255 255 255 / 0.14)' }} data-testid="video-prev">
+              <ChevronLeft size={20} />
             </button>
             <div className="min-w-0 flex-1 text-center">
-              <p className="truncate text-[17px] font-bold">{label}</p>
+              <p className="truncate text-[16px] font-bold">{label}</p>
               <p className="text-[13px] font-semibold text-white/65">{month}</p>
             </div>
-            <button type="button" onClick={() => onStep(1)} aria-label={t('videos.next')} className="press grid h-12 w-12 shrink-0 place-items-center rounded-full md:hidden" style={{ background: 'rgb(255 255 255 / 0.14)' }} data-testid="video-next">
-              <ChevronRight size={24} />
+            <button type="button" onClick={() => onStep(1)} aria-label={t('videos.next')} className="press grid h-10 w-10 shrink-0 place-items-center rounded-full md:hidden" style={{ background: 'rgb(255 255 255 / 0.14)' }} data-testid="video-next">
+              <ChevronRight size={20} />
             </button>
           </div>
-          <WaButton className="w-full" label={t('videos.wantThis')} text={`Hi Dream Team Services, I saw your ${v.category} ad video. I want an ad like this for my business.\n\nVideo: ${absUrl(`/ads/videos?v=${v.id}`)}`} data-testid="video-wa" />
-          <a href={driveView(v.id)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[40px] items-center justify-center gap-1.5 text-[13px] font-semibold text-white/60 hover:text-white">
+          <WaButton className="!min-h-[44px] !px-6 !text-[15px]" label={t('videos.wantThis')} text={`Hi Dream Team Services, I saw your ${v.category} ad video. I want an ad like this for my business.\n\nVideo: ${absUrl(`/ads/videos?v=${v.id}`)}`} data-testid="video-wa" />
+          <a href={driveView(v.id)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[32px] items-center justify-center gap-1.5 text-[12px] font-semibold text-white/55 hover:text-white">
             {t('videos.openDrive')} <ExternalLink size={14} />
           </a>
         </div>
