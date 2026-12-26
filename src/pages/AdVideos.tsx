@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Maximize, Play, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -256,26 +256,22 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   useEffect(() => {
     const el = stage.current
     if (!el) return
-    const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }))
+    const ro = new ResizeObserver(([e]) => {
+      if (document.fullscreenElement) return // rotating in full screen must not reload the player
+      setBox({ w: e.contentRect.width, h: e.contentRect.height })
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  // Drive's player lays out at least 320px wide: in a narrower iframe the video is cropped and the play button sits off-centre
-  // (measured: play centre stays at 160px for any width under 320). So never go below 320; Drive letterboxes the video inside.
-  const DRIVE_MIN_W = 320
+  // Drive's player lays out at least 320px wide: in a narrower iframe the video is cropped and the play button sits off-centre.
+  // On touch screens its control bar is bigger and breaks into two rows over the middle of the video below ~560px (measured on a
+  // real phone and at 320/412/480/560). So touch screens lay the iframe out 560px wide and scale it down to the box: one row, at the bottom.
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  const minW = coarse ? 560 : 320
   const natW = box.w && box.h ? Math.min(box.w, box.h * ratio) : 0
-  const fitW = natW ? Math.max(natW, Math.min(DRIVE_MIN_W, box.w)) : 0
+  const fitW = natW ? Math.max(natW, Math.min(minW, box.w)) : 0
   const fitH = fitW ? Math.min(box.h, fitW / ratio) : 0
-  // Drive's phone control bar needs ~410px; in a narrower box its full-screen button falls off the right edge.
-  // Scaling the iframe breaks Drive on iPhone, so phones get our own full-screen button instead.
-  const ownFs = fitW > 0 && fitW < 420 && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-  const frame = useRef<HTMLDivElement>(null)
-  const goFull = () => {
-    const el = frame.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null
-    if (el?.requestFullscreen) void el.requestFullscreen().catch(() => window.open(driveView(v.id), '_blank', 'noopener'))
-    else if (el?.webkitRequestFullscreen) el.webkitRequestFullscreen()
-    else window.open(driveView(v.id), '_blank', 'noopener') // iPhone: no element full screen; Drive's own page has it
-  }
+  const scale = coarse && fitW > 0 && fitW < minW ? fitW / minW : 1
   useEffect(() => {
     const root = document.documentElement
     const prev = root.style.overflow
@@ -338,7 +334,6 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
           </button>
           <div ref={stage} className="absolute inset-y-0 left-3 right-3 md:left-20 md:right-20" aria-hidden />
           <div
-            ref={frame}
             className="relative overflow-hidden rounded-[20px] bg-[#111] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)]"
             style={{ width: fitW || undefined, height: fitH || undefined, visibility: fitW ? 'visible' : 'hidden', clipPath: 'inset(0 round 20px)', WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
             data-testid="video-frame"
@@ -360,14 +355,10 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
                 allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 allowFullScreen
                 onLoad={() => setLoaded(true)}
-                className="absolute inset-0 h-full w-full border-0"
+                className="absolute left-0 top-0 border-0"
+                style={{ width: fitW / scale, height: fitH / scale, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }}
                 data-testid="video-iframe"
               />
-            )}
-            {ownFs && (
-              <button type="button" onClick={goFull} aria-label="Full screen" className="press absolute left-2 top-2 z-10 grid h-9 w-9 place-items-center rounded-full text-white" style={{ background: 'rgb(0 0 0 / 0.55)' }} data-testid="video-fullscreen">
-                <Maximize size={17} />
-              </button>
             )}
           </div>
           <button type="button" onClick={() => onStep(1)} aria-label={t('videos.next')} className="press absolute right-4 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full hover:bg-white/20 md:grid" style={{ background: 'rgb(255 255 255 / 0.12)' }}>
