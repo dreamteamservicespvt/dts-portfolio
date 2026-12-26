@@ -1,10 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Play, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AdGallery } from '../components/adgallery/AdGallery'
 import { CatArt } from '../components/VideoArt'
+import { VideoLoader } from '../components/VideoLoader'
 import { ShareButton } from '../components/Share'
 import { WaButton } from '../components/ui'
 import { absUrl } from '../lib/site'
@@ -228,7 +229,11 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   const [loaded, setLoaded] = useState(false)
   const closeBtn = useRef<HTMLButtonElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
-  useEffect(() => setLoaded(false), [v.id])
+  useEffect(() => {
+    setLoaded(false)
+    const give = window.setTimeout(() => setLoaded(true), 15000) // never cover the player for good if its load event is lost
+    return () => window.clearTimeout(give)
+  }, [v.id])
   // Fit the player to the free stage using the video's own shape (from its thumbnail): vertical reels and wide ads both fill the space.
   const stage = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -272,6 +277,13 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   const fitW = natW ? Math.max(natW, Math.min(minW, box.w)) : 0
   const fitH = fitW ? Math.min(box.h, fitW / ratio) : 0
   const scale = coarse && fitW > 0 && fitW < minW ? fitW / minW : 1
+  // In full screen the browser drops the transform, so index.css zooms the iframe out instead (portrait phones only).
+  useEffect(() => {
+    if (!coarse) return
+    const set = () => document.documentElement.style.setProperty('--vfs-zoom', String(Math.min(1, Math.min(window.screen.width, window.screen.height) / 560)))
+    set()
+    return () => void document.documentElement.style.removeProperty('--vfs-zoom')
+  }, [coarse])
   useEffect(() => {
     const root = document.documentElement
     const prev = root.style.overflow
@@ -338,14 +350,7 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
             style={{ width: fitW || undefined, height: fitH || undefined, visibility: fitW ? 'visible' : 'hidden', clipPath: 'inset(0 round 20px)', WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
             data-testid="video-frame"
           >
-            {!loaded && (
-              <>
-                <CatArt category={v.category} big />
-                <span className="absolute inset-x-0 bottom-6 flex justify-center">
-                  <Loader2 className="animate-spin text-white/90" size={28} aria-label={t('videos.loading')} />
-                </span>
-              </>
-            )}
+            <VideoLoader key={v.id} thumbnail={v.thumbnail} ready={loaded} label={t('videos.loading')} />
             {/* Drive lays its player out once, at load size: load it only at the final box size, and reload if the box changes. */}
             {shapeReady && fitW > 0 && (
               <iframe
@@ -354,8 +359,8 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
                 title={`${label} – Dream Team Services`}
                 allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 allowFullScreen
-                onLoad={() => setLoaded(true)}
-                className="absolute left-0 top-0 border-0"
+                onLoad={() => window.setTimeout(() => setLoaded(true), 900)}
+                className="video-embed absolute left-0 top-0 border-0"
                 style={{ width: fitW / scale, height: fitH / scale, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }}
                 data-testid="video-iframe"
               />
