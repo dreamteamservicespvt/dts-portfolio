@@ -331,6 +331,7 @@ async function run(engineName, engine) {
     await page.getByTestId('video-lightbox').waitFor()
     assert.match(page.url(), /[?&]v=/)
     const first = new URL(page.url()).searchParams.get('v')
+    await page.getByTestId('video-iframe').waitFor({ state: 'attached' }) // it mounts a moment after the popup, at its final size
     assert.equal(await page.locator('iframe').count(), 1, 'one iframe only')
     assert.match(await page.getByTestId('video-iframe').getAttribute('src'), /drive\.google\.com\/file\/d\/.+\/preview/)
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden', 'scroll locked')
