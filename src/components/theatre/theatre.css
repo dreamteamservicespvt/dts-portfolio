@@ -1,0 +1,143 @@
+/* /cinematic: the 3D theatre. See Theatre.tsx + hall.ts. */
+.ci { position: relative; margin-top: -64px; background: #020308; color: #fff; --ci-blue: #2f86ff; }
+.ci-stage {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 540px;
+  max-height: 1200px;
+  overflow: hidden;
+  touch-action: pan-y; /* sideways = look around, up and down = the page scrolls */
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: grab;
+  isolation: isolate;
+  outline: none;
+}
+.ci-stage:focus-visible { box-shadow: inset 0 0 0 3px var(--ci-blue); }
+.ci-stage.is-drag { cursor: grabbing; }
+.ci-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.7s; }
+.is-ready .ci-canvas { opacity: 1; }
+
+/* the DOM screen: behind the canvas, seen through its hole */
+.ci-screen { position: absolute; left: 0; top: 0; z-index: 1; transform-origin: 0 0; background: #000; overflow: hidden; visibility: hidden; backface-visibility: visible; }
+.ci-screen > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ci-screen > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+.ci-play {
+  position: absolute; left: 50%; top: 50%; width: 11%; aspect-ratio: 1; min-width: 76px; transform: translate(-50%, -50%);
+  display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  background: rgb(8 14 32 / 0.62); color: #fff; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.75), 0 0 60px rgb(47 134 255 / 0.55);
+}
+.ci-play svg { width: 42%; height: 42%; margin-left: 8%; }
+.ci-play:focus-visible { outline: 4px solid var(--ci-blue); outline-offset: 4px; }
+
+.ci-stage.is-flat { display: grid; place-items: center; cursor: default; }
+.is-flat .ci-screen { position: relative; width: min(100%, 1100px); aspect-ratio: 16 / 9; visibility: visible; border-radius: 14px; }
+
+/* controls */
+.ci-ui { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.ci-ui button, .ci-ui a { pointer-events: auto; }
+/* the ceiling lines must not run through the menu words */
+.ci-ui::before { content: ''; position: absolute; inset: 0 0 auto; height: 110px; background: linear-gradient(180deg, rgb(2 3 8 / 0.94) 45%, transparent); }
+.ci-chip, .ci-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 999px;
+  font-size: 15px; font-weight: 600; white-space: nowrap; color: #fff; cursor: pointer; transition: background 0.2s, transform 0.15s;
+}
+.ci-chip { background: rgb(18 24 42 / 0.82); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); }
+.ci-pill { background: linear-gradient(180deg, #2d7df5, #1a5fd8); box-shadow: 0 14px 34px -10px rgb(47 134 255 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.28); }
+.ci-chip:active, .ci-pill:active { transform: scale(0.96); }
+.ci-chip:focus-visible, .ci-pill:focus-visible, .ci-x:focus-visible, .ci-film:focus-visible { outline: 3px solid #9cc6ff; outline-offset: 3px; }
+@media (hover: hover) {
+  .ci-chip:hover { background: rgb(34 44 74 / 0.9); }
+  .ci-pill:hover { background: linear-gradient(180deg, #4089f7, #226ae6); }
+}
+.ci-skip { position: absolute; right: max(20px, env(safe-area-inset-right)); top: 80px; }
+.ci-sound { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); background: #fff; color: #0a1020; }
+.ci-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px;
+  padding: 90px clamp(20px, 3.4vw, 52px) calc(28px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent, rgb(2 3 8 / 0.66) 80%);
+  animation: ci-in 0.6s both;
+}
+.ci-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ci-info span { font-size: 14px; font-weight: 600; color: #a9c8ff; }
+.ci-info small { font-size: 14px; color: rgb(255 255 255 / 0.72); }
+.ci-info b { font-family: 'Outfit', sans-serif; font-size: clamp(22px, 2vw, 30px); font-weight: 600; line-height: 1.15; }
+.ci-acts { display: flex; gap: 10px; }
+.ci-hint {
+  position: absolute; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; font-size: 14px; color: rgb(255 255 255 / 0.82); white-space: nowrap; animation: ci-in 0.6s 0.5s both;
+}
+@keyframes ci-in { from { opacity: 0; } }
+
+/* seat map */
+.ci-map { position: absolute; inset: 0; display: grid; place-items: center; padding: 76px 12px 20px; background: rgb(2 4 12 / 0); opacity: 0; visibility: hidden; transition: opacity 0.45s, background 0.45s, visibility 0s 0.45s; pointer-events: auto; cursor: default; }
+.ci-map.is-on { opacity: 1; visibility: visible; background: rgb(2 4 12 / 0.84); transition: opacity 0.45s, background 0.45s; }
+.ci-map-in { width: min(100%, 680px); }
+.ci-map header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 0 8px; }
+.ci-map h2 { font-family: 'Outfit', sans-serif; font-size: clamp(24px, 3vw, 34px); font-weight: 600; line-height: 1.15; }
+.ci-map header p { margin-top: 6px; font-size: 15px; color: rgb(255 255 255 / 0.76); }
+.ci-x { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: rgb(255 255 255 / 0.1); cursor: pointer; }
+.ci-arc { margin: 18px 22px 14px; text-align: center; }
+.ci-arc svg { display: block; width: 100%; height: 26px; overflow: visible; filter: drop-shadow(0 6px 10px rgb(47 134 255 / 0.9)); }
+.ci-arc path { fill: none; stroke: #b9d5ff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.ci-arc span { font-size: 13px; font-weight: 600; color: #a9c8ff; }
+.ci-seats { display: grid; gap: clamp(5px, 1vh, 9px); }
+.ci-row { display: grid; grid-template-columns: 16px repeat(6, minmax(0, 1fr)) minmax(12px, 0.7fr) repeat(6, minmax(0, 1fr)) 16px; gap: clamp(3px, 0.8vw, 8px); align-items: center; }
+.ci-row i { font-style: normal; font-size: 13px; font-weight: 600; text-align: center; color: rgb(255 255 255 / 0.62); }
+.ci-seat {
+  height: clamp(30px, 5.2vh, 44px); border-radius: 8px 8px 11px 11px; display: grid; place-items: center; cursor: pointer;
+  background: linear-gradient(180deg, #33556f, #1d3448); box-shadow: inset 0 0 0 1px rgb(150 200 240 / 0.35), inset 0 -5px 0 rgb(0 0 0 / 0.28);
+  font-size: 12px; font-weight: 600; color: rgb(255 255 255 / 0.86); transition: background 0.15s, transform 0.15s;
+}
+.ci-seat.is-aisle { grid-column: 9; }
+.ci-seat.is-sel { background: linear-gradient(180deg, #57a6ff, #2170ee); box-shadow: 0 0 22px rgb(47 134 255 / 0.8); color: #fff; }
+.ci-seat:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+@media (hover: hover) { .ci-seat:not(.is-sel):hover { background: linear-gradient(180deg, #4d86b0, #2b5475); transform: translateY(-2px); } }
+
+/* under the hall */
+.ci-more { padding-block: clamp(56px, 8vw, 110px); }
+/* the first film big, the other four beside it */
+.ci-films { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 2vw, 28px); }
+.ci-films li:first-child { grid-column: span 2; grid-row: span 2; }
+.ci-films li:first-child b { font-size: 28px; }
+.ci-film { display: block; width: 100%; text-align: left; border-radius: 24px; cursor: pointer; }
+.ci-film-pic { position: relative; display: block; aspect-ratio: 16 / 9; margin-bottom: 14px; border-radius: 22px; overflow: hidden; background: #0c1222; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 26px 50px -24px rgb(0 0 0 / 0.9); transition: box-shadow 0.25s; }
+.ci-film-pic img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1); }
+.ci-film.is-on .ci-film-pic { box-shadow: 0 0 0 3px var(--ci-blue), 0 20px 60px -18px rgb(47 134 255 / 0.65); }
+.ci-film-play { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #0a1020; }
+.ci-film-play svg { margin-left: 3px; }
+.ci-film b { display: block; font-family: 'Outfit', sans-serif; font-size: 21px; font-weight: 600; line-height: 1.25; }
+.ci-film small { font-size: 15px; color: rgb(255 255 255 / 0.68); }
+@media (hover: hover) { .ci-film:hover img { transform: scale(1.05); } }
+.ci-cta {
+  display: flex; align-items: center; justify-content: space-between; gap: 32px; margin-top: clamp(48px, 7vw, 90px); padding: clamp(28px, 4vw, 56px);
+  border-radius: 28px; background: radial-gradient(120% 160% at 85% 0%, #1c46c8 0%, #0b1a56 45%, #070d26 100%); box-shadow: inset 0 0 0 1px rgb(150 190 255 / 0.2);
+}
+.ci-cta h2 { font-family: 'Outfit', sans-serif; font-size: clamp(28px, 3.4vw, 46px); font-weight: 600; line-height: 1.1; text-wrap: balance; }
+.ci-cta p { margin-top: 12px; max-width: 52ch; font-size: 17px; line-height: 1.5; color: rgb(255 255 255 / 0.82); }
+.ci-cta-acts { display: flex; flex-direction: column; align-items: stretch; gap: 12px; flex: none; }
+
+@media (max-width: 1099px) {
+  .ci-films { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ci-films li:first-child { grid-row: auto; }
+}
+@media (max-width: 699px) {
+  .ci-bar { flex-direction: column; align-items: stretch; gap: 14px; padding: 80px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .ci-acts > * { flex: 1; padding: 0 12px; }
+  .ci-hint { bottom: calc(176px + env(safe-area-inset-bottom)); }
+  .ci-skip { right: 14px; top: 76px; }
+  .ci-map { padding: 72px 8px 14px; }
+  .ci-row { grid-template-columns: 13px repeat(6, minmax(0, 1fr)) 10px repeat(6, minmax(0, 1fr)) 13px; gap: 3px; }
+  .ci-seat { height: 36px; border-radius: 7px 7px 9px 9px; font-size: 11px; }
+  /* phones: one row you swipe, the next film peeks in */
+  .ci-films { display: flex; gap: 14px; margin-inline: -20px; padding: 4px 20px 8px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
+  .ci-films::-webkit-scrollbar { display: none; }
+  .ci-films li { flex: 0 0 82%; scroll-snap-align: start; }
+  .ci-films li:first-child b { font-size: 21px; }
+  .ci-cta { flex-direction: column; align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ci-bar, .ci-hint { animation: none; }
+  .ci-canvas, .ci-map, .ci-film-pic img, .ci-seat { transition: none; }
+}

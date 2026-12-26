@@ -22,6 +22,7 @@ export function routeList(c, vc) {
           ...vc.categories.map((x) => ({ path: `/ads/videos/${x.slug}`, title: `${x.count} ${x.category} Ad Videos | ${BRAND}`, description: `${x.count} real ${x.category.toLowerCase()} video ads made by Dream Team Services, Kakinada. Want one for your business? Video ads from ${inr(499)}.` })),
         ]
       : []),
+    { path: '/cinematic', title: `Cinematic Ad Films in a 3D Theatre | ${BRAND}`, description: `Step into our 3D cinema hall, choose your seat and watch on the big screen. Cinematic ads for your business from ${inr(Math.min(...c.adPackages.map((p) => p.cinematic)))}. Dream Team Services, Kakinada.` },
     { path: '/websites', title: `Business Websites from ${inr(4999)} – ${c.websites.length} live websites | ${BRAND}`, description: `See ${c.websites.length} real websites we built for businesses, shops, gyms, schools and services. Professional design, mobile friendly, SEO, WhatsApp button. From ${inr(4999)}.` },
     ...c.company.websiteSectors.map((s) => ({ path: `/websites/${s.id}`, title: `${s.name} Websites – ${BRAND}`, description: `Websites we built for ${s.name.toLowerCase()} businesses. Want one like these? Starting at ${inr(4999)}.` })),
     ...c.websites.map((w) => ({ path: `/websites/p/${w.slug}`, title: `${w.name} – Website by ${BRAND}`, description: `${w.desc} ${w.kind} website built by Dream Team Services. Want a website like this? From ${inr(4999)}.`, image: `/shots/${w.slug}-desktop.webp` })),

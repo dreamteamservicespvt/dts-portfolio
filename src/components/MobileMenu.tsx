@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'motion/react'
-import { ArrowUpRight, BadgePercent, Clapperboard, Code2, Film, House, Megaphone, MonitorSmartphone, Palette, UsersRound } from 'lucide-react'
+import { ArrowUpRight, BadgePercent, Clapperboard, Code2, Film, House, Megaphone, MonitorSmartphone, Palette, Projector, UsersRound } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, useLocation } from 'react-router-dom'
@@ -11,6 +11,7 @@ const ITEMS: { to: string; key: StringKey; icon: typeof House }[] = [
   { to: '/', key: 'nav.home', icon: House },
   { to: '/ads', key: 'nav.ads', icon: Clapperboard },
   { to: '/ads/videos', key: 'nav.videos', icon: Film },
+  { to: '/cinematic', key: 'nav.cinematic', icon: Projector },
   { to: '/websites', key: 'nav.websites', icon: MonitorSmartphone },
   { to: '/software', key: 'nav.software', icon: Code2 },
   { to: '/social', key: 'nav.social', icon: Megaphone },

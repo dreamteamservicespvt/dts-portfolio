@@ -310,6 +310,7 @@ const en = {
 
   // ad videos portfolio
   'nav.videos': 'Videos',
+  'nav.cinematic': 'Cinematic',
   'videos.title': 'Our ad videos',
   'videos.sub': 'Real ads we made for businesses. Newest first. Tap any video to play.',
   'videos.count': 'videos',
@@ -638,6 +639,7 @@ const te: Record<StringKey, string> = {
   'sx.clientsBig': 'క్లయింట్స్',
 
   'nav.videos': 'వీడియోలు',
+  'nav.cinematic': 'సినిమాటిక్',
   'videos.title': 'మా యాడ్ వీడియోలు',
   'videos.sub': 'బిజినెస్‌లకు మేము చేసిన నిజమైన యాడ్స్. కొత్తవి ముందు. ఏ వీడియో అయినా నొక్కి చూడండి.',
   'videos.count': 'వీడియోలు',

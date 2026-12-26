@@ -1,4 +1,4 @@
-// End-to-end checks against the built site (vite preview on :4173). Run: node tests/e2e.mjs
+// End-to-end checks against the built site (vite preview on :4173). Run: node tests/e2e.mjs (ENGINE=chromium or webkit runs one half, so both can run side by side)
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -392,12 +392,38 @@ async function run(engineName, engine) {
     ok(`${engineName}: /software fan -> row -> product page -> laptop view -> enquiry -> WhatsApp text -> back; deep link`)
     await ctx.close()
   }
+  // 12. /cinematic (3D theatre): seat map -> sit -> hall; the play button puts the YouTube player on the 3D screen; film list changes it
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: engineName === 'chromium' })
+    await ctx.addInitScript(() => { sessionStorage.setItem('dts.intro', '1'); sessionStorage.setItem('dts.ci.intro', '1') })
+    const page = await ctx.newPage()
+    await page.goto(BASE + '/cinematic')
+    const phase = (v) => page.waitForFunction((x) => document.querySelector('[data-testid=theatre]')?.dataset.phase === x, v, { timeout: 15000 })
+    await phase('hall')
+    assert.match(await page.title(), /Cinematic/)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'no sideways scroll')
+    await page.getByTestId('theatre-choose').click()
+    await phase('map-open')
+    assert.equal(await page.locator('.ci-seat').count(), 96)
+    await page.getByTestId('seat-D8').click()
+    await phase('seat')
+    assert.match(await page.locator('.ci-info').textContent(), /Row D . Seat 8/)
+    // by script: Playwright's WebKit on Windows draws no CSS perspective, so the 3D button is not where a finger would find it
+    await page.evaluate(() => document.querySelector('[data-testid=theatre-play]').click())
+    const films = JSON.parse(readFileSync('src/data/cinematic.json', 'utf8'))
+    assert.ok((await page.getByTestId('theatre-player').getAttribute('src')).includes(`/embed/${films[0].id}?`))
+    await page.getByTestId('film-1').click()
+    await page.locator(`[data-testid=theatre-player][src*="${films[1].id}"]`).waitFor()
+    assert.ok(new URL(await page.getByTestId('theatre-wa').getAttribute('href')).searchParams.get('text').includes('cinematic ad'))
+    ok(`${engineName}: /cinematic seat map -> seat -> YouTube player on the 3D screen -> next film -> WhatsApp text`)
+    await ctx.close()
+  }
   await browser.close()
 }
 
 try {
-  await run('chromium', chromium)
-  await run('webkit', webkit)
+  if (!process.env.ENGINE || process.env.ENGINE === 'chromium') await run('chromium', chromium)
+  if (!process.env.ENGINE || process.env.ENGINE === 'webkit') await run('webkit', webkit)
 } catch (e) {
   console.log(results.join('\n'))
   console.error('FAIL', e)
