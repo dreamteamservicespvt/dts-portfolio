@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Maximize, Minimize, Play, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -231,10 +231,8 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   useEffect(() => setLoaded(false), [v.id])
   // Fit the player to the free stage using the video's own shape (from its thumbnail): vertical reels and wide ads both fill the space.
   const stage = useRef<HTMLDivElement>(null)
-  const frame = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
   const [ratio, setRatio] = useState(9 / 16)
-  const [fs, setFs] = useState(false)
   useEffect(() => {
     setRatio(9 / 16)
     if (!v.thumbnail) return
@@ -255,33 +253,12 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  useEffect(() => {
-    const on = () => setFs(!!(document.fullscreenElement || (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement))
-    document.addEventListener('fullscreenchange', on)
-    document.addEventListener('webkitfullscreenchange', on)
-    return () => {
-      document.removeEventListener('fullscreenchange', on)
-      document.removeEventListener('webkitfullscreenchange', on)
-    }
-  }, [])
-  const toggleFs = () => {
-    const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void }
-    if (d.fullscreenElement || d.webkitFullscreenElement) {
-      if (d.exitFullscreen) void d.exitFullscreen()
-      else d.webkitExitFullscreen?.()
-      return
-    }
-    const el = frame.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null
-    if (el?.requestFullscreen) void el.requestFullscreen().catch(() => window.open(driveView(v.id), '_blank', 'noopener'))
-    else if (el?.webkitRequestFullscreen) el.webkitRequestFullscreen()
-    else window.open(driveView(v.id), '_blank', 'noopener') // iPhone Safari: no element fullscreen, Drive's own player has it
-  }
   const fitW = box.w && box.h ? Math.min(box.w, box.h * ratio) : 0
   const fitH = fitW ? fitW / ratio : 0
   // Drive's player has a minimum layout width; below it the video zooms and the play button slides off-centre.
   // So render the iframe at that width and scale the whole player down to the box.
   const DRIVE_MIN = 440
-  const sc = !fs && fitW && fitW < DRIVE_MIN ? fitW / DRIVE_MIN : 1
+  const sc = fitW && fitW < DRIVE_MIN ? fitW / DRIVE_MIN : 1
   const ifStyle: React.CSSProperties = sc < 1 ? { width: DRIVE_MIN, height: fitH / sc, transform: `scale(${sc})`, transformOrigin: '0 0' } : {}
   useEffect(() => {
     const root = document.documentElement
@@ -345,9 +322,8 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
           </button>
           <div ref={stage} className="absolute inset-y-0 left-3 right-3 md:left-20 md:right-20" aria-hidden />
           <div
-            ref={frame}
-            className={`relative overflow-hidden bg-[#111] ${fs ? '' : 'rounded-[20px] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)]'}`}
-            style={fs ? { width: '100%', height: '100%' } : { width: fitW || undefined, height: fitH || undefined, visibility: fitW ? 'visible' : 'hidden', clipPath: 'inset(0 round 20px)', WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
+            className="relative overflow-hidden rounded-[20px] bg-[#111] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)]"
+            style={{ width: fitW || undefined, height: fitH || undefined, visibility: fitW ? 'visible' : 'hidden', clipPath: 'inset(0 round 20px)', WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
             data-testid="video-frame"
           >
             {!loaded && (
@@ -369,9 +345,6 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
               style={ifStyle}
               data-testid="video-iframe"
             />
-            <button type="button" onClick={toggleFs} aria-label={fs ? 'Exit full screen' : 'Full screen'} className="press absolute left-2.5 top-2.5 z-10 grid h-9 w-9 place-items-center rounded-full text-white backdrop-blur-sm" style={{ background: 'rgb(0 0 0 / 0.55)' }} data-testid="video-fullscreen">
-              {fs ? <Minimize size={17} /> : <Maximize size={17} />}
-            </button>
           </div>
           <button type="button" onClick={() => onStep(1)} aria-label={t('videos.next')} className="press absolute right-4 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full hover:bg-white/20 md:grid" style={{ background: 'rgb(255 255 255 / 0.12)' }}>
             <ChevronRight size={22} />
