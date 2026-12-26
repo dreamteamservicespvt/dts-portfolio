@@ -278,6 +278,11 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   }
   const fitW = box.w && box.h ? Math.min(box.w, box.h * ratio) : 0
   const fitH = fitW ? fitW / ratio : 0
+  // Drive's player has a minimum layout width; below it the video zooms and the play button slides off-centre.
+  // So render the iframe at that width and scale the whole player down to the box.
+  const DRIVE_MIN = 440
+  const sc = !fs && fitW && fitW < DRIVE_MIN ? fitW / DRIVE_MIN : 1
+  const ifStyle: React.CSSProperties = sc < 1 ? { width: DRIVE_MIN, height: fitH / sc, transform: `scale(${sc})`, transformOrigin: '0 0' } : {}
   useEffect(() => {
     const root = document.documentElement
     const prev = root.style.overflow
@@ -360,7 +365,8 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
               allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
               allowFullScreen
               onLoad={() => setLoaded(true)}
-              className="absolute inset-0 h-full w-full border-0"
+              className={`absolute left-0 top-0 border-0 ${sc < 1 ? '' : 'h-full w-full'}`}
+              style={ifStyle}
               data-testid="video-iframe"
             />
             <button type="button" onClick={toggleFs} aria-label={fs ? 'Exit full screen' : 'Full screen'} className="press absolute left-2.5 top-2.5 z-10 grid h-9 w-9 place-items-center rounded-full text-white backdrop-blur-sm" style={{ background: 'rgb(0 0 0 / 0.55)' }} data-testid="video-fullscreen">
