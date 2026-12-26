@@ -415,6 +415,10 @@ async function run(engineName, engine) {
     await page.getByTestId('film-1').click()
     await page.locator(`[data-testid=theatre-player][src*="${films[1].id}"]`).waitFor()
     assert.ok(new URL(await page.getByTestId('theatre-wa').getAttribute('href')).searchParams.get('text').includes('cinematic ad'))
+    // "I want this ad": every card, and the theatre for the film that is on, opens WhatsApp with that film's link
+    const want = async (id) => new URL(await page.getByTestId(id).getAttribute('href')).searchParams.get('text')
+    for (const [i, m] of films.entries()) assert.ok((await want(`film-wa-${i}`)).endsWith(`https://youtu.be/${m.id}`))
+    assert.ok((await want('theatre-want')).includes(films[1].title))
     ok(`${engineName}: /cinematic seat map -> seat -> YouTube player on the 3D screen -> next film -> WhatsApp text`)
     await ctx.close()
   }

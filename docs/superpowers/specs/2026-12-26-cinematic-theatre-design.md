@@ -51,3 +51,14 @@ spots, big outlined wall letters with a blue glow, blue strips above and below a
 ## Check before showing
 Chromium + WebKit at 360/390/412/430, 360x640, 768, 1440; frame gaps during the pan; player rectangle = screen
 rectangle in every seat; real iPhone (sound may need a second tap on the player there).
+
+## Changed by the founder after seeing it (26-27 Dec, these win over the design above)
+- Row A at the top = the last row; H by the screen. The seat map lies on the real 3D seats seen from above.
+- No zoom on Play or on sitting down. Distance and angle as in a real cinema: one eye-like lens in all seats, front row
+  about half a screen width away.
+- A real multiplex: red cloth seats like his PVR photos (winged head rest, gold DTS, slim black arms), photographed wall
+  panels and carpet, ceiling boards, speakers on the walls (none by the stage), curtains, EXIT doors, people in the seats
+  who all look at the screen.
+- DREAM TEAM on both walls big, in the first font, gold (not blue). Film as large as the picture allows.
+- Lights go out by themselves on Play. No full screen button. No black gap under the hall.
+- Phones: tap = buttons away, tap = back, with a one-time hint. "I want this ad" for every film.

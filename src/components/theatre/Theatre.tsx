@@ -1,16 +1,18 @@
 import '@fontsource/outfit/600.css'
 import '@fontsource/outfit/700.css'
-import { Armchair, ArrowRight, Hand, LocateFixed, Play, SkipForward, Undo2, VolumeX, X } from 'lucide-react'
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { Armchair, ArrowRight, Hand, LocateFixed, Play, Pointer, SkipForward, Undo2, VolumeX, X } from 'lucide-react'
+import { Fragment, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react'
 import filmsJson from '../../data/cinematic.json'
 import { useLang } from '../../i18n/lang'
+import { waTo } from '../../lib/site'
+import { WhatsAppIcon } from '../../lib/brandIcons'
 import { SectionHead, WaButton } from '../ui'
-import { COLS, Hall, ROWS, ROW_NAMES, SIDE, type Seat, seatName } from './hall'
+import { COLS, Hall, LOW, type Layout, ROWS, SIDE, type Seat, type SeatSpots, layoutOf, mapSeat, rowName, seatNo } from './hall'
 import './theatre.css'
 
 /*
   /cinematic = the founder's reference reel (3D cinema hall): the camera looks back at the seats, turns round to the
-  screen, you drag to look around, the seat map opens from above, and a tap on a seat sits you there.
+  screen, you drag to look around, the camera rises over the seats, and a tap on one of them sits you there.
   The film is the real YouTube player, standing in the 3D hall behind a see-through hole in the canvas (see hall.ts).
 */
 
@@ -21,7 +23,8 @@ interface Film {
   by?: string
 }
 const FILMS = filmsJson as Film[]
-const BEST: Seat = { row: 4, col: SIDE }
+/** where Play from the hall view sits you: third row from the screen, by the aisle */
+const BEST: Seat = { row: 2, col: SIDE }
 const INTRO_KEY = 'dts.ci.intro'
 const YT = 'https://www.youtube-nocookie.com'
 
@@ -32,6 +35,8 @@ const EN = {
   play: 'Play',
   skip: 'Skip intro',
   drag: 'Drag to look around',
+  tap: 'Tap screen for full experience',
+  tapBack: 'Tap again for buttons',
   choose: 'Choose your seat',
   change: 'Change seat',
   hall: 'Hall view',
@@ -44,6 +49,7 @@ const EN = {
   seat: 'Seat',
   films: 'Now showing',
   filmsSub: 'Tap a film. It plays on the big screen.',
+  wantThis: 'I want this ad',
   want: 'I want a cinematic ad',
   ctaTitle: 'Your business on the big screen',
   ctaSub: 'We write, make and deliver cinematic ad films. Tell us about your business on WhatsApp.',
@@ -56,6 +62,8 @@ const TE: typeof EN = {
   play: 'ప్లే చేయండి',
   skip: 'ఇంట్రో వదిలేయండి',
   drag: 'చుట్టూ చూడటానికి జరపండి',
+  tap: 'పూర్తి అనుభూతి కోసం స్క్రీన్ నొక్కండి',
+  tapBack: 'బటన్ల కోసం మళ్ళీ నొక్కండి',
   choose: 'మీ సీటు ఎంచుకోండి',
   change: 'సీటు మార్చండి',
   hall: 'హాల్ వ్యూ',
@@ -68,11 +76,16 @@ const TE: typeof EN = {
   seat: 'సీటు',
   films: 'ఇప్పుడు ఆడుతున్నవి',
   filmsSub: 'ఒక ఫిల్మ్ నొక్కండి. పెద్ద స్క్రీన్ మీద ప్లే అవుతుంది.',
+  wantThis: 'నాకు ఈ యాడ్ కావాలి',
   want: 'నాకు సినిమాటిక్ యాడ్ కావాలి',
   ctaTitle: 'మీ బిజినెస్ పెద్ద స్క్రీన్ మీద',
   ctaSub: 'కథ రాయడం నుంచి ఫైనల్ వీడియో వరకు మేమే చేస్తాం. మీ బిజినెస్ గురించి WhatsApp లో చెప్పండి.',
   wa: EN.wa,
 }
+
+/** "I want this ad": the WhatsApp message names the film and carries its link (same wording as the Ads page) */
+const wantText = (f: Film) =>
+  `Hi Dream Team Services, I saw your cinematic ad "${f.title}"${f.by ? ` (${f.by})` : ''} on your website. I want an ad like this for my business.\n\nVideo: https://youtu.be/${f.id}`
 
 const poster = (id: string) => `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`
 /** not every video has the big picture (YouTube then sends a grey 120 px one): step down to the next size */
@@ -85,6 +98,36 @@ const checkPoster = (e: SyntheticEvent<HTMLImageElement>) => {
 }
 
 type Phase = 'intro' | 'hall' | 'map' | 'seat'
+
+/*
+  Chrome's F12 phone mode lays another site's frame out too small (laptop pixel ratio / the pretended one: 1.5 / 2 = 75 %)
+  and leaves the rest of its box black, so the film did not fill the screen there. A sandboxed frame of our own gets the
+  same treatment, so its width tells how much; the player's box is then made larger by that. Always 1 on real phones.
+*/
+const PROBE = 200
+function useFrameScale(on: boolean) {
+  const [k, setK] = useState(1)
+  useEffect(() => {
+    if (!on) return
+    const f = document.createElement('iframe')
+    f.setAttribute('sandbox', 'allow-scripts')
+    f.setAttribute('aria-hidden', 'true')
+    f.tabIndex = -1
+    f.style.cssText = `position:fixed;left:0;top:0;width:${PROBE}px;height:20px;border:0;opacity:0;pointer-events:none;z-index:-1`
+    f.srcdoc = '<script>const s=()=>parent.postMessage({ciWidth:innerWidth},"*");s();addEventListener("resize",s);setTimeout(s,400)</script>'
+    const hear = (e: globalThis.MessageEvent) => {
+      const w = e.source === f.contentWindow ? (e.data as { ciWidth?: number }).ciWidth : 0
+      if (w) setK(Math.abs(w - PROBE) < 4 ? 1 : Math.max(0.3, Math.min(3, w / PROBE)))
+    }
+    window.addEventListener('message', hear)
+    document.body.append(f)
+    return () => {
+      window.removeEventListener('message', hear)
+      f.remove()
+    }
+  }, [on])
+  return k
+}
 
 export function Theatre() {
   const { lang } = useLang()
@@ -102,9 +145,16 @@ export function Theatre() {
 
   const [ready, setReady] = useState(false)
   const [flat, setFlat] = useState(false)
-  const [small, setSmall] = useState(() => typeof window !== 'undefined' && window.innerWidth < 700)
+  const [small, setSmall] = useState(() => typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight * 1.4) < 700)
+  /** where the buttons go while you sit */
+  const [lay, setLay] = useState<Layout>('tall')
+  /** more than half of the hall is on the page's screen */
+  const [seen, setSeen] = useState(true)
+  const [low, setLow] = useState(false)
   const [phase, setPhase] = useState<Phase>('intro')
-  const [mapOn, setMapOn] = useState(false)
+  /** where the seats are in the picture from above; null while the camera is on its way */
+  const [spots, setSpots] = useState<SeatSpots | null>(null)
+  const mapOn = !!spots
   const [seat, setSeat] = useState<Seat | null>(null)
   const [film, setFilm] = useState(0)
   const [on, setOn] = useState(false)
@@ -112,6 +162,10 @@ export function Theatre() {
   const [muted, setMuted] = useState(false)
   const [turned, setTurned] = useState(false)
   const [hint, setHint] = useState(true)
+  /** phones: a tap put the buttons away, the next tap brings them back (like a reel) */
+  const [clean, setClean] = useState(false)
+  /** the tap hint: 0 = never tapped, 1 = just put away for the first time ("tap again"), 2 = knows it */
+  const [taps, setTaps] = useState(0)
   const f = FILMS[film]
 
   // ---------- the hall ----------
@@ -124,9 +178,14 @@ export function Theatre() {
     let h: Hall | null = null
     let poll = 0
     const ro = new ResizeObserver(() => size())
-    const io = new IntersectionObserver(([e]) => h?.setLive(e.isIntersecting))
+    const io = new IntersectionObserver(([e]) => {
+      h?.setLive(e.isIntersecting)
+      setSeen(e.intersectionRatio > 0.5)
+    }, { threshold: [0, 0.5] })
     const size = () => {
-      setSmall(stage.clientWidth < 700)
+      setSmall(Math.min(stage.clientWidth, stage.clientHeight * 1.4) < 700)
+      setLay(layoutOf(stage.clientWidth, stage.clientHeight))
+      setLow(stage.clientHeight < LOW)
       h?.resize(stage.clientWidth, stage.clientHeight)
     }
     const boot = () => {
@@ -146,6 +205,7 @@ export function Theatre() {
         s.style.visibility = m ? 'visible' : 'hidden'
         if (m) s.style.transform = m
       }
+      h.onMap = setSpots
       ro.observe(stage)
       io.observe(stage)
       size()
@@ -189,7 +249,71 @@ export function Theatre() {
     base.current = small ? { w: 480, h: 270 } : { w: 1280, h: 720 }
     hall.current?.invalidate()
   }, [small])
-  useEffect(() => hall.current?.setHouse(running ? 0 : 1), [running, ready])
+  // Play pressed: the lights of the hall go out, as before a real film (founder); they come back when it ends
+  useEffect(() => hall.current?.setHouse(on ? 0 : 1), [on, ready])
+  const seated = phase === 'seat' && !flat
+  const tall = lay === 'tall'
+  const phone = (tall || low) && !flat
+  // seated (or a phone held sideways): the site's top bar makes room for the film. It comes back in the hall view and further down
+  const cinema = (seated && !tall) || (low && phase === 'map') || clean
+  useEffect(() => {
+    document.documentElement.classList.toggle('ci-full', cinema && seen)
+    return () => document.documentElement.classList.remove('ci-full')
+  }, [cinema, seen])
+  useEffect(() => {
+    const s = stageRef.current
+    // a little scrolled: put the hall exactly in place (a film picked further down scrolls up by itself)
+    if (cinema && s && Math.abs(s.getBoundingClientRect().top) < s.clientHeight / 2) s.scrollIntoView({ block: 'start' })
+  }, [cinema])
+  const k = useFrameScale(on)
+  /** one tap = one change: some browsers report a tap on the film twice (as a click here and as focus going to the frame) */
+  const lastTap = useRef(0)
+  const tapped = useCallback(() => {
+    const now = performance.now()
+    if (now - lastTap.current < 350) return
+    lastTap.current = now
+    setClean((c) => !c)
+  }, [])
+  // a tap on the playing film lands in YouTube's frame, not on this page: all we see is that the frame took the focus.
+  // Take the focus back, so that the next tap shows too. The Tab key moves the focus as well: that is not a tap.
+  useEffect(() => {
+    if (!on || !phone) return
+    let tab = 0
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Tab') tab = e.timeStamp
+    }
+    const away = (e: FocusEvent) => {
+      if (e.timeStamp - tab < 600) return
+      window.setTimeout(() => {
+        const frame = frameRef.current
+        if (!frame || document.activeElement !== frame) return
+        tapped()
+        frame.blur()
+        window.focus()
+      })
+    }
+    window.addEventListener('keydown', key)
+    window.addEventListener('blur', away)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('blur', away)
+    }
+  }, [on, phone, tapped])
+  // put away, the buttons are out of reach of the keyboard too: any key brings them back. So does turning the phone.
+  useEffect(() => {
+    if (!clean) return
+    const back = () => setClean(false)
+    window.addEventListener('keydown', back)
+    return () => window.removeEventListener('keydown', back)
+  }, [clean])
+  useEffect(() => setClean(false), [lay])
+  useEffect(() => {
+    if (clean && !taps) setTaps(1)
+    if (!clean && taps === 1) setTaps(2)
+    if (!clean || taps !== 1) return
+    const t = window.setTimeout(() => setTaps(2), 3200)
+    return () => window.clearTimeout(t)
+  }, [clean, taps])
 
   // ---------- YouTube ----------
   const tell = useCallback((func: string, args: unknown[] = []) => {
@@ -203,13 +327,21 @@ export function Theatre() {
       if (heard) return window.clearInterval(hello)
       frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'ci', channel: 'widget' }), YT)
     }, 250)
-    // sound was refused (some phones): start silent and offer a big sound button
-    const quiet = window.setTimeout(() => {
-      if (started || !heard) return
-      setMuted(true)
-      tell('mute')
-      tell('playVideo')
-    }, 3500)
+    // sound was refused (some phones): start silent and offer a big sound button.
+    // Still loading (state 3, slow internet) is not a refusal: wait for it, at most 10 seconds more
+    let last: number | undefined
+    let quiet = 0
+    const listen = (ms: number, more: number) => {
+      quiet = window.setTimeout(() => {
+        if (started) return
+        if ((!heard || last === 3) && more) return listen(1000, more - 1)
+        if (!heard) return
+        setMuted(true)
+        tell('mute')
+        tell('playVideo')
+      }, ms)
+    }
+    listen(3500, 10)
     const hear = (e: globalThis.MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow || typeof e.data !== 'string') return
       heard = true
@@ -217,11 +349,18 @@ export function Theatre() {
         const d = JSON.parse(e.data) as { event?: string; info?: number | { playerState?: number } }
         const st = d.event === 'onStateChange' ? (d.info as number) : typeof d.info === 'object' ? d.info?.playerState : undefined
         if (st === undefined) return
+        last = st
         // auto-captions ("[music]") spoil the big screen: off at the start, the player's CC button still turns them on
-        if (st === 1 && !started) tell('unloadModule', ['captions'])
+        if (st === 1 && !started) for (const ms of [0, 1500]) window.setTimeout(() => {
+              tell('setOption', ['captions', 'track', {}])
+              tell('unloadModule', ['captions'])
+            }, ms)
         if (st === 1) started = true
         setRunning(st === 1 || st === 3)
-        if (st === 0) setOn(false)
+        if (st === 0) {
+          setOn(false)
+          setClean(false)
+        }
       } catch {
         /* not a player message */
       }
@@ -239,9 +378,10 @@ export function Theatre() {
   // ---------- moves ----------
   const sit = useCallback((s: Seat) => {
     setSeat(s)
-    setMapOn(false)
+    setSpots(null)
     setPhase('seat')
     setTurned(false)
+    setClean(false)
     hall.current?.toSeat(s)
   }, [])
   const play = useCallback(() => {
@@ -251,10 +391,10 @@ export function Theatre() {
   const openMap = () => {
     setPhase('map')
     setTurned(false)
-    hall.current?.toMap(() => setMapOn(true))
+    hall.current?.toMap()
   }
   const closeMap = useCallback(() => {
-    setMapOn(false)
+    setSpots(null)
     if (seat) sit(seat)
     else {
       setPhase('hall')
@@ -330,6 +470,8 @@ export function Theatre() {
       return
     }
     if (el.closest('.ci-ui button, .ci-ui a') || !free) return
+    // phones: a tap anywhere but on Play puts the buttons away or brings them back; seats are chosen on the seat map
+    if (phone && e.detail && (on || !el.closest('.ci-screen'))) return tapped()
     const r = e.currentTarget.getBoundingClientRect()
     // detail 0 = the keyboard pressed the play button
     const s = e.detail ? hall.current?.pick(e.clientX - r.left, e.clientY - r.top) : null
@@ -360,6 +502,21 @@ export function Theatre() {
     mapRef.current?.querySelector<HTMLElement>(`[data-r="${r}"][data-c="${c}"]`)?.focus()
   }
   const focusSeat = seat ?? BEST
+  const side = seated && lay === 'side'
+  const sound = muted && on && (
+    <button
+      type="button"
+      className={`ci-chip ci-sound ${seated && !tall ? '' : 'is-top'}`}
+      onClick={() => {
+        tell('unMute')
+        tell('setVolume', [100])
+        tell('playVideo')
+        setMuted(false)
+      }}
+    >
+      <VolumeX size={18} /> {x.sound}
+    </button>
+  )
 
   return (
     <div className="ci" data-hdr="#03050b" lang={lang}>
@@ -367,7 +524,7 @@ export function Theatre() {
       <div
         id="ci-stage"
         ref={stageRef}
-        className={`ci-stage ${flat ? 'is-flat' : ''} ${ready ? 'is-ready' : ''}`}
+        className={`ci-stage ${flat ? 'is-flat' : ''} ${ready ? 'is-ready' : ''} ${clean ? 'is-clean' : ''}`}
         role="group"
         aria-label={x.stage}
         tabIndex={0}
@@ -394,7 +551,7 @@ export function Theatre() {
               allowFullScreen
               data-testid="theatre-player"
               // seated = watching: the player's own buttons work. In the hall view a drag may start on the screen.
-              style={{ pointerEvents: flat || phase === 'seat' ? 'auto' : 'none' }}
+              style={{ pointerEvents: flat || phase === 'seat' || phone ? 'auto' : 'none', width: `${100 / k}%`, height: `${100 / k}%` }}
             />
           ) : (
             <button type="button" className="ci-play" aria-label={`${x.play}: ${f.title}`} data-testid="theatre-play">
@@ -410,29 +567,25 @@ export function Theatre() {
               {x.skip} <SkipForward size={16} />
             </button>
           )}
-          {muted && on && (
-            <button
-              type="button"
-              className="ci-chip ci-sound"
-              onClick={() => {
-                tell('unMute')
-                tell('setVolume', [100])
-                tell('playVideo')
-                setMuted(false)
-              }}
-            >
-              <VolumeX size={18} /> {x.sound}
-            </button>
-          )}
+          {!(seated && !tall) && sound}
           {free && (
-            <div className="ci-bar">
+            <div className={`ci-bar ${side ? 'is-side' : seated && lay === 'under' ? 'is-under' : ''}`}>
               <div className="ci-info">
-                <span>{seat ? `${x.row} ${ROW_NAMES[seat.row]} · ${x.seat} ${seat.col + 1}` : x.now}</span>
+                <span>
+                  {seat ? (
+                    <>
+                      <span className="whitespace-nowrap">{`${x.row} ${rowName(seat)}`}</span> <i>·</i> <span className="whitespace-nowrap">{`${x.seat} ${seatNo(seat)}`}</span>
+                    </>
+                  ) : (
+                    x.now
+                  )}
+                </span>
                 <b>{f.title}</b>
                 {f.by && <small>{f.by}</small>}
               </div>
               {!flat && (
                 <div className="ci-acts">
+                  {seated && !tall && sound}
                   {turned ? (
                     <button
                       type="button"
@@ -452,6 +605,9 @@ export function Theatre() {
                       </button>
                     )
                   )}
+                  <a className="ci-chip ci-wa" href={waTo(wantText(f))} target="_blank" rel="noopener noreferrer" data-testid="theatre-want">
+                    <WhatsAppIcon size={19} /> {x.wantThis}
+                  </a>
                   <button ref={chooseRef} type="button" className="ci-pill" onClick={openMap} data-testid="theatre-choose">
                     <Armchair size={19} /> {seat ? x.change : x.choose}
                   </button>
@@ -459,58 +615,71 @@ export function Theatre() {
               )}
             </div>
           )}
-          {free && hint && !flat && !on && (
+          {/* phones: say once that a tap clears the picture, and once how to get the buttons back. Never on the film itself */}
+          {free && phone && (seated || (on && tall)) && taps < 2 && !(muted && on) && (
+            <p className={`ci-hint is-tap ${lay === 'side' ? 'is-low' : ''}`} key={taps} data-testid="theatre-tap">
+              <Pointer size={17} /> {taps ? x.tapBack : x.tap}
+            </p>
+          )}
+          {free && hint && !flat && !on && !(phone && seated) && !(seated && !tall) && (
             <p className="ci-hint">
               <Hand size={16} /> {x.drag}
             </p>
           )}
 
           {phase === 'map' && (
-            <div className={`ci-map ${mapOn ? 'is-on' : ''}`} role="dialog" aria-label={x.choose} aria-hidden={!mapOn} data-testid="seat-map">
-              <div className="ci-map-in">
-                <header>
-                  <div>
-                    <h2>{x.choose}</h2>
-                    <p>{x.mapSub}</p>
-                  </div>
-                  <button type="button" className="ci-x" onClick={closeMap} aria-label={x.close} data-testid="seat-map-close">
-                    <X size={20} />
-                  </button>
-                </header>
-                <div className="ci-arc" aria-hidden>
-                  <svg viewBox="0 0 400 26" preserveAspectRatio="none">
-                    <path d="M4 24 Q200 -12 396 24" />
-                  </svg>
-                  <span>{x.screen}</span>
+            <div className={`ci-map ${spots ? 'is-on' : ''}`} role="dialog" aria-label={x.choose} data-testid="seat-map">
+              <header>
+                <div>
+                  <h2>{x.choose}</h2>
+                  <p>{x.mapSub}</p>
                 </div>
-                <div className="ci-seats" ref={mapRef} onKeyDown={mapKeys}>
-                  {Array.from({ length: ROWS }, (_, r) => (
-                    <div className="ci-row" key={r}>
-                      <i aria-hidden>{ROW_NAMES[r]}</i>
-                      {Array.from({ length: COLS }, (_, c) => {
-                        const sel = seat?.row === r && seat.col === c
-                        return (
+                <button type="button" className="ci-x" onClick={closeMap} aria-label={x.close} data-testid="seat-map-close">
+                  <X size={20} />
+                </button>
+              </header>
+              {/* real buttons lying on the 3D seats: finger, mouse and keyboard all work */}
+              {spots && (
+                <div ref={mapRef} onKeyDown={mapKeys}>
+                  {Array.from({ length: ROWS }, (_, line) => {
+                    const name = rowName(mapSeat(line, 0))
+                    return Array.from({ length: COLS }, (_, place) => {
+                      const st = mapSeat(line, place)
+                      const { x: left, y: top } = spots.at[st.row * COLS + st.col]
+                      const sel = seat?.row === st.row && seat.col === st.col
+                      return (
+                        <Fragment key={`${name}${place}`}>
+                          {place === SIDE && (
+                            <i aria-hidden className="ci-letter" style={{ left: (left + spots.at[st.row * COLS + st.col + 1].x) / 2, top }}>
+                              {name}
+                            </i>
+                          )}
                           <button
-                            key={c}
                             type="button"
-                            className={`ci-seat ${c === SIDE ? 'is-aisle' : ''} ${sel ? 'is-sel' : ''}`}
-                            aria-label={`${x.row} ${ROW_NAMES[r]}, ${x.seat} ${c + 1}`}
+                            className={`ci-seat ${sel ? 'is-sel' : ''}`}
+                            style={{ left, top, width: spots.w - 2, height: spots.h - 4 }}
+                            aria-label={`${x.row} ${name}, ${x.seat} ${place + 1}`}
                             aria-pressed={sel}
-                            tabIndex={focusSeat.row === r && focusSeat.col === c ? 0 : -1}
-                            data-r={r}
-                            data-c={c}
-                            data-testid={`seat-${seatName({ row: r, col: c })}`}
-                            onClick={() => sit({ row: r, col: c })}
+                            tabIndex={focusSeat.row === st.row && focusSeat.col === st.col ? 0 : -1}
+                            data-r={line}
+                            data-c={place}
+                            data-testid={`seat-${name}${place + 1}`}
+                            onClick={() => sit(st)}
                           >
-                            <span>{c + 1}</span>
+                            <span>{place + 1}</span>
                           </button>
-                        )
-                      })}
-                      <i aria-hidden>{ROW_NAMES[r]}</i>
-                    </div>
-                  ))}
+                        </Fragment>
+                      )
+                    })
+                  })}
+                  <div className="ci-arc" aria-hidden style={{ top: spots.at[SIDE].y + spots.h * 0.62, width: spots.w * 13 }}>
+                    <svg viewBox="0 0 400 26" preserveAspectRatio="none">
+                      <path d="M4 2 Q200 38 396 2" />
+                    </svg>
+                    <span>{x.screen}</span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </div>
@@ -531,6 +700,7 @@ export function Theatre() {
                 <b>{m.title}</b>
                 {m.by && <small>{m.by}</small>}
               </button>
+              <WaButton text={wantText(m)} label={x.wantThis} className="ci-film-wa" data-testid={`film-wa-${i}`} />
             </li>
           ))}
         </ul>
