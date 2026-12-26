@@ -1,6 +1,6 @@
 # DTS Portfolio - HANDOFF
 
-Last updated: 2026-12-26 (3rd push 0d76923 done, Vercel still blocks the deploy)
+Last updated: 2026-12-26 (LIVE: 926d8e3 deployed; the founder made the GitHub repo public, which cleared the Vercel block)
 
 ## Goal
 Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone-first, English/Telugu, deep links +
@@ -30,7 +30,8 @@ Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.
 - Shot scripts (preview or dev server): `node shots-review/heads.mjs <out> [base]` (both heads, Chromium+WebKit 1440/390/360), `shots-review/rdust.mjs <out> [base] [engines]` (review dust stage), deck.mjs, logos.mjs, sreviews.mjs.
 
 ## Next steps
-- **26 Dec, 3rd push BLOCKED too:** 0d76923 (video lightbox fix) is on origin/main; Vercel: "Deployment was blocked" (https://vercel.com/dream-team-services-projects/dts-portfolio/EjPkY8fQ8gi8MrieraaQxEKedvy2). Live is still old. Founder must unblock, then check the /ads/videos player on a real phone. Lightbox facts: Drive /preview needs >= 320px width and must mount at its final size; in DevTools phone mode the Drive frame paints at laptop DPR / emulated DPR (1.5/2 = 75%), a Chrome emulation artefact, not a site bug: test in a narrow real window or a phone.
+- **RESOLVED 26 Dec:** repo made public by the founder, 926d8e3 deployed, new video player confirmed in the live bundle. Repo is PUBLIC now: never commit secrets or private client data; making it private again may bring the block back. History scan 26 Dec: only the public Firebase web config. Older notes below are history.
+- **26 Dec, 3rd push was blocked:** 0d76923 (video lightbox fix) is on origin/main; Vercel: "Deployment was blocked" (https://vercel.com/dream-team-services-projects/dts-portfolio/EjPkY8fQ8gi8MrieraaQxEKedvy2). Live is still old. Founder must unblock, then check the /ads/videos player on a real phone. Lightbox facts: Drive /preview needs >= 320px width and must mount at its final size; in DevTools phone mode the Drive frame paints at laptop DPR / emulated DPR (1.5/2 = 75%), a Chrome emulation artefact, not a site bug: test in a narrow real window or a phone.
 - **STILL BLOCKED (25 Dec, 2nd try):** 33ff1b8 (with the /software app screens 33444ed) IS pushed to origin/main, but Vercel again says "Deployment was blocked" (https://vercel.com/dream-team-services-projects/dts-portfolio/CxVAALJWt8VSG9H2HKbCZyceaa59). Live still serves the old cards (school-1-400.webp = 23672 bytes; new = 12460). Owner-authored 08c0066 deployed fine; both blocked commits are authored by snsnarayanac@gmail.com, which GitHub links to the account `Satyanarayana-2417` (with a hyphen), NOT `Satyanarayana2417` that has write access. CAUSE CONFIRMED (GitHub commit status text): "Git author Satyanarayana-2417 must have access to the project on Vercel to create deployments." Checked 25 Dec 04:37 UTC, after the founder said he redeployed: no new deploy reached live (Last-Modified still 24 Dec 12:06 UTC, all 12 card files old). Fix = the owner gives that GitHub account access in the Vercel team (may need a paid plan; founder decides). Nothing more to push for this: the owner has to open that page, fix the cause and redeploy 33ff1b8, then check status + live.
 0. /software (reel store): swap the temporary cards for the real app screens if not done; founder feedback on phone (fan spacing, speed, copy); then push with the rest.
 1. Founder's next feedback on the 3 changes above (reviews head, varsity Accounts head, card-shaped dust).
