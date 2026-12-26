@@ -65,17 +65,31 @@ export default function AdVideos() {
     return () => io.disconnect()
   }, [list.length, limit])
 
+  // measured on a plain marker above the sticky bar: the bar itself never reports a position above its sticky line
+  const gridY = () => gridTop.current?.getBoundingClientRect().top ?? null
   const pick = (slug: string | null) => {
     nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
-    const top = gridTop.current
-    if (top && top.getBoundingClientRect().top < 0) window.scrollTo({ top: top.offsetTop - 70 })
+    const y = gridY()
+    if (y !== null && y < 64) window.scrollTo({ top: window.scrollY + y - 64, behavior: 'instant' }) // already inside the list: start the new list from its first row
   }
   // the gallery: "Watch all <type> ads" / "All videos" opens that part of the grid below it
   const openCat = (slug: string | null) => {
     nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
-    const top = gridTop.current
-    if (top) window.scrollTo({ top: top.offsetTop - 64, behavior: 'smooth' })
+    const y = gridY()
+    // on phones the top bar slides away while scrolling down, so the list can start at the very top
+    const bar = y !== null && y > 64 && window.matchMedia('(max-width: 767px)').matches ? 0 : 64
+    if (y !== null) window.scrollTo({ top: window.scrollY + y - bar, behavior: 'smooth' })
   }
+  // keep the chosen category visible in the chip row (it can be far to the right, or picked from the gallery)
+  const chipRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = chipRow.current
+    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!row || !chip) return
+    const a = row.getBoundingClientRect()
+    const c = chip.getBoundingClientRect()
+    row.scrollTo({ left: row.scrollLeft + c.left - a.left - (a.width - c.width) / 2, behavior: 'smooth' })
+  }, [active?.slug])
 
   // lightbox state lives in ?v=<id> so one video can be shared
   const vid = params.get('v')
@@ -117,7 +131,8 @@ export default function AdVideos() {
     <>
       <AdGallery title={t('videos.title')} sub={t('videos.sub')} activeSlug={active?.slug} catName={catName} paused={!!current} onOpen={openCat} />
 
-      <div ref={gridTop} className="glass sticky top-[64px] z-30 border-y border-[rgb(var(--line)/var(--line-a))]">
+      <div ref={gridTop} aria-hidden />
+      <div className="video-bar glass sticky top-[64px] z-30 border-y border-[rgb(var(--line)/var(--line-a))]">
         <div className="container-x flex flex-col gap-2 py-2.5 lg:flex-row lg:items-center lg:gap-4">
           <label className="relative flex min-h-[44px] items-center lg:w-[280px] lg:shrink-0">
             <Search size={18} className="pointer-events-none absolute left-4 text-ink-3" aria-hidden />
@@ -136,7 +151,7 @@ export default function AdVideos() {
               </button>
             )}
           </label>
-          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.title')}>
+          <div ref={chipRow} className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.title')}>
             <Chip on={!active} onClick={() => pick(null)} label={t('videos.all')} n={total} testId="video-chip-all" />
             {chips.map((c) => (
               <Chip key={c.slug} on={active?.slug === c.slug} onClick={() => pick(c.slug)} label={catName(c.category)} n={c.count} testId={`video-chip-${c.slug}`} />
@@ -163,7 +178,8 @@ export default function AdVideos() {
           <p className="py-16 text-center text-[17px] text-ink-3">{t('videos.noMatch')}</p>
         ) : (
           <>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="video-grid" data-count={list.length}>
+            {/* a new list per category: cards kept from the old one would make the browser's scroll anchoring drag the page along */}
+            <ul key={active?.slug ?? 'all'} className="grid [overflow-anchor:none] grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="video-grid" data-count={list.length}>
               {shown.map((v, i) => (
                 <li key={v.id}>
                   <VideoCard v={v} label={catName(v.category)} month={monthLabel(v.date, lang)} onOpen={() => open(v.id)} eager={i < 4} />

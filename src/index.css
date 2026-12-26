@@ -929,3 +929,10 @@ html[data-lang='te'] .space-hero-title { font-size: clamp(28px, min(7.6vw, 5vh),
 @media (orientation: portrait) and (max-width: 559px) {
   iframe.video-embed:fullscreen { zoom: var(--vfs-zoom, 1); }
 }
+
+/* /ads/videos search + category bar: moves up with the phone top bar, so no cards show in a gap above it */
+.video-bar { transition: top 0.3s ease-out; }
+@media (max-width: 767px) {
+  body:has(header[data-hidden]) .video-bar { top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .video-bar { transition: none; } }
