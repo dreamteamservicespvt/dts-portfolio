@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Play, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Maximize, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -233,17 +233,24 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   const stage = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
   const [ratio, setRatio] = useState(9 / 16)
+  const [shapeReady, setShapeReady] = useState(false)
   useEffect(() => {
     setRatio(9 / 16)
-    if (!v.thumbnail) return
+    setShapeReady(false)
+    const done = () => setShapeReady(true)
+    const timer = window.setTimeout(done, 1500) // slow or missing thumbnail: go with 9:16
     const img = new Image()
     img.referrerPolicy = 'no-referrer'
     img.onload = () => {
       if (img.naturalWidth > 1 && img.naturalHeight > 1) setRatio(Math.min(2, Math.max(0.5, img.naturalWidth / img.naturalHeight)))
+      done()
     }
-    img.src = v.thumbnail
+    img.onerror = done
+    if (v.thumbnail) img.src = v.thumbnail
+    else done()
     return () => {
-      img.onload = null
+      window.clearTimeout(timer)
+      img.onload = img.onerror = null
     }
   }, [v.id, v.thumbnail])
   useEffect(() => {
@@ -253,13 +260,22 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const fitW = box.w && box.h ? Math.min(box.w, box.h * ratio) : 0
-  const fitH = fitW ? fitW / ratio : 0
-  // Drive's player has a minimum layout width; below it the video zooms and the play button slides off-centre.
-  // So render the iframe at that width and scale the whole player down to the box.
-  const DRIVE_MIN = 440
-  const sc = fitW && fitW < DRIVE_MIN ? fitW / DRIVE_MIN : 1
-  const ifStyle: React.CSSProperties = sc < 1 ? { width: DRIVE_MIN, height: fitH / sc, transform: `scale(${sc})`, transformOrigin: '0 0' } : {}
+  // Drive's player lays out at least 320px wide: in a narrower iframe the video is cropped and the play button sits off-centre
+  // (measured: play centre stays at 160px for any width under 320). So never go below 320; Drive letterboxes the video inside.
+  const DRIVE_MIN_W = 320
+  const natW = box.w && box.h ? Math.min(box.w, box.h * ratio) : 0
+  const fitW = natW ? Math.max(natW, Math.min(DRIVE_MIN_W, box.w)) : 0
+  const fitH = fitW ? Math.min(box.h, fitW / ratio) : 0
+  // Drive's phone control bar needs ~410px; in a narrower box its full-screen button falls off the right edge.
+  // Scaling the iframe breaks Drive on iPhone, so phones get our own full-screen button instead.
+  const ownFs = fitW > 0 && fitW < 420 && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  const frame = useRef<HTMLDivElement>(null)
+  const goFull = () => {
+    const el = frame.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null
+    if (el?.requestFullscreen) void el.requestFullscreen().catch(() => window.open(driveView(v.id), '_blank', 'noopener'))
+    else if (el?.webkitRequestFullscreen) el.webkitRequestFullscreen()
+    else window.open(driveView(v.id), '_blank', 'noopener') // iPhone: no element full screen; Drive's own page has it
+  }
   useEffect(() => {
     const root = document.documentElement
     const prev = root.style.overflow
@@ -322,6 +338,7 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
           </button>
           <div ref={stage} className="absolute inset-y-0 left-3 right-3 md:left-20 md:right-20" aria-hidden />
           <div
+            ref={frame}
             className="relative overflow-hidden rounded-[20px] bg-[#111] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)]"
             style={{ width: fitW || undefined, height: fitH || undefined, visibility: fitW ? 'visible' : 'hidden', clipPath: 'inset(0 round 20px)', WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
             data-testid="video-frame"
@@ -334,17 +351,24 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
                 </span>
               </>
             )}
-            <iframe
-              key={v.id}
-              src={v.embed}
-              title={`${label} – Dream Team Services`}
-              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-              allowFullScreen
-              onLoad={() => setLoaded(true)}
-              className={`absolute left-0 top-0 border-0 ${sc < 1 ? '' : 'h-full w-full'}`}
-              style={ifStyle}
-              data-testid="video-iframe"
-            />
+            {/* Drive lays its player out once, at load size: load it only at the final box size, and reload if the box changes. */}
+            {shapeReady && fitW > 0 && (
+              <iframe
+                key={`${v.id}-${Math.round(fitW)}x${Math.round(fitH)}`}
+                src={v.embed}
+                title={`${label} – Dream Team Services`}
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                allowFullScreen
+                onLoad={() => setLoaded(true)}
+                className="absolute inset-0 h-full w-full border-0"
+                data-testid="video-iframe"
+              />
+            )}
+            {ownFs && (
+              <button type="button" onClick={goFull} aria-label="Full screen" className="press absolute left-2 top-2 z-10 grid h-9 w-9 place-items-center rounded-full text-white" style={{ background: 'rgb(0 0 0 / 0.55)' }} data-testid="video-fullscreen">
+                <Maximize size={17} />
+              </button>
+            )}
           </div>
           <button type="button" onClick={() => onStep(1)} aria-label={t('videos.next')} className="press absolute right-4 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full hover:bg-white/20 md:grid" style={{ background: 'rgb(255 255 255 / 0.12)' }}>
             <ChevronRight size={22} />
