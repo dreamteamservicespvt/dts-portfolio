@@ -1,6 +1,6 @@
 # DTS Portfolio - HANDOFF
 
-Last updated: 2026-12-27 early (/cinematic finished with the founder's feedback, pushed on his word)
+Last updated: 2026-12-27 early (/cinematic finished, pushed as 74be2e6 on the founder's word, deployed and checked on the live site; e2e 29/29 in both engines)
 
 ## Goal
 Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone-first, English/Telugu, deep links +
