@@ -413,7 +413,17 @@ async function run(engineName, engine) {
     await page.evaluate(() => document.querySelector('[data-testid=theatre-play]').click())
     const films = JSON.parse(readFileSync('src/data/cinematic.json', 'utf8'))
     assert.ok((await page.getByTestId('theatre-player').getAttribute('src')).includes(`/embed/${films[0].id}?`))
-    await page.getByTestId('film-1').click()
+    // the film deck: it turns by itself, its button stops it, a card plays its film
+    const front = () => page.getByTestId('film-deck').getAttribute('data-front')
+    await page.getByTestId('film-deck').scrollIntoViewIfNeeded()
+    const f0 = await front()
+    await page.waitForFunction((f) => document.querySelector('[data-testid=film-deck]').dataset.front !== f, f0, { timeout: 8000 })
+    await page.evaluate(() => document.querySelector('[data-testid=deck-stop]').click())
+    await page.waitForTimeout(1600)
+    const f1 = await front()
+    await page.waitForTimeout(1800)
+    assert.equal(await front(), f1, 'the deck stands still')
+    await page.evaluate(() => document.querySelector('[data-testid=film-1]').click())
     await page.locator(`[data-testid=theatre-player][src*="${films[1].id}"]`).waitFor()
     assert.ok(new URL(await page.getByTestId('theatre-wa').getAttribute('href')).searchParams.get('text').includes('cinematic ad'))
     // "I want this ad": every card, and the theatre for the film that is on, opens WhatsApp with that film's link

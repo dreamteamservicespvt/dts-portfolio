@@ -1,14 +1,19 @@
 import '@fontsource/outfit/600.css'
 import '@fontsource/outfit/700.css'
-import { Armchair, ArrowRight, Hand, LocateFixed, Play, Pointer, SkipForward, Undo2, VolumeX, X } from 'lucide-react'
+import { Armchair, Hand, LocateFixed, Play, Pointer, SkipForward, Undo2, VolumeX, X } from 'lucide-react'
 import { type CSSProperties, Fragment, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react'
 import filmsJson from '../../data/cinematic.json'
 import { useLang } from '../../i18n/lang'
 import { waTo } from '../../lib/site'
 import { WhatsAppIcon } from '../../lib/brandIcons'
-import { SectionHead, WaButton } from '../ui'
+import { Reveal } from '../ui'
+import FilmDeck from './FilmDeck'
+import MiniTheatre from './MiniTheatre'
 import { COLS, Hall, LOW, type Layout, ROWS, SIDE, type Seat, type SeatSpots, layoutOf, mapSeat, rowName, seatNo } from './hall'
+import '@fontsource-variable/instrument-sans'
+import '@fontsource/tiro-telugu'
 import './theatre.css'
+import './more.css'
 
 /*
   /cinematic = the founder's reference reel (3D cinema hall): the camera looks back at the seats, turns round to the
@@ -21,6 +26,9 @@ interface Film {
   title: string
   /** the client it was made for */
   by?: string
+  /** which part of the wide picture the square card shows (0 left, 100 right), and a zoom that cuts black bars off */
+  at?: number
+  zoom?: number
 }
 const FILMS = filmsJson as Film[]
 /** where Play from the hall view sits you: fifth row from the screen, by the aisle, as high as the middle of the film */
@@ -48,11 +56,21 @@ const EN = {
   row: 'Row',
   seat: 'Seat',
   films: 'Now showing',
+  filmsHead: ['Now', 'Showing'],
   filmsSub: 'Tap a film. It plays on the big screen.',
   wantThis: 'I want this ad',
-  want: 'I want a cinematic ad',
-  ctaTitle: 'Your business on the big screen',
-  ctaSub: 'We write, make and deliver cinematic ad films. Tell us about your business on WhatsApp.',
+  deck: { wantThis: 'I want this ad', stop: 'Stop the moving films', go: 'Move the films again', plays: 'Play on the big screen' },
+  mini: {
+    pre: 'Dream Team Services presents',
+    head: ['Your business', 'on the big', 'screen'],
+    sub: 'We write, make and deliver cinematic ad films. Tell us about your business on WhatsApp.',
+    want: 'I want a cinematic ad',
+    prices: 'Ad prices',
+    bill: [
+      ['Starring', 'Your business'],
+      ['A film by', 'Dream Team Services'],
+    ] as [string, string][],
+  },
   wa: 'Hi Dream Team Services, I saw your 3D theatre. I want a cinematic ad for my business.',
 }
 const TE: typeof EN = {
@@ -75,11 +93,21 @@ const TE: typeof EN = {
   row: 'వరుస',
   seat: 'సీటు',
   films: 'ఇప్పుడు ఆడుతున్నవి',
+  filmsHead: ['ఇప్పుడు', 'ఆడుతున్నవి'],
   filmsSub: 'ఒక ఫిల్మ్ నొక్కండి. పెద్ద స్క్రీన్ మీద ప్లే అవుతుంది.',
   wantThis: 'నాకు ఈ యాడ్ కావాలి',
-  want: 'నాకు సినిమాటిక్ యాడ్ కావాలి',
-  ctaTitle: 'మీ బిజినెస్ పెద్ద స్క్రీన్ మీద',
-  ctaSub: 'కథ రాయడం నుంచి ఫైనల్ వీడియో వరకు మేమే చేస్తాం. మీ బిజినెస్ గురించి WhatsApp లో చెప్పండి.',
+  deck: { wantThis: 'నాకు ఈ యాడ్ కావాలి', stop: 'ఫిల్మ్‌లు కదలకుండా ఆపండి', go: 'ఫిల్మ్‌లు మళ్లీ కదిలించండి', plays: 'పెద్ద స్క్రీన్ మీద ప్లే చేయండి' },
+  mini: {
+    pre: 'Dream Team Services సమర్పించు',
+    head: ['మీ బిజినెస్', 'పెద్ద స్క్రీన్', 'మీద'],
+    sub: 'కథ రాయడం నుంచి ఫైనల్ వీడియో వరకు మేమే చేస్తాం. మీ బిజినెస్ గురించి WhatsApp లో చెప్పండి.',
+    want: 'నాకు సినిమాటిక్ యాడ్ కావాలి',
+    prices: 'యాడ్ ధరలు',
+    bill: [
+      ['హీరో', 'మీ బిజినెస్'],
+      ['నిర్మాణం', 'Dream Team Services'],
+    ],
+  },
   wa: EN.wa,
 }
 
@@ -98,6 +126,23 @@ const checkPoster = (e: SyntheticEvent<HTMLImageElement>) => {
 }
 
 type Phase = 'intro' | 'hall' | 'map' | 'seat'
+
+/** round scales at which the player may be drawn, each with the step its height must have to have a whole middle */
+const SCALES: [number, number][] = [[0.25, 8], [0.5, 4], [0.75, 8], [1, 2], [1.5, 4], [2, 2], [2.5, 4], [3, 2], [4, 2]]
+
+/** the scale Chrome picks for a frame inside a 3D element: the size of its first pixel on the page */
+function pixelScale(css: string | null) {
+  if (!css) return 0
+  const m = new DOMMatrix(css)
+  const at = (x: number, y: number) => {
+    const p = m.transformPoint(new DOMPoint(x, y))
+    return [p.x / p.w, p.y / p.w]
+  }
+  const pts = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)]
+  const span = (i: number) => Math.max(...pts.map((p) => p[i])) - Math.min(...pts.map((p) => p[i]))
+  return Math.max(span(0), span(1))
+}
+
 
 /*
   Chrome's F12 phone mode lays another site's frame out too small (laptop pixel ratio / the pretended one: 1.5 / 2 = 75 %)
@@ -141,12 +186,16 @@ export function Theatre() {
   const mapRef = useRef<HTMLDivElement>(null)
   const hall = useRef<Hall | null>(null)
   const base = useRef({ w: 1280, h: 720 })
+  /** the player's own size: a little bigger than the screen, so that its middle falls on a whole pixel (see fit) */
+  const [pad, setPad] = useState<{ w: number; h: number; x: number; y: number } | null>(null)
+  const fitRef = useRef<() => void>(() => {})
   const drag = useRef({ id: -1, x: 0, y: 0, x0: 0, y0: 0, v: 0, on: false, moved: false })
   const fling = useRef(0)
 
   const [ready, setReady] = useState(false)
   const [flat, setFlat] = useState(false)
   const [small, setSmall] = useState(() => typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight * 1.4) < 700)
+  const smallRef = useRef(small)
   /** where the buttons go while you sit */
   const [lay, setLay] = useState<Layout>('tall')
   /** more than half of the hall is on the page's screen */
@@ -182,6 +231,7 @@ export function Theatre() {
     let gone = false
     let h: Hall | null = null
     let poll = 0
+    let still = 0
     const ro = new ResizeObserver(() => size())
     const io = new IntersectionObserver(([e]) => {
       h?.setLive(e.isIntersecting)
@@ -203,12 +253,44 @@ export function Theatre() {
         return
       }
       hall.current = h
+      let last: string | null = null
+      /*
+        YouTube shades its film with two pictures, one for the upper and one for the lower half. If the middle falls between
+        two pixels, both cover the same pixel row and a thin dark line runs across the film. So once the camera is still, the
+        screen gets a size at which Chrome draws the player at a round scale (1/2, 3/4, 1 …) and the player a height whose half is whole.
+      */
+      const fit = () => {
+        const s = screenRef.current
+        if (!s || !h) return
+        const want = smallRef.current ? 480 : 1280
+        const at = (w: number) => pixelScale(h!.screenMatrix(w, (w * 9) / 16)) * window.devicePixelRatio
+        const now = at(want)
+        if (!now) return
+        const [K, step] = SCALES.reduce((a, b) => (Math.abs(Math.log(b[0] / now)) < Math.abs(Math.log(a[0] / now)) ? b : a))
+        let w = want
+        for (let i = 0; i < 8; i++) w *= at(w) / K
+        const b = { w, h: (w * 9) / 16 }
+        base.current = b
+        s.style.width = `${b.w}px`
+        s.style.height = `${b.h}px`
+        last = h.screenMatrix(b.w, b.h)
+        if (last) s.style.transform = last
+        const ph = Math.ceil(b.h / step - 1e-6) * step
+        const pw = Math.ceil((ph * 16) / 9)
+        const p = { w: pw, h: ph, x: -Math.floor((pw - b.w) / 2), y: -Math.floor((ph - b.h) / 2) }
+        setPad((o) => (o && o.w === p.w && o.h === p.h && o.x === p.x && o.y === p.y ? o : p))
+      }
+      fitRef.current = fit
       h.onFrame = () => {
         const s = screenRef.current
         if (!s || !h) return
         const m = h.screenMatrix(base.current.w, base.current.h)
         s.style.visibility = m ? 'visible' : 'hidden'
-        if (m) s.style.transform = m
+        if (!m || m === last) return
+        last = m
+        s.style.transform = m
+        window.clearTimeout(still)
+        still = window.setTimeout(fit, 180)
       }
       h.onMap = setSpots
       ro.observe(stage)
@@ -240,6 +322,7 @@ export function Theatre() {
     return () => {
       gone = true
       window.clearTimeout(poll)
+      window.clearTimeout(still)
       cancelAnimationFrame(fling.current)
       ro.disconnect()
       io.disconnect()
@@ -251,8 +334,8 @@ export function Theatre() {
 
   // the player is laid out at a fixed size and scaled by the hall: smaller on phones, so YouTube's buttons stay big
   useEffect(() => {
-    base.current = small ? { w: 480, h: 270 } : { w: 1280, h: 720 }
-    hall.current?.invalidate()
+    smallRef.current = small
+    fitRef.current()
   }, [small])
   // Play pressed: the lights of the hall go out, as before a real film (founder); they come back when it ends
   useEffect(() => hall.current?.setHouse(on ? 0 : 1), [on, ready])
@@ -543,7 +626,7 @@ export function Theatre() {
         onClick={click}
         onKeyDown={keys}
       >
-        <div ref={screenRef} className="ci-screen" style={flat ? undefined : { width: small ? 480 : 1280, height: small ? 270 : 720 }}>
+        <div ref={screenRef} className="ci-screen" style={flat ? undefined : { width: 1280, height: 720 }}>
           <img key={`p-${f.id}`} src={poster(f.id)} alt="" draggable={false} onLoad={checkPoster} onError={checkPoster} />
           {on ? (
             <iframe
@@ -556,7 +639,7 @@ export function Theatre() {
               allowFullScreen
               data-testid="theatre-player"
               // seated = watching: the player's own buttons work. In the hall view a drag may start on the screen.
-              style={{ pointerEvents: flat || phase === 'seat' || phone ? 'auto' : 'none', width: `${100 / k}%`, height: `${100 / k}%` }}
+              style={{ pointerEvents: flat || phase === 'seat' || phone ? 'auto' : 'none', ...(pad && k === 1 && !flat ? { width: pad.w, height: pad.h, left: pad.x, top: pad.y } : { width: `${100 / k}%`, height: `${100 / k}%` }) }}
             />
           ) : (
             <button type="button" className="ci-play" aria-label={`${x.play}: ${f.title}`} data-testid="theatre-play">
@@ -691,36 +774,18 @@ export function Theatre() {
       </div>
 
       <section className="ci-more container-x">
-        <SectionHead title={x.films} sub={x.filmsSub} />
-        <ul className="ci-films">
-          {FILMS.map((m, i) => (
-            <li key={m.id}>
-              <button type="button" className={`ci-film ${i === film ? 'is-on' : ''}`} aria-pressed={i === film} onClick={() => pickFilm(i)} data-testid={`film-${i}`}>
-                <span className="ci-film-pic">
-                  <img src={poster(m.id)} alt="" loading="lazy" decoding="async" width={640} height={360} onLoad={checkPoster} onError={checkPoster} />
-                  <span className="ci-film-play" aria-hidden>
-                    <Play size={20} fill="currentColor" strokeWidth={0} />
-                  </span>
-                </span>
-                <b>{m.title}</b>
-                {m.by && <small>{m.by}</small>}
-              </button>
-              <WaButton text={wantText(m)} label={x.wantThis} className="ci-film-wa" data-testid={`film-wa-${i}`} />
-            </li>
-          ))}
-        </ul>
-        <div className="ci-cta" id="ci-cta">
-          <div>
-            <h2>{x.ctaTitle}</h2>
-            <p>{x.ctaSub}</p>
-          </div>
-          <div className="ci-cta-acts">
-            <WaButton size="lg" text={x.wa} label={x.want} data-testid="theatre-wa" />
-            <a className="ci-chip" href="/ads">
-              {lang === 'te' ? 'యాడ్ ధరలు' : 'Ad prices'} <ArrowRight size={17} />
-            </a>
-          </div>
-        </div>
+        <Reveal className="ci-now">
+          <h2 className="ci-display" lang={lang} aria-label={x.films}>
+            {x.filmsHead.map((l) => (
+              <span key={l} aria-hidden>
+                {l}
+              </span>
+            ))}
+          </h2>
+          <p>{x.filmsSub}</p>
+        </Reveal>
+        <FilmDeck films={FILMS} current={film} poster={poster} checkPoster={checkPoster} wantText={wantText} onPick={pickFilm} t={x.deck} />
+        <MiniTheatre lang={lang} t={x.mini} wa={x.wa} />
       </section>
     </div>
   )

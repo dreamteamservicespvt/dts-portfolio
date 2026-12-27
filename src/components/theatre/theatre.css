@@ -47,7 +47,7 @@ html:not(.ci-full) .ci-ui::before { content: ''; position: absolute; inset: 0 0 
 .ci-pill { background: linear-gradient(180deg, #2d7df5, #1a5fd8); box-shadow: 0 14px 34px -10px rgb(47 134 255 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.28); }
 .ci-chip.ci-wa { background: #0b8045; }
 .ci-chip:active, .ci-pill:active { transform: scale(0.96); }
-.ci-chip:focus-visible, .ci-pill:focus-visible, .ci-x:focus-visible, .ci-film:focus-visible { outline: 3px solid #9cc6ff; outline-offset: 3px; }
+.ci-chip:focus-visible, .ci-pill:focus-visible, .ci-x:focus-visible { outline: 3px solid #9cc6ff; outline-offset: 3px; }
 @media (hover: hover) {
   .ci-chip:hover { background: rgb(34 44 74 / 0.9); }
   .ci-chip.ci-wa:hover { background: #096c3a; }
@@ -140,42 +140,8 @@ html:not(.ci-full) .ci-ui::before { content: ''; position: absolute; inset: 0 0 
 html.ci-full header.sticky:not(:focus-within) { transform: translateY(-110%); }
 html.ci-full [data-float] { display: none; }
 
-/* under the hall */
-.ci-more { position: relative; padding-block: 28px clamp(56px, 8vw, 110px); }
-/* no black gap under the hall (founder): its dark floor colour runs on behind the films */
-.ci-more::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 0; width: 100vw; height: 520px; transform: translateX(-50%); background: linear-gradient(180deg, #160a0d, #020308); }
-.ci { isolation: isolate; overflow-x: clip; }
-/* the first film big, the other four beside it */
-.ci-films { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 2vw, 28px); }
-.ci-films li:first-child { grid-column: span 2; grid-row: span 2; }
-.ci-films li:first-child b { font-size: 28px; }
-.ci-film { display: block; width: 100%; text-align: left; border-radius: 24px; cursor: pointer; }
-.ci-film-pic { position: relative; display: block; aspect-ratio: 16 / 9; margin-bottom: 14px; border-radius: 22px; overflow: hidden; background: #0c1222; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 26px 50px -24px rgb(0 0 0 / 0.9); transition: box-shadow 0.25s; }
-.ci-film-pic img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1); }
-.ci-film.is-on .ci-film-pic { box-shadow: 0 0 0 3px var(--ci-blue), 0 20px 60px -18px rgb(47 134 255 / 0.65); }
-.ci-film-play { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #0a1020; }
-.ci-film-play svg { margin-left: 3px; }
-.ci-film b { display: block; font-family: 'Outfit', sans-serif; font-size: 21px; font-weight: 600; line-height: 1.25; }
-.ci-film small { font-size: 15px; color: rgb(255 255 255 / 0.68); }
-/* every film has its own WhatsApp button; it stands on the same line in all cards */
-.ci-films li { display: flex; flex-direction: column; }
-.ci-film-wa { margin-top: 14px; align-self: stretch; }
-@media (min-width: 700px) { .ci-films li:first-child .ci-film-wa { align-self: flex-start; } }
-@media (hover: hover) { .ci-film:hover img { transform: scale(1.05); } }
-.ci-cta {
-  display: flex; align-items: center; justify-content: space-between; gap: 32px; margin-top: clamp(48px, 7vw, 90px); padding: clamp(28px, 4vw, 56px);
-  border-radius: 28px; background: radial-gradient(120% 160% at 85% 0%, #1c46c8 0%, #0b1a56 45%, #070d26 100%); box-shadow: inset 0 0 0 1px rgb(150 190 255 / 0.2);
-}
-.ci-cta h2 { font-family: 'Outfit', sans-serif; font-size: clamp(28px, 3.4vw, 46px); font-weight: 600; line-height: 1.1; text-wrap: balance; }
-.ci-cta p { margin-top: 12px; max-width: 52ch; font-size: 17px; line-height: 1.5; color: rgb(255 255 255 / 0.82); }
-.ci-cta-acts { display: flex; flex-direction: column; align-items: stretch; gap: 12px; flex: none; }
-
 /* no room for the hint between the title and the buttons: above them */
 @media (min-width: 700px) and (max-width: 1279px) { .ci-hint { bottom: 112px; } }
-@media (max-width: 1099px) {
-  .ci-films { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ci-films li:first-child { grid-row: auto; }
-}
 @media (max-width: 699px) {
   .ci-bar { flex-direction: column; align-items: stretch; gap: 14px; padding: 80px 16px calc(18px + env(safe-area-inset-bottom)); }
   .ci-acts { flex-wrap: wrap; }
@@ -184,14 +150,8 @@ html.ci-full [data-float] { display: none; }
   .ci-seat { border-radius: 7px; font-size: 12px; }
   .ci-hint { bottom: calc(232px + env(safe-area-inset-bottom)); }
   .ci-skip { right: 14px; top: 76px; }
-  /* phones: one row you swipe, the next film peeks in */
-  .ci-films { display: flex; gap: 14px; margin-inline: -20px; padding: 4px 20px 8px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
-  .ci-films::-webkit-scrollbar { display: none; }
-  .ci-films li { flex: 0 0 82%; scroll-snap-align: start; }
-  .ci-films li:first-child b { font-size: 21px; }
-  .ci-cta { flex-direction: column; align-items: stretch; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ci-bar, .ci-hint, .is-tap svg { animation: none; }
-  .ci-canvas, .ci-map, .ci-bar, .ci-film-pic img, .ci-seat { transition: none; }
+  .ci-canvas, .ci-map, .ci-bar, .ci-seat { transition: none; }
 }

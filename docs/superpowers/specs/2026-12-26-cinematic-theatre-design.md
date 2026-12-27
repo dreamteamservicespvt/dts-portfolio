@@ -65,3 +65,8 @@ rectangle in every seat; real iPhone (sound may need a second tap on the player 
 - Projector light like in photos: soft, streaky, fading; never a box with hard edges.
 - Lights go out by themselves on Play. No full screen button. No black gap under the hall.
 - Phones: tap = buttons away, tap = back, with a one-time hint. "I want this ad" for every film.
+- Film list = his second reel's looping 3D card deck, same motion and label style, in dark. Heading and its small line = the
+  high-contrast capitals of his type screenshot, two staggered lines, small grey capitals at the right.
+- The last box = a mini theatre with a film poster on its screen and hands that show what to tap. DTS uses no cameras: never
+  show a camera or a film crew.
+- Nothing may lie across the film, not even a one-pixel line.
