@@ -12,7 +12,7 @@ import { ArrowLeft, ArrowUpRight, ChevronRight, Laptop as LaptopIcon, Smartphone
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Laptop, ShotImage } from '../Media'
+import { ShotImage } from '../Media'
 import { ShareButton } from '../Share'
 import { Reveal } from '../ui'
 import { useContent } from '../../data/content'
@@ -501,22 +501,20 @@ export default function SoftStore({ slug }: { slug?: string }) {
           return (
             <Reveal key={s.slug} delay={i * 0.06}>
               <article className="sw-lcard group">
-                <Link to={`/software/${s.slug}`} className="sw-lcard-shot" aria-label={n.title}>
-                  <Laptop className="transition-transform duration-500 group-hover:-translate-y-1">
-                    <ShotImage src={deskShot(s)} alt={`${n.title} screen`} width={1100} height={688} sizes="(min-width: 1024px) 520px, 86vw" />
-                  </Laptop>
-                </Link>
-                <div className="sw-lcard-body">
+                <div className="sw-lcard-media">
+                  <Link to={`/software/${s.slug}`} className="sw-lcard-shot" aria-label={n.title}>
+                    <ShotImage src={deskShot(s)} alt={`${n.title} screen`} width={1100} height={688} sizes="(min-width: 900px) 520px, 46vw" />
+                  </Link>
+                  <ShareButton item={{ path: `/software/${s.slug}`, title: s.name, price: 'Ask price on WhatsApp' }} variant="icon" className="sw-lcard-share" />
+                </div>
+                <Link to={`/software/${s.slug}`} className="sw-lcard-body">
                   <p className="sw-lcard-brand">{n.brand}</p>
                   <h2>{n.title}</h2>
                   <p className="sw-lcard-desc">{tr(s, 'desc')}</p>
-                  <div className="sw-lcard-actions">
-                    <Link to={`/software/${s.slug}`} className="sw-btn">
-                      {t('cta.viewDetails')} <ChevronRight size={17} />
-                    </Link>
-                    <ShareButton item={{ path: `/software/${s.slug}`, title: s.name, price: 'Ask price on WhatsApp' }} variant="icon" className="h-[48px] w-[48px]" />
-                  </div>
-                </div>
+                  <span className="sw-lcard-cta">
+                    {t('cta.viewDetails')} <ChevronRight size={15} />
+                  </span>
+                </Link>
               </article>
             </Reveal>
           )
