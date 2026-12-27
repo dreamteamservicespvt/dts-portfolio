@@ -5,15 +5,24 @@
 .ci-more::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 0; width: 100vw; height: 720px; transform: translateX(-50%); background: linear-gradient(180deg, #160a0d, #030306); }
 .ci { isolation: isolate; overflow-x: clip; }
 
-/* the founder's type reference: two staggered lines of high-contrast capitals, a small grey paragraph beside the second */
+/* the founder's type reference: high-contrast capitals. Phones: two staggered lines; wider: one line with its tag line under it */
 .ci-display { font-family: 'DTS Display', 'Tiro Telugu', serif; font-weight: 400; line-height: 1.02; color: #fff; text-transform: uppercase; }
 .ci-display > span { display: block; white-space: nowrap; }
-.ci-now { position: relative; }
-.ci-now h2 { font-size: clamp(64px, min(18.6vw, 36svh), 168px); }
+.ci-now h2 { font-size: clamp(64px, 18.6vw, 132px); }
 .ci-now h2 > span:first-child { padding-left: 0.98em; }
-.ci-now p { max-width: 264px; margin: 22px 0 0 auto; font: 500 13.5px/1.42 var(--sans); letter-spacing: 0.01em; text-transform: uppercase; text-indent: 5.4em; text-wrap: pretty; color: rgb(255 255 255 / 0.72); }
+.ci-now p { margin-top: 20px; font: 500 14.5px/1.5 var(--sans); letter-spacing: 0.02em; text-transform: uppercase; color: rgb(255 255 255 / 0.78); }
+.ci-now p > span { display: block; }
+.ci-now p > span + span { text-align: right; }
 .ci-now :lang(te).ci-display { font-size: clamp(44px, 11.4vw, 128px); line-height: 1.3; }
-@media (min-width: 900px) { .ci-now p { position: absolute; right: 0; bottom: 0.9em; margin: 0; } }
+@media (min-width: 700px) {
+  .ci-now { text-align: center; }
+  .ci-now h2 { font-size: min(11.8vw, 152px); }
+  .ci-now h2:lang(te) { font-size: min(10vw, 126px); }
+  .ci-now h2 > span { display: inline; }
+  .ci-now h2 > span:first-child { padding: 0 0.3em 0 0; }
+  .ci-now p { margin-top: 14px; font-size: clamp(15px, 1.35vw, 19px); }
+  .ci-now p > span { display: inline; }
+}
 
 /* the deck: sizes come from --s, the side of one square card */
 .ci-deck { --s: clamp(232px, min(64vw, 58svh), 470px); position: relative; margin-top: clamp(38px, 5vw, 72px); }
@@ -32,7 +41,7 @@
 .ci-deck-bar p { text-align: center; line-height: 1.35; }
 .ci-deck-bar b { display: block; font-size: 19px; font-weight: 600; }
 .ci-deck-bar small { font-size: 15px; color: rgb(255 255 255 / 0.68); }
-.ci-deck-stop { display: grid; place-items: center; width: 52px; height: 52px; flex: none; margin-right: -64px; border-radius: 50%; background: rgb(255 255 255 / 0.1); color: #fff; cursor: pointer; }
+.ci-deck-stop { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 5px; flex: none; margin-right: -64px; border-radius: 50%; background: rgb(255 255 255 / 0.1); color: #fff; cursor: pointer; }
 /* the icon changes under the mouse: if the mouse were on the old one, the deck would never hear it leave */
 .ci-deck svg { pointer-events: none; }
 .ci-deck-stop:focus-visible { outline: 3px solid #9cc6ff; outline-offset: 3px; }
@@ -52,7 +61,6 @@
 .ci-poster-sub { max-width: 34em; margin-top: 2cqw; font-size: clamp(15px, 1.45cqw, 18px); line-height: 1.5; text-wrap: pretty; color: rgb(255 255 255 / 0.88); }
 .ci-poster-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 2.4cqw; }
 .ci-poster-acts > span { position: relative; display: block; }
-.ci-poster-acts .ci-chip { min-height: 60px; padding-inline: 26px; }
 .ci-poster dl { display: flex; gap: 3.4cqw; margin-top: auto; padding-top: 1.8cqw; text-transform: uppercase; }
 .ci-poster dt { font-size: max(11px, 0.85cqw); letter-spacing: 0.1em; color: rgb(255 255 255 / 0.66); }
 .ci-poster dd { font: 400 1.75cqw/1.2 'DTS Display', 'Tiro Telugu', serif; letter-spacing: 0.02em; }
@@ -62,8 +70,34 @@
 .ci-mini-room i:first-child { left: 0; clip-path: polygon(0 0, 100% 7%, 100% 74%, 0 96%); }
 .ci-mini-room i:last-child { right: 0; clip-path: polygon(100% 0, 0 7%, 0 74%, 100% 96%); transform: none; background: repeating-linear-gradient(270deg, rgb(255 190 110 / 0.07) 0 2px, transparent 2px 64px), linear-gradient(270deg, #180d0d, #0b0607); }
 
+/* the buttons of this part: a round knob whose colour spreads from the finger or the mouse and fills the button */
+.ci-btn { --fill: #f0cf98; --on: #1b1206; position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 62px; padding: 7px 7px 7px 26px; overflow: hidden; border-radius: 999px; clip-path: inset(0 round 999px); background: rgb(20 15 10 / 0.72); box-shadow: inset 0 0 0 1.5px rgb(240 207 152 / 0.7); font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.22s, transform 0.18s cubic-bezier(0.23, 1, 0.32, 1); }
+.ci-btn.is-wa { --fill: #fff; --on: #075f36; background: linear-gradient(180deg, #0d8a4b, #0a753f); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22); }
+.ci-btn::before, .ci-btn::after { content: ''; position: absolute; z-index: -1; left: var(--mx, calc(100% - 31px)); top: var(--my, 50%); width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: var(--fill); transform: scale(0); transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1); }
+.ci-btn::after { left: calc(100% - 31px); top: 50%; opacity: 0; transition: none; }
+.ci-btn > i { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--fill); color: var(--on); transition: background 0.22s, color 0.22s; }
+.ci-btn svg { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.ci-btn:active { color: var(--on); transform: scale(0.965); animation: none; }
+.ci-btn:active::before { transform: scale(18); }
+.ci-btn:active > i { background: var(--on); color: var(--fill); }
+.ci-btn:focus-visible { outline: 3px solid #9cc6ff; outline-offset: 3px; clip-path: none; }
+@media (hover: hover) {
+  .ci-btn:hover { color: var(--on); animation: none; }
+  .ci-btn:hover::before { transform: scale(18); }
+  .ci-btn:hover > i { background: var(--on); color: var(--fill); }
+  .ci-btn:hover svg { transform: translateX(3px); }
+  .ci-btn.is-wa:hover svg { transform: rotate(-12deg) scale(1.12); }
+}
+/* when the hand taps, the button answers: it gives way a little and a wave runs out of the knob */
+.is-lit .ci-poster-acts .ci-btn { animation: ci-btn-press 7s 1.2s infinite; }
+.is-lit .ci-poster-acts .ci-btn::after { animation: ci-btn-wave 7s 1.2s infinite; }
+.is-lit .ci-poster-acts > span + span .ci-btn { animation-delay: 4.7s; }
+.is-lit .ci-poster-acts > span + span .ci-btn::after { animation-delay: 4.7s; }
+@keyframes ci-btn-press { 0%, 11%, 18%, 27%, 34%, 100% { transform: none; } 14%, 30% { transform: scale(0.97); } }
+@keyframes ci-btn-wave { 0%, 13.9% { opacity: 0.55; transform: scale(0.9); } 25%, 29.9% { opacity: 0; transform: scale(14); } 30% { opacity: 0.55; transform: scale(0.9); } 41%, 100% { opacity: 0; transform: scale(14); } }
+
 /* the hand that shows what to tap: first WhatsApp, then the prices */
-.ci-hand { position: absolute; z-index: 3; right: 6px; bottom: -26px; width: 40px; height: 40px; pointer-events: none; opacity: 0; }
+.ci-hand { position: absolute; z-index: 3; right: 3px; bottom: -17px; width: 40px; height: 40px; pointer-events: none; opacity: 0; }
 .ci-hand svg { position: absolute; inset: 0; fill: #fff; color: #10131c; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.55)); transform-origin: 40% 10%; }
 .ci-hand i { position: absolute; left: 15px; top: 2px; width: 14px; height: 14px; margin: -7px; border-radius: 50%; border: 2px solid #fff; opacity: 0; }
 .is-lit .ci-hand { animation: ci-hand-show 7s 1.2s infinite; }
@@ -77,9 +111,8 @@
 @keyframes ci-hand-ring-2 { 0%, 29% { opacity: 0; transform: scale(0.6); } 31% { opacity: 0.95; } 43%, 100% { opacity: 0; transform: scale(5); } }
 
 @media (max-width: 699px) {
-  .ci-now p { max-width: 250px; }
   /* left of the button: the site's round buttons float at the right */
-  .ci-deck-stop { order: -1; margin: 0 0 0 -64px; }
+  .ci-deck-stop { order: -1; margin: 0 0 5px -64px; }
   /* phones: the poster stands upright, picture above, words below */
   .ci-mini-screen { width: calc(100vw - 28px); min-width: 0; aspect-ratio: auto; }
   .ci-mini-screen > img { inset: 0 0 auto; height: 104cqw; object-position: 92% 50%; transform-origin: 90% 60%; }
@@ -91,14 +124,13 @@
   .ci-poster-sub { margin-top: 14px; font-size: 16px; }
   .ci-poster-acts { align-self: stretch; margin-top: 20px; }
   .ci-poster-acts > span, .ci-poster-acts > span > a { width: 100%; }
-  .ci-poster-acts .btn-wa { padding-inline: 14px; }
   .ci-poster dl { flex-wrap: wrap; gap: 14px 26px; margin-top: 30px; }
   .ci-poster dd { font-size: 18px; }
-  .ci-hand { right: 22px; bottom: -22px; }
   .ci-mini-row { width: 860px; margin-top: -22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ci-mini-screen, .ci-mini-screen > img { transition: none; }
   .is-lit .ci-hand { animation: none; opacity: 1; }
-  .is-lit .ci-hand * { animation: none; }
+  .is-lit .ci-hand *, .is-lit .ci-poster-acts .ci-btn, .is-lit .ci-poster-acts .ci-btn::after { animation: none; }
+  .ci-btn, .ci-btn::before, .ci-btn svg { transition: none; }
 }

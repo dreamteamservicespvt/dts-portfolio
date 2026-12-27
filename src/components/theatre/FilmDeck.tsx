@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent } from 'react'
 import { Pause, Play } from 'lucide-react'
-import { WaButton } from '../ui'
+import CineButton from './CineButton'
 
 export type DeckFilm = { id: string; title: string; by?: string; /** which part of the wide picture the square card shows, 0 = left, 100 = right */ at?: number; /** cuts off black bars inside the picture */ zoom?: number }
 type Props = {
@@ -235,7 +235,9 @@ export default function FilmDeck({ films, current, poster, checkPoster, wantText
                 <b>{f.title}</b>
                 {f.by && <small>{f.by}</small>}
               </p>
-              <WaButton text={wantText(f)} label={t.wantThis} data-testid={`film-wa-${i}`} />
+              <CineButton wa={wantText(f)} data-testid={`film-wa-${i}`}>
+                {t.wantThis}
+              </CineButton>
             </div>
           ))}
         </div>

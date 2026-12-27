@@ -416,6 +416,7 @@ async function run(engineName, engine) {
     // the film deck: it turns by itself, its button stops it, a card plays its film
     const front = () => page.getByTestId('film-deck').getAttribute('data-front')
     await page.getByTestId('film-deck').scrollIntoViewIfNeeded()
+    await page.mouse.move(2, 2) // the deck rightly waits while the mouse is on it
     const f0 = await front()
     await page.waitForFunction((f) => document.querySelector('[data-testid=film-deck]').dataset.front !== f, f0, { timeout: 8000 })
     await page.evaluate(() => document.querySelector('[data-testid=deck-stop]').click())

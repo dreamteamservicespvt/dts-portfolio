@@ -57,7 +57,7 @@ const EN = {
   seat: 'Seat',
   films: 'Now showing',
   filmsHead: ['Now', 'Showing'],
-  filmsSub: 'Tap a film. It plays on the big screen.',
+  filmsSub: ['Tap a film. It plays on', 'the big screen.'],
   wantThis: 'I want this ad',
   deck: { wantThis: 'I want this ad', stop: 'Stop the moving films', go: 'Move the films again', plays: 'Play on the big screen' },
   mini: {
@@ -67,7 +67,7 @@ const EN = {
     want: 'I want a cinematic ad',
     prices: 'Ad prices',
     bill: [
-      ['Starring', 'Your business'],
+      ['Starring', 'Your business AD'],
       ['A film by', 'Dream Team Services'],
     ] as [string, string][],
   },
@@ -94,7 +94,7 @@ const TE: typeof EN = {
   seat: 'సీటు',
   films: 'ఇప్పుడు ఆడుతున్నవి',
   filmsHead: ['ఇప్పుడు', 'ఆడుతున్నవి'],
-  filmsSub: 'ఒక ఫిల్మ్ నొక్కండి. పెద్ద స్క్రీన్ మీద ప్లే అవుతుంది.',
+  filmsSub: ['ఒక ఫిల్మ్ నొక్కండి.', 'పెద్ద స్క్రీన్ మీద ప్లే అవుతుంది.'],
   wantThis: 'నాకు ఈ యాడ్ కావాలి',
   deck: { wantThis: 'నాకు ఈ యాడ్ కావాలి', stop: 'ఫిల్మ్‌లు కదలకుండా ఆపండి', go: 'ఫిల్మ్‌లు మళ్లీ కదిలించండి', plays: 'పెద్ద స్క్రీన్ మీద ప్లే చేయండి' },
   mini: {
@@ -782,7 +782,9 @@ export function Theatre() {
               </span>
             ))}
           </h2>
-          <p>{x.filmsSub}</p>
+          <p>
+            <span>{x.filmsSub[0]}</span> <span>{x.filmsSub[1]}</span>
+          </p>
         </Reveal>
         <FilmDeck films={FILMS} current={film} poster={poster} checkPoster={checkPoster} wantText={wantText} onPick={pickFilm} t={x.deck} />
         <MiniTheatre lang={lang} t={x.mini} wa={x.wa} />

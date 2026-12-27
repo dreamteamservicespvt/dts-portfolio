@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Pointer } from 'lucide-react'
-import { WaButton } from '../ui'
+import { Pointer } from 'lucide-react'
+import CineButton from './CineButton'
 
 type Props = {
   lang: string
@@ -44,13 +44,15 @@ export default function MiniTheatre({ lang, t, wa }: Props) {
           <p className="ci-poster-sub">{t.sub}</p>
           <div className="ci-poster-acts">
             <span>
-              <WaButton size="lg" text={wa} label={t.want} data-testid="theatre-wa" />
+              <CineButton wa={wa} data-testid="theatre-wa">
+                {t.want}
+              </CineButton>
               {hand}
             </span>
             <span>
-              <a className="ci-chip" href="/ads" data-testid="theatre-prices">
-                {t.prices} <ArrowRight size={17} />
-              </a>
+              <CineButton href="/ads" data-testid="theatre-prices">
+                {t.prices}
+              </CineButton>
               {hand}
             </span>
           </div>
