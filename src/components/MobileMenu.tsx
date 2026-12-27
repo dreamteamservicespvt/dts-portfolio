@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'motion/react'
 import { ArrowUpRight, BadgePercent, Clapperboard, Code2, Film, House, Megaphone, MonitorSmartphone, Palette, Projector, UsersRound } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
+import { portal } from '../lib/portal'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useLang } from '../i18n/lang'
 import type { StringKey } from '../i18n/strings'
@@ -109,7 +109,7 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
   }
 
   const ease = [0.32, 0.72, 0, 1] as const
-  return createPortal(
+  return portal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[70] lg:hidden">
@@ -179,6 +179,5 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
         </div>
       )}
     </AnimatePresence>,
-    document.body,
   )
 }

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ChevronLeft, ChevronRight, ExternalLink, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { portal } from '../lib/portal'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AdGallery } from '../components/adgallery/AdGallery'
 import { CatArt } from '../components/VideoArt'
@@ -331,7 +331,7 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
       else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5) onClose()
     },
   }
-  return createPortal(
+  return portal(
     <AnimatePresence>
       <motion.div
         key="lb"
@@ -406,6 +406,5 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
         </div>
       </motion.div>
     </AnimatePresence>,
-    document.body,
   )
 }

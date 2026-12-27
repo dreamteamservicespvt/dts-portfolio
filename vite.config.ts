@@ -19,7 +19,7 @@ function seoHtml(site: string): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, isSsrBuild }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const site = (env.VITE_SITE_URL || 'https://dts-portfolio.vercel.app').replace(/\/+$/, '')
   return {
@@ -27,7 +27,9 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2020',
       cssCodeSplit: true,
-      rollupOptions: {
+      // the SSR build only feeds scripts/postbuild.mjs (page text at build time)
+      copyPublicDir: !isSsrBuild,
+      rollupOptions: isSsrBuild ? {} : {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) return 'motion'

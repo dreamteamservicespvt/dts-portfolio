@@ -10,7 +10,6 @@
     { "source": "/portfolio", "destination": "/clients", "permanent": false },
     { "source": "/ai-robotics", "destination": "/software", "permanent": false }
   ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/" }],
   "headers": [
     { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }] },
     { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },

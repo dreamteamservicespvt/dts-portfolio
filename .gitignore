@@ -25,3 +25,4 @@ assets-raw/adclips/
 # local test output + per-laptop Claude settings (not part of the site)
 /shots/
 /.claude/
+.ssr
