@@ -306,6 +306,18 @@
 .sw-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -12px rgb(0 0 0 / 0.5); }
 .sw-btn:active { transform: translateY(0) scale(0.97); }
 
+/* the two software cards under the deck */
+.sw-list { display: grid; gap: 22px; max-width: 1180px; margin: 0 auto; padding: 56px var(--sw-px) 8px; }
+@media (min-width: 900px) { .sw-list { grid-template-columns: 1fr 1fr; padding-top: 72px; } }
+.sw-lcard { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: var(--sw-r); background: var(--sw-panel); box-shadow: inset 0 0 0 1px var(--sw-line); }
+.sw-lcard-shot { display: block; padding: 8% 7% 6%; background: var(--sw-stage-bg); }
+.sw-lcard-body { display: flex; flex: 1; flex-direction: column; padding: 24px; }
+.sw-lcard-brand { font-size: 14px; font-weight: 600; color: var(--sw-mute); }
+.sw-lcard h2 { margin-top: 4px; font-size: 24px; font-weight: 700; line-height: 1.2; color: var(--sw-ink); }
+.sw-lcard-desc { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--sw-mute); }
+.sw-lcard-actions { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 22px; }
+.sw-lcard-actions .sw-btn { flex: 1; justify-content: center; }
+
 /* product page overlay (portaled to <body>) */
 .sw-over {
   position: fixed;

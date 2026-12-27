@@ -8,10 +8,13 @@
  * Add to enquiry -> bag -> one WhatsApp message with everything picked.
  */
 import { AnimatePresence, motion, useIsPresent, useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
-import { ArrowLeft, ArrowUpRight, Laptop, Smartphone } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ChevronRight, Laptop as LaptopIcon, Smartphone } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Laptop, ShotImage } from '../Media'
+import { ShareButton } from '../Share'
+import { Reveal } from '../ui'
 import { useContent } from '../../data/content'
 import type { Software as SW } from '../../data/types'
 import { useLang } from '../../i18n/lang'
@@ -335,7 +338,7 @@ function Detail({ sw, screen, x, cart, list, onClose }: {
                 <Smartphone size={15} /> {x.phone}
               </button>
               <button type="button" className="sw-view" aria-pressed={view === 'laptop'} onClick={() => setView('laptop')} data-testid="sw-view-laptop">
-                <Laptop size={15} /> {x.laptop}
+                <LaptopIcon size={15} /> {x.laptop}
               </button>
             </div>
             <div className="sw-actions">
@@ -359,7 +362,7 @@ function Detail({ sw, screen, x, cart, list, onClose }: {
 export default function SoftStore({ slug }: { slug?: string }) {
   const reduce = useReducedMotion()
   const c = useContent()
-  const { t, lang } = useLang()
+  const { t, tr, lang } = useLang()
   const x = lang === 'te' ? TE : EN
   const navigate = useNavigate()
   const loc = useLocation()
@@ -490,6 +493,35 @@ export default function SoftStore({ slug }: { slug?: string }) {
           </div>
         </div>
       </div>
+
+      {/* founder 27 Dec: the two software cards from the old page, back under the deck */}
+      <section className="sw-list" aria-label={t('soft.title')}>
+        {list.map((s, i) => {
+          const n = split(tr(s, 'name'))
+          return (
+            <Reveal key={s.slug} delay={i * 0.06}>
+              <article className="sw-lcard group">
+                <Link to={`/software/${s.slug}`} className="sw-lcard-shot" aria-label={n.title}>
+                  <Laptop className="transition-transform duration-500 group-hover:-translate-y-1">
+                    <ShotImage src={deskShot(s)} alt={`${n.title} screen`} width={1100} height={688} sizes="(min-width: 1024px) 520px, 86vw" />
+                  </Laptop>
+                </Link>
+                <div className="sw-lcard-body">
+                  <p className="sw-lcard-brand">{n.brand}</p>
+                  <h2>{n.title}</h2>
+                  <p className="sw-lcard-desc">{tr(s, 'desc')}</p>
+                  <div className="sw-lcard-actions">
+                    <Link to={`/software/${s.slug}`} className="sw-btn">
+                      {t('cta.viewDetails')} <ChevronRight size={17} />
+                    </Link>
+                    <ShareButton item={{ path: `/software/${s.slug}`, title: s.name, price: 'Ask price on WhatsApp' }} variant="icon" className="h-[48px] w-[48px]" />
+                  </div>
+                </div>
+              </article>
+            </Reveal>
+          )
+        })}
+      </section>
 
       <section className="sw-cta" id="custom">
         <h2>{t('soft.custom')}</h2>
