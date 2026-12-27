@@ -8,14 +8,13 @@
  * Add to enquiry -> bag -> one WhatsApp message with everything picked.
  */
 import { AnimatePresence, motion, useIsPresent, useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
-import { ArrowLeft, ArrowUpRight, Laptop, Menu, ShoppingBag, Smartphone, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { ArrowLeft, ArrowUpRight, Laptop, ShoppingBag, Smartphone, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useContent } from '../../data/content'
 import type { Software as SW } from '../../data/types'
 import { useLang } from '../../i18n/lang'
-import type { StringKey } from '../../i18n/strings'
 import { WhatsAppIcon } from '../../lib/brandIcons'
 import { hasAsset } from '../../lib/img'
 import { waTo } from '../../lib/site'
@@ -35,7 +34,6 @@ const ARC = [22, 8, 0, 0, 8, 22]
 // phones: a tighter hand of cards (smaller cards, more tilt, deeper arc)
 const ROT_N = [-19, -11, -4, 4, 11, 19]
 const ARC_N = [30, 12, 0, 0, 12, 30]
-const STACK_ROT = [-9, -5, -2, 1, 4, 8]
 const spring = { type: 'spring', stiffness: 170, damping: 24, mass: 0.9 } as const
 const soft = { type: 'spring', stiffness: 220, damping: 28 } as const
 /** read a 6-step table for a deck of any size */
@@ -97,17 +95,6 @@ const TE: Txt = {
   picked: (k: number) => `${k} ఎంచుకున్నారు`,
 }
 
-const MENU: { to: string; key: StringKey }[] = [
-  { to: '/', key: 'nav.home' },
-  { to: '/ads', key: 'nav.ads' },
-  { to: '/ads/videos', key: 'nav.videos' },
-  { to: '/websites', key: 'nav.websites' },
-  { to: '/software', key: 'nav.software' },
-  { to: '/social', key: 'nav.social' },
-  { to: '/design', key: 'nav.design' },
-  { to: '/clients', key: 'nav.clients' },
-]
-
 const deskShot = (s: SW) => {
   if (s.shotUrl) return s.shotUrl
   const p = `/shots/software-${s.slug}-desktop.webp`
@@ -164,8 +151,8 @@ function useIntroGone() {
   return gone
 }
 
-/* ---------- nav (inside the panel, like the reel) ---------- */
-function Nav({ x, cart, list, menu, setMenu, bag, setBag, onRemove, onSoftware }: {
+/* ---------- bag bar (the common DTS header sits above it) ---------- */
+function Nav({ x, cart, list, setMenu, bag, setBag, onRemove }: {
   x: Txt
   cart: Cart
   list: SW[]
@@ -176,33 +163,12 @@ function Nav({ x, cart, list, menu, setMenu, bag, setBag, onRemove, onSoftware }
   onRemove: (slug: string) => void
   onSoftware: () => void
 }) {
-  const { t, tr, lang, setLang } = useLang()
+  const { tr } = useLang()
   const ids = Object.keys(cart).filter((k) => list.some((s) => s.slug === k))
   const count = ids.length
-  const here = (e: MouseEvent) => {
-    e.preventDefault()
-    setMenu(false)
-    onSoftware()
-  }
-  const contact = waTo('Hi Dream Team Services, I want to know about your software.')
   return (
     <nav className="sw-nav" aria-label="Software">
-      <button type="button" className="sw-ico sw-burger" aria-label={menu ? x.close : t('nav.menu')} aria-expanded={menu} onClick={() => { setMenu(!menu); setBag(false) }}>
-        {menu ? <X size={20} /> : <Menu size={20} />}
-      </button>
-      <Link to="/" className="sw-logo" aria-label="Dream Team Services, home">
-        <img src="/brand/logo-on-light.png" width={368} height={181} alt="Dream Team Services" decoding="async" />
-      </Link>
-      <div className="sw-links">
-        <Link to="/">{t('nav.home')}</Link>
-        <Link to="/websites">{t('nav.websites')}</Link>
-        <a href="/software" aria-current="page" onClick={here}>{t('nav.software')}</a>
-        <a href={contact} target="_blank" rel="noopener noreferrer">{x.contact}</a>
-      </div>
       <div className="sw-icons">
-        <button type="button" className="sw-lang" lang={lang === 'en' ? 'te' : 'en'} aria-label={t('lang.switch')} onClick={() => setLang(lang === 'en' ? 'te' : 'en')} data-testid="sw-lang">
-          {lang === 'en' ? 'తెలుగు' : 'EN'}
-        </button>
         <button type="button" className="sw-ico" aria-label={`${x.bag}: ${count}`} aria-expanded={bag} onClick={() => { setBag(!bag); setMenu(false) }} data-testid="sw-bag">
           <ShoppingBag size={19} strokeWidth={1.9} />
           <AnimatePresence>
@@ -214,22 +180,6 @@ function Nav({ x, cart, list, menu, setMenu, bag, setBag, onRemove, onSoftware }
           </AnimatePresence>
         </button>
       </div>
-      <AnimatePresence>
-        {menu && (
-          <motion.div className="sw-menu" initial={{ opacity: 0, scaleY: 0.85, y: -6 }} animate={{ opacity: 1, scaleY: 1, y: 0 }} exit={{ opacity: 0, scaleY: 0.9, y: -6 }} transition={soft}>
-            {MENU.map((m) =>
-              m.to === '/software' ? (
-                <a key={m.to} href="/software" aria-current="page" onClick={here}>{t(m.key)}</a>
-              ) : (
-                <Link key={m.to} to={m.to}>{t(m.key)}</Link>
-              ),
-            )}
-            <a href={contact} target="_blank" rel="noopener noreferrer" className="sw-menu-wa">
-              <WhatsAppIcon size={17} /> {x.contact}
-            </a>
-          </motion.div>
-        )}
-      </AnimatePresence>
       <AnimatePresence>
         {bag && (
           <motion.div className="sw-pop" role="dialog" aria-label={x.bag} data-testid="sw-pop" initial={{ opacity: 0, scale: 0.92, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: -6 }} transition={soft}>
@@ -273,7 +223,7 @@ function Deck({ screens, phase, ready, onPick, openId, x }: { screens: Screen[];
   const { lang } = useLang()
   const N = screens.length
   const ref = useRef<HTMLDivElement>(null)
-  const [geo, setGeo] = useState<{ dx: number[]; narrow: boolean }>({ dx: Array(N).fill(0), narrow: false })
+  const [geo, setGeo] = useState<{ dx: number[]; cx: number[]; cw: number; narrow: boolean }>({ dx: Array(N).fill(0), cx: Array(N).fill(0), cw: 0, narrow: false })
   const measure = useCallback(() => {
     const el = ref.current
     if (!el) return
@@ -283,7 +233,8 @@ function Deck({ screens, phase, ready, onPick, openId, x }: { screens: Screen[];
     const narrow = window.innerWidth < 900
     const step = cw * (narrow ? 0.46 : 0.86)
     const dx = slots.map((s, i) => W / 2 + (i - (N - 1) / 2) * step - (s.offsetLeft + cw / 2))
-    setGeo((g) => (g.narrow === narrow && g.dx.length === dx.length && g.dx.every((v, i) => Math.abs(v - dx[i]) < 0.5) ? g : { dx, narrow }))
+    const cx = slots.map((s) => W / 2 - (s.offsetLeft + cw / 2))
+    setGeo((g) => (g.narrow === narrow && g.cw === cw && g.dx.length === dx.length && g.dx.every((v, i) => Math.abs(v - dx[i]) < 0.5) ? g : { dx, cx, cw, narrow }))
   }, [N])
   useLayoutEffect(() => {
     measure()
@@ -306,10 +257,44 @@ function Deck({ screens, phase, ready, onPick, openId, x }: { screens: Screen[];
     const t = setTimeout(() => setScroller(true), 520)
     return () => clearTimeout(t)
   }, [row])
-  const zFor = (i: number) => 10 - Math.round(Math.abs(i - (N - 1) / 2) * 2)
+  // intro (founder's reel, 27 Dec): ONE neat stack rises, its top card shuffles to the back twice, then it spreads into the fan
+  const reduce = useReducedMotion()
+  const start = (Math.floor(N / 2) + N - 2) % N
+  const topRef = useRef(start)
+  const [top, setTop] = useState(start)
+  const [lift, setLift] = useState<number | null>(null)
+  const intro = phase === 'intro'
+  useEffect(() => {
+    if (!ready || !intro || reduce) return
+    const ts: number[] = []
+    for (let k = 0; k < 2; k++) {
+      const base = 700 + k * 620
+      ts.push(window.setTimeout(() => setLift(topRef.current), base))
+      ts.push(window.setTimeout(() => {
+        topRef.current = (topRef.current + 1) % N
+        setTop(topRef.current)
+        setLift(null)
+      }, base + 270))
+    }
+    return () => ts.forEach((t) => window.clearTimeout(t))
+  }, [ready, intro, reduce, N])
+  const depth = (i: number) => (i - top + N) % N
+  // the first frame after measuring jumps straight into the stack (no slide from the slots)
+  const [snap, setSnap] = useState(true)
+  useEffect(() => {
+    if (!geo.cw) return
+    const r = requestAnimationFrame(() => setSnap(false))
+    return () => cancelAnimationFrame(r)
+  }, [geo.cw])
+  const zFor = (i: number) => (intro ? (lift === i ? 30 : 20 - depth(i)) : 10 - Math.round(Math.abs(i - (N - 1) / 2) * 2))
   const target = (i: number) => {
     if (row) return { x: 0, y: 0, rotate: 0, scale: 1 }
-    if (phase === 'intro') return { x: geo.dx[i] ?? 0, y: 0, rotate: at(STACK_ROT, i, N), scale: 1 }
+    if (intro) {
+      const cx = geo.cx[i] ?? 0
+      if (lift === i) return { x: cx + geo.cw * 0.6, y: -16, rotate: 10, scale: 0.8 }
+      const d = Math.min(depth(i), 3)
+      return { x: cx + d * 7, y: -d * 3, rotate: d * 1.8, scale: 0.8 - d * 0.014 }
+    }
     const edge = geo.narrow && (i === 0 || i === N - 1)
     return { x: geo.dx[i] ?? 0, y: at(geo.narrow ? ARC_N : ARC, i, N), rotate: at(geo.narrow ? ROT_N : ROT, i, N), scale: edge ? 0.92 : 1 }
   }
@@ -319,9 +304,9 @@ function Deck({ screens, phase, ready, onPick, openId, x }: { screens: Screen[];
       className={`sw-deck${scroller ? ' is-row' : ''}`}
       data-testid="sw-deck"
       data-phase={phase}
-      initial={{ opacity: 0, scale: 0.3, y: 80 }}
-      animate={ready ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.3, y: 80 }}
-      transition={{ type: 'spring', stiffness: 150, damping: 20, mass: 1 }}
+      initial={{ opacity: 0, y: 160 }}
+      animate={ready && !snap ? { opacity: 1, y: 0 } : { opacity: 0, y: 160 }}
+      transition={{ type: 'spring', stiffness: 120, damping: 20, mass: 1 }}
     >
       {screens.map((s, i) => (
         <div className="sw-slot" key={s.id}>
@@ -334,7 +319,7 @@ function Deck({ screens, phase, ready, onPick, openId, x }: { screens: Screen[];
             animate={target(i)}
             whileHover={{ y: -10, scale: 1.04, rotate: 0 }}
             whileTap={{ scale: 0.97 }}
-            transition={{ ...spring, delay: row ? i * 0.03 : Math.abs(i - (N - 1) / 2) * 0.04 }}
+            transition={snap ? { duration: 0 } : intro ? { type: 'spring', stiffness: 300, damping: 28 } : { ...spring, delay: row ? i * 0.03 : Math.abs(i - (N - 1) / 2) * 0.04 }}
             onClick={() => onPick(s)}
           >
             <motion.div className="sw-card-img" layoutId={`sw-img-${s.id}`} transition={spring} style={{ borderRadius: 22, opacity: openId === s.id ? 0 : 1 }}>
@@ -493,7 +478,7 @@ export default function SoftStore({ slug }: { slug?: string }) {
     const tm = window.setTimeout(() => {
       introDone.current = true
       setPhase((p) => (p === 'intro' ? (scrollYProgress.get() > 0.3 ? 'row' : 'fan') : p))
-    }, reduce ? 50 : 1050)
+    }, reduce ? 50 : 1950)
     return () => window.clearTimeout(tm)
   }, [ready, reduce, scrollYProgress])
   useMotionValueEvent(scrollYProgress, 'change', (v) => {

@@ -63,7 +63,7 @@ function Shell() {
   const admin = location.pathname.startsWith('/admin')
   const bare = admin
   // /software draws its own nav inside the panel (reel design): no DTS top bar or floating buttons there
-  const ownNav = location.pathname === '/software' || location.pathname.startsWith('/software/')
+  const ownNav = false // founder 27 Dec: /software uses the common DTS header too
   return (
     <>
       {!bare && <Intro />}
