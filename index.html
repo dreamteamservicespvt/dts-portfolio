@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Dream Team Services – Video Ads, Websites, Software & Social Media in Kakinada</title>
+    <title>Video Ads, Websites &amp; Software in Kakinada | Dream Team Services</title>
     <meta name="description" content="AI video ads from ₹499, business websites from ₹4,999, school & gym software, social media management and branding. Dream Team Services, Kakinada. WhatsApp 99599 35203." />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#000000" />
@@ -17,22 +17,27 @@
     <script>
       /* dark for everyone for now (light theme off, see src/lib/theme.ts LIGHT_THEME_ENABLED) */
       document.documentElement.classList.add('dark')
+      /* #pre = the page written at build time for Google, AI and no-JS readers. Hidden while the app starts, so visitors see
+         no flash; React removes it on its first draw. If the app never starts (8 s), the written page shows. */
+      document.documentElement.classList.add('js')
+      setTimeout(function () { document.documentElement.classList.remove('js') }, 8000)
       try { if (localStorage.getItem('dts.lang') === 'te') { document.documentElement.lang = 'te'; document.documentElement.dataset.lang = 'te'; var l = document.createElement('link'); l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = ''; l.href = '/fonts/noto-telugu-700.woff2'; document.head.appendChild(l) } } catch (e) {}
     </script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Dream Team Services" />
     <meta property="og:locale" content="en_IN" />
-    <meta property="og:title" content="Dream Team Services – Video Ads, Websites, Software & Social Media in Kakinada" />
+    <meta property="og:title" content="Video Ads, Websites &amp; Software in Kakinada | Dream Team Services" />
     <meta property="og:description" content="AI video ads from ₹499, business websites from ₹4,999, school & gym software, social media management and branding." />
     <meta property="og:url" content="%SITE_URL%/" />
     <meta property="og:image" content="%SITE_URL%/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Dream Team Services – Video Ads, Websites, Software & Social Media in Kakinada" />
+    <meta name="twitter:title" content="Video Ads, Websites &amp; Software in Kakinada | Dream Team Services" />
     <meta name="twitter:description" content="AI video ads from ₹499, business websites from ₹4,999, school & gym software, social media management and branding." />
     <meta name="twitter:image" content="%SITE_URL%/og.png" />
     <script type="application/ld+json" id="ld-org">%JSON_LD%</script>
+    <style>html.js #pre{display:none}</style>
     <style>html.rr-pre body::after{content:"";position:fixed;inset:0;z-index:99;background:rgb(var(--canvas,250 250 250))}</style>
     <script>
       // /ads plays a reel-ring loader: cover the page until it mounts (removed by the hero; 4 s safety net)

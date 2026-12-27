@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ChevronLeft, ChevronRight, ExternalLink, Loader2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { portal } from '../../lib/portal'
 import type { Client } from '../../data/types'
 import raw from '../../data/client-videos.json'
 import { useLang } from '../../i18n/lang'
@@ -67,7 +67,7 @@ export function ClientVideoPlayer({ client, videos, start, onClose }: { client: 
   const isReview = v.kind === 'mp4'
   const label = isReview ? t('cs.review') : t('cs.ad')
 
-  return createPortal(
+  return portal(
     <AnimatePresence>
       <motion.div
         ref={box}
@@ -163,6 +163,5 @@ export function ClientVideoPlayer({ client, videos, start, onClose }: { client: 
         </div>
       </motion.div>
     </AnimatePresence>,
-    document.body,
   )
 }

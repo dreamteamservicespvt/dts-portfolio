@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, type Variants } from 'motion/react'
 import { ArrowUpRight, Play, Share2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { portal } from '../../lib/portal'
 import type { Client, SocialPlatform } from '../../data/types'
 import { useLang } from '../../i18n/lang'
 import { dict, type StringKey } from '../../i18n/strings'
@@ -173,7 +173,7 @@ export function ClientSheet({ client, origin, onClose, social }: { client: Clien
   const city = c ? tr(c, 'city') : ''
   const waText = c ? `Hi Dream Team Services, I saw your work for ${c.name}:\n${absUrl(path)}\n\nI want the same (${servicesEn}) for my business.` : ''
 
-  return createPortal(
+  return portal(
     <>
       <AnimatePresence>
         {c && (
@@ -343,6 +343,5 @@ export function ClientSheet({ client, origin, onClose, social }: { client: Clien
       )}
       {(usedShare || shareOpen) && <ShareSheet item={shareOpen} onClose={closeShare} />}
     </>,
-    document.body,
   )
 }

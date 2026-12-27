@@ -1,7 +1,8 @@
-// After vite build: per-route static HTML (title/description/og/canonical without JS, for WhatsApp/Google
-// previews), sitemap.xml, robots.txt, llms.txt.
+// After vite build: per-route static HTML (title/description/og/canonical + the page's real text without JS, for
+// Google, AI search and WhatsApp previews), 404.html, admin.html, sitemap.xml, robots.txt, llms.txt.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { buildContent } from '../src/data/bundle.js'
 import { routeList } from '../src/seo/meta.js'
 
@@ -28,6 +29,29 @@ const ogFor = (local) =>
   /^https?:\/\//.test(local) ? { url: local, w: 1200, h: 630 } : cmap[local] ? { url: cmap[local].replace('/image/upload/', '/image/upload/f_jpg,q_80,w_1200,h_630,c_fill,g_north/').replace(/\.webp$/, '.jpg'), w: 1200, h: 630 } : { url: `${SITE}${local}`, w: 1440, h: 900 }
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+process.env.NODE_ENV = 'production' // before React loads: no dev warnings
+const { render } = await import(pathToFileURL(resolve('.ssr/entry-server.js')).href)
+
+/** The route's real page text, put in #root; the app replaces it on start (see #pre in index.html). */
+async function withBody(html, path) {
+  // no autoplay before the app runs: the videos would download twice
+  const body = (await render(path)).replace(/<video\b[^>]*>/g, (v) => v.replace(/\sautoplay(="[^"]*")?/i, '').replace(/\spreload="[^"]*"/i, '').replace('<video', '<video preload="none"'))
+  const words = body.replace(/<(script|style|svg|template)\b[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length
+  const h1 = (body.match(/<h1\b/g) || []).length
+  if (words < 80 || h1 !== 1) throw new Error(`postbuild: ${path} came out with ${words} words and ${h1} <h1>. Google would get an empty page: fix it before shipping.`)
+  return html.replace('<div id="root"></div>', () => `<div id="root"><div id="pre">${body}</div></div>`)
+}
+
+/** Home > Section > Page, for Google's result line */
+function crumbs(r) {
+  const up = routes.find((x) => x.path === `/${r.path.split('/')[1]}`)
+  const videos = r.path.startsWith('/ads/videos/') ? routes.find((x) => x.path === '/ads/videos') : null
+  const short = (x) => x.title.split(/ [|–] /)[0]
+  const list = [{ path: '/', title: 'Home' }, up, videos, r].filter((x, i, a) => x && a.indexOf(x) === i)
+  const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: list.map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: short(x), item: `${SITE}${x.path}` })) }
+  return `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`
+}
+
 function page(r) {
   const url = `${SITE}${r.path === '/' ? '/' : r.path}`
   const og = r.image ? ogFor(r.image) : null
@@ -46,14 +70,20 @@ function page(r) {
     h = h.replace(/(<meta property="og:image:width" content=")[^"]*(")/, (_m, a, b) => a + og.w + b).replace(/(<meta property="og:image:height" content=")[^"]*(")/, (_m, a, b) => a + og.h + b)
     h = h.replace(/(<meta name="twitter:image" content=")[^"]*(")/, `$1${image}$2`)
   }
+  if (r.path !== '/') h = h.replace('</head>', () => `${crumbs(r)}</head>`)
   return h
 }
 
 for (const r of routes) {
   const file = r.path === '/' ? 'dist/index.html' : `dist${r.path}.html`
   mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, page(r))
+  writeFileSync(file, await withBody(page(r), r.path))
 }
+// Vercel answers unknown addresses with 404.html and status 404. The app still starts there, so a client or website
+// added in /admin after this build opens for visitors too.
+const hidden = (title) => base.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`).replace(/(<meta name="robots" content=")[^"]*(")/, '$1noindex$2').replace(/\s*<link rel="canonical"[^>]*>/, '')
+writeFileSync('dist/404.html', await withBody(hidden('Page not found | Dream Team Services'), '/404'))
+writeFileSync('dist/admin.html', hidden('Admin | Dream Team Services'))
 
 const today = new Date().toISOString().slice(0, 10)
 writeFileSync(

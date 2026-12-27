@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Check, Copy, Share2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { portal } from '../lib/portal'
 import { useLang } from '../i18n/lang'
 import { WhatsAppIcon } from '../lib/brandIcons'
 import { absUrl, PHONE_DISPLAY, waShare } from '../lib/site'
@@ -123,7 +123,7 @@ export function ShareSheet({ item, onClose }: { item: ShareItem | null; onClose:
     window.setTimeout(() => setCopied(false), 1800)
   }
 
-  return createPortal(
+  return portal(
     <AnimatePresence>
       {item && (
         <motion.div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
@@ -193,6 +193,5 @@ export function ShareSheet({ item, onClose }: { item: ShareItem | null; onClose:
         </motion.div>
       )}
     </AnimatePresence>,
-    document.body,
   )
 }
