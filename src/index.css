@@ -925,8 +925,8 @@ html[data-lang='te'] .space-hero-title { font-size: clamp(28px, min(7.6vw, 5vh),
   html .counts-item.card { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0 4px; }
 }
 
-/* Drive player in full screen on a portrait phone: lay it out ~560px wide so its controls stay in one row at the bottom */
-@media (orientation: portrait) and (max-width: 559px) {
+/* Drive player in full screen on a phone: lay its short side out ~560px long so its controls stay in one row at the bottom */
+@media (max-width: 559px), (max-height: 559px) {
   iframe.video-embed:fullscreen { zoom: var(--vfs-zoom, 1); }
 }
 

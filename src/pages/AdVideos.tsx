@@ -291,9 +291,11 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   const minW = coarse ? 560 : 320
   const natW = box.w && box.h ? Math.min(box.w, box.h * ratio) : 0
   const fitW = natW ? Math.max(natW, Math.min(minW, box.w)) : 0
-  const fitH = fitW ? Math.min(box.h, fitW / ratio) : 0
-  const scale = coarse && fitW > 0 && fitW < minW ? fitW / minW : 1
-  // In full screen the browser drops the transform, so index.css zooms the iframe out instead (portrait phones only).
+  // Height matters too: under ~500px (every 16:9 ad) the touch controls break up over the video. So on touch screens the player is
+  // laid out at least 600px high where the screen has room: the controls then sit in the black area under a wide video.
+  const fitH = fitW ? Math.min(box.h, Math.max(fitW / ratio, coarse ? (600 * Math.min(fitW, minW)) / minW : 0)) : 0
+  const scale = coarse && fitW > 0 ? Math.min(1, fitW / minW, fitH / 520) : 1
+  // In full screen the browser drops the transform, so index.css zooms the iframe out instead (phones, upright and turned).
   useEffect(() => {
     if (!coarse) return
     const set = () => document.documentElement.style.setProperty('--vfs-zoom', String(Math.min(1, Math.min(window.screen.width, window.screen.height) / 560)))
