@@ -1,6 +1,6 @@
 # DTS Portfolio - HANDOFF
 
-Last updated: 2026-12-27 (third /cinematic round = reel film deck, big display heading, mini theatre poster, no line across the film: committed locally, NOT pushed; waits for the founder's "push". Live = d24c2f5. e2e: start WebKit 25 s after Chromium, only two browsers at once)
+Last updated: 2026-12-27 (third /cinematic round = reel film deck, big display heading, mini theatre poster, no line across the film: LIVE since 3f5466f, checked on the live site. e2e: run one engine at a time, and not while antivirus / Windows servicing is busy: the logo-intro time check then fails)
 
 ## Goal
 Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone-first, English/Telugu, deep links +
@@ -12,7 +12,7 @@ Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.
   - The YouTube iframe stands behind a see-through hole in the canvas (CSS matrix3d from `screenMatrix()`). `useFrameScale`: Chrome's F12 phone mode shrinks other sites' frames (75 %), so the player's box grows by the same; 1 on real phones. It asks again for 8 s: on a busy laptop Chrome shrinks late, without a resize event (`yt-probe.mjs <out> <base> 14` shows it second by second).
   - Every seat has ONE camera pose with one eye-like lens (`EYE_LENS`), the same before and while playing. Never zoom on Play or on sitting down (he rejected it 3 times).
   - **27 Dec, second round (live since d24c2f5): a long big hall.** Rows A-S (19) x 20 seats up to both side walls, gentle slope (RISE 0.75 per 3.1 m) and 33 m long: the founder wants length to the back, "not a mountain" and not a higher ceiling. Screen 31.5 units (1 = 0.47 m) fills the front wall, no curtains. Hall view: camera low over the heads, film 0.7 of the height (his "width is not growing"): the film is 16:9, so wider = also higher; never stretch or crop it. Turning goes the full 360 degrees (`around(yaw)`).
-  - **27 Dec, third round (local):** under the hall = `FilmDeck.tsx` + `MiniTheatre.tsx` + `more.css`.
+  - **27 Dec, third round (live since 3f5466f):** under the hall = `FilmDeck.tsx` + `MiniTheatre.tsx` + `CineButton.tsx` + `more.css`. Heading (his rule): one line with the tag line under it from 700 px up; on phones the tag line is split, first part left, "the big screen" right on the next line. `CineButton` = the WhatsApp / price buttons, colour spreads from the touch point. "Your business AD" is his own wording: keep it.
     - Deck = reel DZC-BeUxP8z (`Dts ads/references/cinematic_films_ref_DZC-BeUxP8z.mp4`), measured frame by frame: 5 square cards on a ring, one step per 1.5 s, numbers at the top of the file. It stops under the mouse, on keyboard focus, by its button and with reduced motion; swipe turns it; a tap plays the film. `at` / `zoom` in cinematic.json choose the square cut of a thumbnail.
     - Heading font "DTS Display" = our own drawing (`tools/make-display-font.py`, needs fonttools + brotli + shapely): capitals and . , ! ' - / : only. Telugu = Tiro Telugu. Small text = Instrument Sans.
     - Mini theatre: ChatGPT pictures `poster.webp` (shop owner; no cameras or crew, he does not use any) and `row.webp`; words are real HTML; the hands (`.ci-hand`) show what to tap.
