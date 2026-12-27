@@ -8,7 +8,7 @@
  * Add to enquiry -> bag -> one WhatsApp message with everything picked.
  */
 import { AnimatePresence, motion, useIsPresent, useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
-import { ArrowLeft, ArrowUpRight, Laptop, ShoppingBag, Smartphone, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Laptop, Smartphone } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -151,73 +151,6 @@ function useIntroGone() {
   return gone
 }
 
-/* ---------- bag bar (the common DTS header sits above it) ---------- */
-function Nav({ x, cart, list, setMenu, bag, setBag, onRemove }: {
-  x: Txt
-  cart: Cart
-  list: SW[]
-  menu: boolean
-  setMenu: (v: boolean) => void
-  bag: boolean
-  setBag: (v: boolean) => void
-  onRemove: (slug: string) => void
-  onSoftware: () => void
-}) {
-  const { tr } = useLang()
-  const ids = Object.keys(cart).filter((k) => list.some((s) => s.slug === k))
-  const count = ids.length
-  return (
-    <nav className="sw-nav" aria-label="Software">
-      <div className="sw-icons">
-        <button type="button" className="sw-ico" aria-label={`${x.bag}: ${count}`} aria-expanded={bag} onClick={() => { setBag(!bag); setMenu(false) }} data-testid="sw-bag">
-          <ShoppingBag size={19} strokeWidth={1.9} />
-          <AnimatePresence>
-            {count > 0 && (
-              <motion.span key={count} className="sw-badge" initial={{ scale: 0.4 }} animate={{ scale: [1.35, 1] }} exit={{ scale: 0 }} transition={{ duration: 0.3 }}>
-                {count}
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </button>
-      </div>
-      <AnimatePresence>
-        {bag && (
-          <motion.div className="sw-pop" role="dialog" aria-label={x.bag} data-testid="sw-pop" initial={{ opacity: 0, scale: 0.92, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: -6 }} transition={soft}>
-            <p className="sw-pop-h">{x.bag}</p>
-            {count === 0 ? (
-              <p className="sw-pop-empty">{x.empty}</p>
-            ) : (
-              <>
-                <ul>
-                  {ids.map((slug) => {
-                    const s = list.find((w) => w.slug === slug) as SW
-                    const n = split(tr(s, 'name'))
-                    const k = cart[slug].length
-                    return (
-                      <li key={slug}>
-                        <div>
-                          <b>{n.title}</b>
-                          <small>{k ? x.picked(k) : n.brand}</small>
-                        </div>
-                        <button type="button" className="sw-ico" aria-label={`${x.remove}: ${n.title}`} onClick={() => onRemove(slug)}>
-                          <Trash2 size={16} />
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-                <a className="sw-btn sw-send" href={waTo(enquiryText(cart, list))} target="_blank" rel="noopener noreferrer" data-testid="sw-send">
-                  <WhatsAppIcon size={17} /> {x.send}
-                </a>
-              </>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </nav>
-  )
-}
-
 /* ---------- card deck ---------- */
 function Deck({ screens, phase, ready, onPick, openId, x }: { screens: Screen[]; phase: Phase; ready: boolean; onPick: (s: Screen) => void; openId: string | null; x: Txt }) {
   const { lang } = useLang()
@@ -343,7 +276,7 @@ function Deck({ screens, phase, ready, onPick, openId, x }: { screens: Screen[];
 }
 
 /* ---------- product page ---------- */
-function Detail({ sw, screen, x, cart, list, onClose, onAdd, onRemove }: {
+function Detail({ sw, screen, x, cart, list, onClose }: {
   sw: SW
   screen: Screen
   x: Txt
@@ -353,33 +286,21 @@ function Detail({ sw, screen, x, cart, list, onClose, onAdd, onRemove }: {
   onAdd: (slug: string, picked: number[]) => void
   onRemove: (slug: string) => void
 }) {
-  const { tr, lang } = useLang()
+  const { t, tr, lang } = useLang()
   // while the page flies back to its card the fading layer must not swallow taps
   const present = useIsPresent()
   const inCart = cart[sw.slug]
   const [view, setView] = useState<'phone' | 'laptop'>('phone')
   const [picked, setPicked] = useState<number[]>(() => inCart ?? [])
-  const [menu, setMenu] = useState(false)
-  const [bag, setBag] = useState(false)
-  const [toast, setToast] = useState(false)
-  const timer = useRef<number>()
   const n = split(tr(sw, 'name'))
   const feats = lang === 'te' && sw.features_te?.length === sw.features.length ? sw.features_te : sw.features
   const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((v) => v !== i) : [...p, i].sort((a, b) => a - b)))
-  const add = () => {
-    onAdd(sw.slug, picked)
-    setToast(true)
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setToast(false), 1800)
-  }
-  useEffect(() => () => window.clearTimeout(timer.current), [])
   return (
     <motion.div className="sw-over sw-tokens" data-testid="sw-detail" role="dialog" aria-modal="true" aria-label={n.title} style={{ pointerEvents: present ? 'auto' : 'none' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.28 }}>
-      <Nav x={x} cart={cart} list={list} menu={menu} setMenu={setMenu} bag={bag} setBag={setBag} onRemove={onRemove} onSoftware={onClose} />
       <button type="button" className="sw-back" onClick={onClose} data-testid="sw-back">
         <ArrowLeft size={15} /> {x.back}
       </button>
-      <div className="sw-over-scroll" onClick={() => { if (menu) setMenu(false); if (bag) setBag(false) }}>
+      <div className="sw-over-scroll">
         <div className="sw-detail">
           <motion.div className="sw-hero-img" layoutId={`sw-img-${screen.id}`} transition={spring} style={{ borderRadius: 26 }}>
             <img src={cardSrc(screen)} alt={`${screen[lang] || n.title}: ${n.title}`} width={780} height={1040} decoding="async" draggable={false} />
@@ -418,9 +339,9 @@ function Detail({ sw, screen, x, cart, list, onClose, onAdd, onRemove }: {
               </button>
             </div>
             <div className="sw-actions">
-              <motion.button type="button" className="sw-btn sw-add" whileTap={{ scale: 0.96 }} onClick={add} data-testid="sw-add">
-                {inCart ? x.update : x.add} <ShoppingBag size={15} />
-              </motion.button>
+              <a className="sw-btn sw-add" href={waTo(enquiryText({ [sw.slug]: picked }, list))} target="_blank" rel="noopener noreferrer" data-testid="sw-ask-one">
+                <WhatsAppIcon size={16} /> {t('cta.askPrice')}
+              </a>
               {sw.url && (
                 <a className="sw-demo" href={sw.url} target="_blank" rel="noopener noreferrer" data-testid="sw-demo">
                   {x.demo} <ArrowUpRight size={14} />
@@ -430,13 +351,6 @@ function Detail({ sw, screen, x, cart, list, onClose, onAdd, onRemove }: {
           </motion.div>
         </div>
       </div>
-      <AnimatePresence>
-        {toast && (
-          <motion.div className="sw-toast" role="status" initial={{ opacity: 0, y: 16, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, y: 10, x: '-50%' }} transition={soft}>
-            {x.added}
-          </motion.div>
-        )}
-      </AnimatePresence>
     </motion.div>
   )
 }
@@ -464,8 +378,6 @@ export default function SoftStore({ slug }: { slug?: string }) {
   const introDone = useRef(false)
   const pending = useRef<Screen | null>(null)
   const [cart, setCart] = useState<Cart>(loadCart)
-  const [menu, setMenu] = useState(false)
-  const [bag, setBag] = useState(false)
   useEffect(() => {
     try {
       sessionStorage.setItem(CART_KEY, JSON.stringify(cart))
@@ -494,13 +406,10 @@ export default function SoftStore({ slug }: { slug?: string }) {
     const top = el.getBoundingClientRect().top + window.scrollY + el.offsetHeight - window.innerHeight
     window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' })
   }, [reduce])
-  const toTop = useCallback(() => window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }), [reduce])
 
   const open = useCallback((s: Screen) => navigate(`/software/${s.slug}`, { state: { fromList: true, card: s.id } }), [navigate])
   const close = useCallback(() => (st.fromList ? navigate(-1) : navigate('/software', { replace: true })), [navigate, st.fromList])
   const pick = (s: Screen) => {
-    setMenu(false)
-    setBag(false)
     if (phase === 'row') open(s)
     else {
       pending.current = s
@@ -544,8 +453,7 @@ export default function SoftStore({ slug }: { slug?: string }) {
       <div className="sw-pin" ref={pinRef}>
         <div className="sw-stage">
           <div className="sw-panel">
-            <Nav x={x} cart={cart} list={list} menu={menu} setMenu={setMenu} bag={bag} setBag={setBag} onRemove={remove} onSoftware={toTop} />
-            <div className="sw-body" onClick={() => { if (menu) setMenu(false); if (bag) setBag(false) }}>
+            <div className="sw-body">
               <div className="sw-head">
                 <motion.div animate={row ? { ...hide, y: -28 } : fan ? { opacity: 1, y: 0, pointerEvents: 'auto' } : { ...hide, y: 24 }} transition={soft} data-testid="sw-title-hero">
                   <div className="sw-t1">{x.t1}</div>
@@ -573,7 +481,7 @@ export default function SoftStore({ slug }: { slug?: string }) {
                   </button>
                 </motion.div>
                 <motion.div animate={row ? { opacity: 1, y: 0, pointerEvents: 'auto' } : { ...hide, y: 18 }} transition={{ ...soft, delay: row ? 0.35 : 0 }}>
-                  <a className="sw-btn" href={waTo(enquiryText(cart, list))} target="_blank" rel="noopener noreferrer" data-testid="sw-ask">
+                  <a className="sw-btn" href={waTo(enquiryText({}, list))} target="_blank" rel="noopener noreferrer" data-testid="sw-ask">
                     <WhatsAppIcon size={16} /> {t('cta.askPrice')}
                   </a>
                 </motion.div>
