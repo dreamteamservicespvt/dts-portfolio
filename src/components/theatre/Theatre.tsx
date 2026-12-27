@@ -114,7 +114,8 @@ function useFrameScale(on: boolean) {
     f.setAttribute('aria-hidden', 'true')
     f.tabIndex = -1
     f.style.cssText = `position:fixed;left:0;top:0;width:${PROBE}px;height:20px;border:0;opacity:0;pointer-events:none;z-index:-1`
-    f.srcdoc = '<script>const s=()=>parent.postMessage({ciWidth:innerWidth},"*");s();addEventListener("resize",s);setTimeout(s,400)</script>'
+    // on a busy computer Chrome shrinks the frame late and without a resize event: ask again for some seconds
+    f.srcdoc = '<script>const s=()=>parent.postMessage({ciWidth:innerWidth},"*");s();addEventListener("resize",s);for(const t of[400,1e3,2e3,3500,5500,8e3])setTimeout(s,t)</script>'
     const hear = (e: globalThis.MessageEvent) => {
       const w = e.source === f.contentWindow ? (e.data as { ciWidth?: number }).ciWidth : 0
       if (w) setK(Math.abs(w - PROBE) < 4 ? 1 : Math.max(0.3, Math.min(3, w / PROBE)))
@@ -676,7 +677,7 @@ export function Theatre() {
                       )
                     })
                   })}
-                  <div className="ci-arc" aria-hidden style={{ top: spots.at[SIDE].y + spots.h * 0.62, width: spots.w * 19 }}>
+                  <div className="ci-arc" aria-hidden style={{ top: spots.at[SIDE].y + spots.h * 0.62, width: spots.w * (COLS + 1) }}>
                     <svg viewBox="0 0 400 26" preserveAspectRatio="none">
                       <path d="M4 2 Q200 38 396 2" />
                     </svg>

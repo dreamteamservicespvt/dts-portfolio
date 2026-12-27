@@ -58,31 +58,33 @@ import { SEAT_FILE, SEAT_W, seatGeometry } from './seat'
 */
 
 export const ROWS = 19
-export const SIDE = 9
+export const SIDE = 10
 export const COLS = SIDE * 2
 const ROW_NAMES = 'ABCDEFGHIJKLMNOPQRS'
 
 // 1 unit = about 0.47 m. Founder 27 Dec: seats up to both walls, no curtains, a screen that fills the front wall, rows A to
 // S, and a hall that goes far BACK, not up ("you are making a mountain"). As in the big halls of our cities: nineteen rows
-// 1.45 m apart, each only 35 cm above the one in front, 33 m from the screen to the back wall, a screen of 13 x 7.5 m.
-const SCREEN = { w: 28.4, h: 15.975, y: 9.2 }
+// 1.45 m apart, each only 35 cm above the one in front, 33 m from the screen to the back wall, 20 seats in a row, a screen of 15 x 8.3 m.
+const SCREEN = { w: 31.5, h: 17.72, y: 10.07 }
 const PITCH_X = SEAT_W
 const AISLE = 2.4
-const Z0 = 12
+const Z0 = 13.3
 const PITCH_Z = 3.1
 const RISE = 0.75
-const HALF = 14.6
+const HALF = 16.05
 const BACK = Z0 + (ROWS - 1) * PITCH_Z + 2.8
 /** ceiling and wall edge above the screen; both climb towards the back with the stand */
-const CEIL = 20.6
-const WALL = 18
+const CEIL = 22.3
+const WALL = 19.7
 const SLOPE = 0.055
 const climb = (z: number) => SLOPE * clamp(z, 0, BACK)
 /** height of the panel photo, and how far it is pushed up along the wall, bay by bay, as the stand climbs */
-const PANEL = 16.8
+const PANEL = 18.4
 const LIFT = [2.2, 2.8, 3.5, 4.3, 5.1, 6]
+/** the seat map from above: metres across and along that must be in the picture */
+const MAP = { w: HALF * 2 + 1.4, d: 59 }
 /** the projector's lens, in the middle window of the back wall */
-const LENS = new Vector3(0, 19.7, BACK - 0.1)
+const LENS = new Vector3(0, 21.4, BACK - 0.1)
 /** half the width of what an eye takes in, at one metre: a natural wide lens on computers, narrower on a phone held upright */
 const EYE_LENS = { wide: 0.58, tall: 0.4 }
 /** eyes above the floor of the row */
@@ -457,7 +459,7 @@ export class Hall {
   private scene = new Scene()
   private camera = new PerspectiveCamera(45, 1, 0.1, 320)
   private roof = new Group()
-  /** the same seat twice: a light shape for the far ones, a fine one for those around you (342 fine seats are a million
+  /** the same seat twice: a light shape for the far ones, a fine one for those around you (380 fine seats are a million
       triangles: too much for a laptop) */
   private seats!: InstancedMesh
   private nearSeats!: InstancedMesh
@@ -555,7 +557,7 @@ export class Hall {
     this.filmDir.shadow.mapSize.setScalar(this.lite ? 1024 : 2048)
     this.filmDir.shadow.normalBias = 0.04
     this.filmDir.shadow.bias = -0.0006
-    Object.assign(this.filmDir.shadow.camera, { left: -15, right: 15, top: 24, bottom: -14, near: 2, far: 94 })
+    Object.assign(this.filmDir.shadow.camera, { left: -17, right: 17, top: 26, bottom: -15, near: 2, far: 96 })
     this.filmPoint = new PointLight(0xbcd6ff, 170, 0, 1.55)
     this.filmPoint.position.set(0, SCREEN.y, 3.4)
     s.add(this.sky, this.filmDir, this.filmDir.target, this.filmPoint)
@@ -575,7 +577,7 @@ export class Hall {
       this.ceil.shadow.normalBias = 0.03
       this.ceil.shadow.bias = -0.0005
       this.ceil.shadow.radius = 5
-      Object.assign(this.ceil.shadow.camera, { left: -16, right: 16, top: 33, bottom: -33, near: 20, far: 74 })
+      Object.assign(this.ceil.shadow.camera, { left: -18, right: 18, top: 33, bottom: -33, near: 20, far: 76 })
     }
     s.add(this.ceil, this.ceil.target)
     // only for choosing a seat from above
@@ -709,7 +711,7 @@ export class Hall {
     // the name on both walls, right along the rows
     const signM = new MeshBasicMaterial({ map: signTexture('DREAM TEAM'), transparent: true, depthWrite: false, toneMapped: false })
     this.house.push({ m: signM, c: new Color(0xffffff), min: 0.03 })
-    for (const k of [-1, 1]) add(new PlaneGeometry(26, 5.33).rotateY((-k * Math.PI) / 2).translate(k * (HALF - 0.1), 12.4, 22), signM, this.roof)
+    for (const k of [-1, 1]) add(new PlaneGeometry(26, 5.33).rotateY((-k * Math.PI) / 2).translate(k * (HALF - 0.1), 13, 16.2), signM, this.roof)
 
     // doors and exit signs under the name
     const doorM = new MeshStandardMaterial({ map: doorTexture(), roughness: 0.6 })
@@ -787,7 +789,7 @@ export class Hall {
     const pools: BufferGeometry[] = []
     const vents: BufferGeometry[] = []
     for (const z of [2.2, ...BEAMS.map((b) => b + 4.2)].filter((z) => z < BACK - 1)) {
-      for (const x of [-10.2, -6.1, -2.05, 2.05, 6.1, 10.2]) {
+      for (const x of [-11.5, -6.9, -2.3, 2.3, 6.9, 11.5]) {
         for (const dz of [-1.7, 1.7]) {
           const lz = z + dz
           discs.push(new CircleGeometry(0.16, 18).rotateX(Math.PI / 2).translate(x, CEIL - 0.03, lz))
@@ -795,7 +797,7 @@ export class Hall {
           pools.push(new PlaneGeometry(3, 3).rotateX(Math.PI / 2).translate(x, CEIL - 0.015, lz))
         }
       }
-      if (z > 5) for (const x of [-4.1, 4.1]) vents.push(new PlaneGeometry(1.5, 1.5).rotateX(Math.PI / 2).translate(x, CEIL - 0.03, z))
+      if (z > 5) for (const x of [-4.6, 4.6]) vents.push(new PlaneGeometry(1.5, 1.5).rotateX(Math.PI / 2).translate(x, CEIL - 0.03, z))
     }
     add(slope(mergeGeometries(rims)), solid(0x0a0a0b), this.roof)
     add(slope(mergeGeometries(discs)), light(0xfff0dc, 0.02), this.roof)
@@ -970,20 +972,26 @@ export class Hall {
   private mapRoom() {
     if (this.H < LOW) return [6, 50]
     // the heading stands beside the seats where there is room for it, else above them
-    const half = Math.min(((this.H - 142) / 59) * 2, 38) * 15.3
+    const half = (Math.min(((this.H - 142) / MAP.d) * 2, 38) * MAP.w) / 2
     return this.W / 2 - half >= 170 ? [84, 58] : [this.W > 600 ? 168 : 150, 78]
   }
 
   private poseFor(spot: 'hall' | 'map' | Seat): Pose {
     const tall = this.W / this.H < 0.85
-    if (spot === 'hall') return this.fit(new Vector3(0, 18.4, 63), tall ? 0.97 : 0.7, 0.58, 84, tall ? 0.075 : 0.11)
+    if (spot === 'hall') {
+      if (tall) return this.fit(new Vector3(0, 19.6, 64), 0.97, 0.58, 84, 0.075)
+      // from right under the site's bar down to the first heads, nearly as wide as the picture (founder 27 Dec: "wider")
+      // low, just over the heads: so the strip under the film is full of people
+      const share = this.H < LOW ? 0.66 : 0.7
+      return this.fit(new Vector3(0, 15.6, 64), 0.88, share, 84, this.H < LOW ? 0.11 : 0.5 - share / 2 - 74 / this.H)
+    }
     if (spot === 'map') {
       // straight down on the rows, after half a turn: the back row (A) at the top, the screen at the bottom, from far above
       // so that the high back rows are not drawn bigger. px = CSS pixels per metre along the rows and across them
       const y = 240
       const [top, bottom] = this.mapRoom()
-      const py = Math.min((this.W - 12) / 30.6, (this.H - top - bottom) / 59, 38)
-      const px = Math.min((this.W - 12) / 30.6, py * 2, 38)
+      const py = Math.min((this.W - 12) / MAP.w, (this.H - top - bottom) / MAP.d, 38)
+      const px = Math.min((this.W - 12) / MAP.w, py * 2, 38)
       const mid = Z0 + ((ROWS - 1) * PITCH_Z) / 2
       const z = mid - (this.H / 2 - (top + this.H - bottom) / 2) / py
       const tan = this.H / 2 / py / (y - 8)

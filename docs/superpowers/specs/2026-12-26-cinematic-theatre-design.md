@@ -61,7 +61,7 @@ rectangle in every seat; real iPhone (sound may need a second tap on the player 
   who all look at the screen.
 - DREAM TEAM on both walls big, in the first font, gold (not blue). Film as large as the picture allows.
 - A big hall is LONG: it goes back with a gentle slope. Not a higher ceiling and not steep rows ("mountain"). The screen
-  fills the front wall. Looking round turns the full 360 degrees.
+  fills the front wall and takes most of the width of the hall view, with rows of heads under it. Looking round turns the full 360 degrees.
 - Projector light like in photos: soft, streaky, fading; never a box with hard edges.
 - Lights go out by themselves on Play. No full screen button. No black gap under the hall.
 - Phones: tap = buttons away, tap = back, with a one-time hint. "I want this ad" for every film.
