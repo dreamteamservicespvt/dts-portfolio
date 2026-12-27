@@ -1,6 +1,6 @@
 # DTS Portfolio - HANDOFF
 
-Last updated: 2026-12-27 (second /cinematic round = long big hall, rows A-S, wider + higher screen, natural projector light: saved locally, NOT pushed; e2e 29/29 in both engines, start WebKit 25 s after Chromium: started together the logo-intro time check fails)
+Last updated: 2026-12-27 (second /cinematic round = long big hall, rows A-S, wider + higher screen, natural projector light: pushed as d24c2f5 on the founder's word, deployed and checked on the live site; e2e 29/29 in both engines, start WebKit 25 s after Chromium: started together the logo-intro time check fails)
 
 ## Goal
 Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone-first, English/Telugu, deep links +
@@ -11,7 +11,7 @@ Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.
 - **26-27 Dec: /cinematic = 3D theatre** (founder's reel DhEr2soh72O; plan + his later rules: `docs/superpowers/specs/2026-12-26-cinematic-theatre-design.md`). Code `src/components/theatre/`: `hall.ts` = the hall in three.js, `Theatre.tsx` = player, seat map, buttons, film list. Films = `src/data/cinematic.json` (YouTube id, title, client); add one = add a line, its WhatsApp button comes by itself. Chinni's Function stands last: black bars are inside that video file.
   - The YouTube iframe stands behind a see-through hole in the canvas (CSS matrix3d from `screenMatrix()`). `useFrameScale`: Chrome's F12 phone mode shrinks other sites' frames (75 %), so the player's box grows by the same; 1 on real phones. It asks again for 8 s: on a busy laptop Chrome shrinks late, without a resize event (`yt-probe.mjs <out> <base> 14` shows it second by second).
   - Every seat has ONE camera pose with one eye-like lens (`EYE_LENS`), the same before and while playing. Never zoom on Play or on sitting down (he rejected it 3 times).
-  - **27 Dec, second round (local commit, NOT pushed): a long big hall.** Rows A-S (19) x 20 seats up to both side walls, gentle slope (RISE 0.75 per 3.1 m) and 33 m long: the founder wants length to the back, "not a mountain" and not a higher ceiling. Screen 31.5 units (1 = 0.47 m) fills the front wall, no curtains. Hall view: camera low over the heads, film 0.7 of the height (his "width is not growing"): the film is 16:9, so wider = also higher; never stretch or crop it. Turning goes the full 360 degrees (`around(yaw)`).
+  - **27 Dec, second round (live since d24c2f5): a long big hall.** Rows A-S (19) x 20 seats up to both side walls, gentle slope (RISE 0.75 per 3.1 m) and 33 m long: the founder wants length to the back, "not a mountain" and not a higher ceiling. Screen 31.5 units (1 = 0.47 m) fills the front wall, no curtains. Hall view: camera low over the heads, film 0.7 of the height (his "width is not growing"): the film is 16:9, so wider = also higher; never stretch or crop it. Turning goes the full 360 degrees (`around(yaw)`).
   - Projector light = raymarched shader (`BEAM_FRAGMENT`, `BEAM_POWER`), only while the lights are out. Seats = `seat.ts` (photo atlas `seat*.webp`), two instanced meshes: light far seats + fine near seats (`placeSeats`); all fine ones froze every seat change for a second.
   - Audience = 8 people x 5 views (`public/cinematic/audience-*.webp`, ChatGPT pictures cut by `shots-review/people.py`; side/front34/front are whole sitting bodies); the view follows the camera so all face the screen. Nobody sits in or beside your seat or before the film.
   - Seat map: the heading stands beside the seats where it fits (`--gap`), else above; check with `theatre-map.mjs <out> en|te` (11 sizes, 0 seats covered or cut).
@@ -29,7 +29,6 @@ Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.
 - Shot scripts (preview or dev server): `node shots-review/heads.mjs <out> [base]` (both heads, Chromium+WebKit 1440/390/360), `shots-review/rdust.mjs <out> [base] [engines]` (review dust stage), deck.mjs, logos.mjs, sreviews.mjs.
 
 ## Next steps
-- **/cinematic, second round:** wait for the founder's "push", then `git push origin main` and check the live page.
 - **/cinematic:** founder's check on a real iPhone (player exactly on the screen, sound on the first tap, tap on the film hides the buttons).
 - **RESOLVED 26 Dec:** repo made public by the founder, 926d8e3 deployed, new video player confirmed in the live bundle. Repo is PUBLIC now: never commit secrets or private client data; making it private again may bring the block back. History scan 26 Dec: only the public Firebase web config. Older notes below are history.
 0. /software (reel store): swap the temporary cards for the real app screens if not done; founder feedback on phone (fan spacing, speed, copy); then push with the rest.
