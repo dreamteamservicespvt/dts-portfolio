@@ -3,15 +3,15 @@ import {
   AdditiveBlending,
   BackSide,
   BoxGeometry,
-  BufferAttribute,
-  type BufferGeometry,
+  BufferGeometry,
   CanvasTexture,
   CatmullRomCurve3,
   CircleGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
+  Float32BufferAttribute,
+  Frustum,
   Group,
   HemisphereLight,
   InstancedMesh,
@@ -19,6 +19,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   NoBlending,
   PCFSoftShadowMap,
@@ -30,6 +31,8 @@ import {
   Raycaster,
   RepeatWrapping,
   Scene,
+  Sphere,
+  ShaderMaterial,
   SRGBColorSpace,
   type Texture,
   TextureLoader,
@@ -39,13 +42,14 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { SEAT_FILE, SEAT_W, seatGeometry } from './seat'
 
 /*
   Started from the founder's reference reel (Dts ads/references/cinematic_theatre_ref_DhEr2soh72O.mp4); on 26 Dec he asked
-  for a real movie hall: people in the seats, speakers, a real ceiling. So: red cloth seats, photographed wall panels and
-  carpet, warm wall lamps, speakers, AC vents, curtains, doors. The people and the textures are AI pictures (public/cinematic).
-  Units are about a metre. The screen stands at z = 0 facing +z; the rows climb towards +z.
-  Names run as in our theatres (founder 26 Dec): A = the top row at the back, down to H by the screen. On the seat map
+  for a real movie hall: people in the seats, speakers, a real ceiling. So: red velvet seats (seat.ts, from photos), wall
+  panels and carpet from photos, warm wall lamps, speakers, AC vents, doors. The people and the textures are AI pictures (public/cinematic).
+  The screen stands at z = 0 facing +z; the rows climb towards +z.
+  Names run as in our theatres (founder 26 Dec): A = the top row at the back, down to S by the screen. On the seat map
   A is at the top and the screen at the bottom, so seat 1 (left on the map) is on your right when you sit.
 
   The film is NOT drawn here: WebGL may not read a YouTube player. The canvas has a see-through hole where the screen
@@ -53,26 +57,36 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
   the camera and seats or walls pass in front of it correctly.
 */
 
-export const ROWS = 8
-export const SIDE = 6
+export const ROWS = 19
+export const SIDE = 9
 export const COLS = SIDE * 2
-const ROW_NAMES = 'ABCDEFGH'
+const ROW_NAMES = 'ABCDEFGHIJKLMNOPQRS'
 
-// Measured like a real multiplex: almost wall to wall, front row half a screen width away, and from the last row the
-// screen fills about 42 degrees (THX asks for 36 or more from the farthest seat)
-const SCREEN = { w: 21, h: 11.8125, y: 7.1 }
-const PITCH_X = 1.3
+// 1 unit = about 0.47 m. Founder 27 Dec: seats up to both walls, no curtains, a screen that fills the front wall, rows A to
+// S, and a hall that goes far BACK, not up ("you are making a mountain"). As in the big halls of our cities: nineteen rows
+// 1.45 m apart, each only 35 cm above the one in front, 33 m from the screen to the back wall, a screen of 13 x 7.5 m.
+const SCREEN = { w: 28.4, h: 15.975, y: 9.2 }
+const PITCH_X = SEAT_W
 const AISLE = 2.4
-const Z0 = 11
-const PITCH_Z = 2.3
-const RISE = 0.6
-const HALF = 13.4
-const BACK = 33
-const CEIL = 14
+const Z0 = 12
+const PITCH_Z = 3.1
+const RISE = 0.75
+const HALF = 14.6
+const BACK = Z0 + (ROWS - 1) * PITCH_Z + 2.8
+/** ceiling and wall edge above the screen; both climb towards the back with the stand */
+const CEIL = 20.6
+const WALL = 18
+const SLOPE = 0.055
+const climb = (z: number) => SLOPE * clamp(z, 0, BACK)
+/** height of the panel photo, and how far it is pushed up along the wall, bay by bay, as the stand climbs */
+const PANEL = 16.8
+const LIFT = [2.2, 2.8, 3.5, 4.3, 5.1, 6]
+/** the projector's lens, in the middle window of the back wall */
+const LENS = new Vector3(0, 19.7, BACK - 0.1)
 /** half the width of what an eye takes in, at one metre: a natural wide lens on computers, narrower on a phone held upright */
-const EYE_LENS = { wide: 0.76, tall: 0.46 }
+const EYE_LENS = { wide: 0.58, tall: 0.4 }
 /** eyes above the floor of the row */
-const EYE = 1.86
+const EYE = 2.5
 /** CSS pixels kept free for the buttons while you sit: a margin at each side, or a strip under the film */
 const SIDE_ROOM = 96
 const UNDER = 84
@@ -81,6 +95,9 @@ export const LOW = 500
 /** where the buttons go while you sit. tall = a phone held upright: plenty of room below the film */
 export type Layout = 'tall' | 'side' | 'under'
 export const layoutOf = (w: number, h: number): Layout => (w / h < 0.85 ? 'tall' : h - (w * 9) / 16 >= UNDER ? 'under' : 'side')
+
+/** how much haze is in the air */
+const BEAM_POWER = 0.008
 
 export interface Seat {
   /** 0 = the row nearest the screen */
@@ -102,6 +119,8 @@ interface Pose {
   fov: number
   /** how far the picture is lifted, as a part of its height */
   up: number
+  /** seat map only: how much wider than high everything is drawn, so that nineteen rows fit and a seat stays big enough to tap */
+  wide?: number
 }
 
 /** where every seat stands in the picture from above (index = row * COLS + col), and the room one seat has, in CSS px */
@@ -114,7 +133,11 @@ export interface SeatSpots {
 const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2)
 const easeOut = (p: number) => 1 - Math.pow(1 - p, 3)
 const mix = (a: number, b: number, p: number) => a + (b - a) * p
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+function clamp(v: number, a: number, b: number) {
+  return Math.max(a, Math.min(b, v))
+}
+/** the same direction as an angle between -180 and 180 degrees */
+const around = (yaw: number) => yaw - 2 * Math.PI * Math.round(yaw / (2 * Math.PI))
 
 function canvas(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas')
@@ -170,31 +193,112 @@ const signTexture = (text: string) =>
     x.fillText(text, 0, 0)
   })
 
-/** woven seat cloth: used as its colour (light and dark threads) and as its height */
-const clothTexture = () => {
-  const t = canvas(256, 256, (x) => {
-    x.fillStyle = '#d2d2d2'
-    x.fillRect(0, 0, 256, 256)
-    let seed = 7
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-    for (let j = 0; j < 64; j++)
-      for (let i = 0; i < 64; i++) {
-        const up = (i + j) % 2
-        const v = Math.round((up ? 236 : 172) + rnd() * 26 - 13)
-        x.fillStyle = `rgb(${v},${v},${v})`
-        x.fillRect(i * 4, j * 4, up ? 4 : 3, up ? 3 : 4)
-      }
-    // worn, brushed patches
-    for (let i = 0; i < 70; i++) {
-      x.fillStyle = `rgba(${rnd() > 0.5 ? '255,255,255' : '0,0,0'},0.035)`
+/** the projector's lens seen from the hall: a small hard point, a wide soft halo and a few thin uneven rays */
+const flareTexture = () =>
+  canvas(512, 512, (x) => {
+    x.globalCompositeOperation = 'lighter'
+    const ball = (r: number, a: number) => {
+      const g = x.createRadialGradient(256, 256, 0, 256, 256, r)
+      g.addColorStop(0, `rgba(255,255,255,${a})`)
+      g.addColorStop(0.25, `rgba(255,255,255,${a * 0.36})`)
+      g.addColorStop(0.6, `rgba(255,255,255,${a * 0.07})`)
+      g.addColorStop(1, 'rgba(255,255,255,0)')
+      x.fillStyle = g
+      x.fillRect(0, 0, 512, 512)
+    }
+    ball(256, 0.34)
+    ball(90, 0.6)
+    ball(26, 1)
+    for (const [deg, len, a] of [[4, 250, 0.5], [184, 215, 0.42], [92, 150, 0.4], [271, 175, 0.36], [48, 120, 0.2], [137, 96, 0.17], [229, 128, 0.2], [318, 90, 0.16]]) {
+      x.setTransform(1, 0, 0, 1, 256, 256)
+      x.rotate((deg * Math.PI) / 180)
+      const g = x.createLinearGradient(0, 0, len, 0)
+      g.addColorStop(0, `rgba(255,255,255,${a})`)
+      g.addColorStop(0.3, `rgba(255,255,255,${a * 0.3})`)
+      g.addColorStop(1, 'rgba(255,255,255,0)')
+      x.fillStyle = g
       x.beginPath()
-      x.ellipse(rnd() * 256, rnd() * 256, 14 + rnd() * 34, 8 + rnd() * 16, rnd() * 3.14, 0, 6.3)
+      x.moveTo(0, -2.6)
+      x.lineTo(len, 0)
+      x.lineTo(0, 2.6)
       x.fill()
     }
   })
-  t.wrapS = t.wrapT = RepeatWrapping
-  return t
+
+/*
+  The projector's light in the air of the hall (founder 27 Dec: "the rays look like a box, make them natural"). Not a shape
+  with a colour: every pixel adds up the light along its line of sight through the beam. As in photos of dark halls it is
+  bright only near the lens and thins out quickly (the same light over an ever bigger area), has no hard edge, is streaky
+  because the bright and dark parts of the film travel in it, hangs in slowly moving haze, and shows best when you look
+  towards the projector; towards the screen it almost disappears.
+*/
+const BEAM_VERTEX = `
+varying vec3 vP;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vP = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`
+const BEAM_FRAGMENT = `
+uniform vec3 uLens;
+uniform vec3 uScreen; // half width, half height, middle height
+uniform vec3 uHue;
+uniform float uPower;
+uniform float uTime;
+varying vec3 vP;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
 }
+/** keep the part of the ray where f0 + f1 * s is above 0 */
+void cut(float f0, float f1, inout float a, inout float b) {
+  if (abs(f1) < 1e-6) { if (f0 < 0.0) b = -1.0; return; }
+  float s = -f0 / f1;
+  if (f1 > 0.0) a = max(a, s); else b = min(b, s);
+}
+void main() {
+  vec3 o = cameraPosition, d = normalize(vP - o);
+  if (d.z < 0.0) {
+    vec2 q = (o - d * (o.z / d.z)).xy;
+    if (abs(q.x) < uScreen.x && abs(q.y - uScreen.z) < uScreen.y) discard; // the film: nothing lies over it
+  }
+  // k = 0 at the lens, 1 at the screen; y = height above the middle of the beam
+  float drop = uScreen.z - uLens.y;
+  float k0 = (uLens.z - o.z) / uLens.z, k1 = -d.z / uLens.z;
+  float y0 = o.y - uLens.y - drop * k0, y1 = d.y - drop * k1;
+  float a = 0.0, b = 200.0;
+  cut(k0 * uScreen.x - o.x, k1 * uScreen.x - d.x, a, b);
+  cut(k0 * uScreen.x + o.x, k1 * uScreen.x + d.x, a, b);
+  cut(k0 * uScreen.y - y0, k1 * uScreen.y - y1, a, b);
+  cut(k0 * uScreen.y + y0, k1 * uScreen.y + y1, a, b);
+  cut(1.0 - k0, -k1, a, b);
+  if (b <= a) discard;
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float ds = (b - a) / float(STEPS);
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < STEPS; i++) {
+    float s = a + (float(i) + grain) * ds;
+    vec3 p = o + d * s;
+    float k = max(k0 + k1 * s, 1e-3);
+    vec2 c = vec2(p.x / uScreen.x, (y0 + y1 * s) / uScreen.y) / k;
+    vec2 c2 = c * c;
+    float edge = 1.0 - smoothstep(0.12, 1.0, sqrt(sqrt(c2.x * c2.x + c2.y * c2.y)));
+    float wide = noise(vec2(c.x * 3.2 + uTime * 0.11, c.y * 0.8 + uTime * 0.05));
+    float thin = noise(vec2(c.x * 11.0 - uTime * 0.07, c.y * 1.3 + 7.0));
+    float rays = 0.12 + 1.7 * wide * wide + 1.1 * thin * thin * wide;
+    float haze = 0.62 + 0.76 * noise(vec2(p.x * 0.42 + p.z * 0.3 + uTime * 0.09, p.y * 0.55 - uTime * 0.04));
+    // light that travels towards you shines more
+    vec3 go = normalize(p - uLens);
+    float along = dot(go, d);
+    float phase = 0.84 / pow(1.16 + 0.8 * along, 1.5) * mix(1.0, 0.4, smoothstep(0.1, 0.95, along));
+    float w = edge * rays * haze * phase * ds / (k * k + 0.004) * exp(-2.4 * k);
+    sum += w * mix(uHue, vec3(1.0, 0.97, 0.92), 0.35 + 0.4 * thin);
+  }
+  vec3 light = 1.0 - exp(-sum * uPower);
+  gl_FragColor = vec4(light + (grain - 0.5) / 255.0, 1.0);
+}`
 
 /** dark acoustic ceiling boards with thin gaps */
 const boardTexture = () => {
@@ -303,76 +407,7 @@ function worldUv<T extends BufferGeometry>(g: T, size: number): T {
   }
   return g
 }
-/** one colour for a whole part, darker towards the floor (the light that never gets down there) */
-function tint(g: BufferGeometry, hex: number, lo = -1, hi = 0): BufferGeometry {
-  const c = new Color(hex)
-  const p = g.attributes.position
-  const a = new Float32Array(p.count * 3)
-  for (let i = 0; i < p.count; i++) {
-    const k = mix(0.28, 1, clamp((p.getY(i) - lo) / (hi - lo), 0, 1))
-    a.set([c.r * k, c.g * k, c.b * k], i * 3)
-  }
-  g.setAttribute('color', new BufferAttribute(a, 3))
-  return g
-}
 const box = (w: number, h: number, d: number, r: number, seg = 1) => new RoundedBoxGeometry(w, h, d, seg, r)
-
-const RED = 0xd01a22
-const RED_BACK = 0xa8141b
-const SEAM = 0x5c0a0e
-const BLACK = 0x1b1a1d
-
-/**
- * One multiplex seat facing the screen (-z), standing on y = 0, after the founder's PVR photos (26 Dec): red cloth, a tall
- * back with a winged head rest, slim black arms shared with the next seat, seats shoulder to shoulder.
- * fine = rounder edges (phones get half the triangles)
- */
-function seatGeometry(fine: boolean): BufferGeometry {
-  const S = fine ? 2 : 1
-  const at = (g: BufferGeometry, hex: number, x: number, y: number, z: number, tilt = 0, yaw = 0) => {
-    if (yaw) g.rotateY(yaw)
-    if (tilt) g.rotateX(tilt)
-    return tint(worldUv(g.translate(x, y, z), 0.42), hex, 0.05, 0.85)
-  }
-  const T = 0.17
-  const parts = [
-    at(box(0.8, 0.34, 0.5, 0.04), BLACK, 0, 0.18, 0.12),
-    // cushion: thick, with a rolled front and a seam before it
-    at(box(1.1, 0.24, 0.72, 0.1, S), RED, 0, 0.53, 0.02, -0.07),
-    at(box(1.1, 0.29, 0.26, 0.12, S), RED, 0, 0.51, -0.43, -0.07),
-    at(box(1.02, 0.1, 0.06, 0.02), SEAM, 0, 0.6, -0.325),
-    // back: wide side bolsters round a softer middle panel
-    at(box(0.24, 0.84, 0.24, 0.1, S), RED, -0.43, 0.98, 0.35, T, 0.22),
-    at(box(0.24, 0.84, 0.24, 0.1, S), RED, 0.43, 0.98, 0.35, T, -0.22),
-    at(box(0.68, 0.42, 0.2, 0.08, S), RED, 0, 0.82, 0.34, T),
-    at(box(0.68, 0.42, 0.2, 0.08, S), RED, 0, 1.18, 0.4, T),
-    // head rest with ears
-    at(box(0.72, 0.34, 0.2, 0.1, S), RED, 0, 1.52, 0.44, T),
-    at(box(0.24, 0.34, 0.2, 0.09, S), RED, -0.42, 1.51, 0.4, T, 0.42),
-    at(box(0.24, 0.34, 0.2, 0.09, S), RED, 0.42, 1.51, 0.4, T, -0.42),
-    // seen from the row behind: a padded shell, a seam, a black kick plate
-    at(box(1.08, 1.12, 0.13, 0.06, S), RED_BACK, 0, 1.1, 0.535, T),
-    at(box(0.86, 0.03, 0.02, 0.008), SEAM, 0, 1.36, 0.652, T),
-    at(box(1.02, 0.34, 0.08, 0.03), BLACK, 0, 0.4, 0.46, T),
-  ]
-  for (const k of [-1, 1]) {
-    const x = k * 0.65
-    // cloth side, arm with a rounded nose, cup holder in the nose
-    parts.push(at(box(0.1, 0.6, 0.66, 0.04), RED_BACK, x, 0.5, 0.1))
-    parts.push(at(box(0.15, 0.09, 0.66, 0.04, S), BLACK, x, 0.86, 0.06))
-    parts.push(at(box(0.18, 0.13, 0.26, 0.06, S), BLACK, x, 0.84, -0.34, 0.12))
-    parts.push(at(box(0.09, 0.42, 0.12, 0.03), BLACK, x, 0.62, -0.2, -0.3))
-    parts.push(at(new CylinderGeometry(0.068, 0.068, 0.05, fine ? 14 : 8).toNonIndexed(), 0x040404, x, 0.892, -0.35, 0.12))
-  }
-  return mergeGeometries(parts)
-}
-
-/** legs under the picture of a sitting person. The thighs are drawn only for pictures that end at the waist */
-const thighGeometry = () =>
-  mergeGeometries([box(0.72, 0.36, 0.3, 0.12, 2).translate(0, 0.8, 0.02), ...[-1, 1].map((k) => box(0.33, 0.29, 0.78, 0.13, 2).translate(k * 0.18, 0.8, -0.2))])
-const shinGeometry = () =>
-  mergeGeometries([-1, 1].flatMap((k) => [box(0.19, 0.6, 0.2, 0.08, 2).translate(k * 0.18, 0.4, -0.5), box(0.16, 0.12, 0.34, 0.05, 1).translate(k * 0.18, 0.07, -0.58)]))
-const TROUSERS = [0x15161a, 0x2c0b11, 0x171b26, 0x1c1815, 0x08201a, 0x18202f, 0x16130f, 0x17171b]
 
 /** who sits where: `who` = the cell of the audience pictures */
 interface Guest {
@@ -384,15 +419,16 @@ const GUESTS: Guest[] = (() => {
   let seed = 42
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const out: Guest[] = []
-  let last = -1
   for (let i = 0; i < ROWS * COLS; i++) {
     const r = Math.floor(i / COLS)
     // few people like the first rows; friends sit side by side
     const near = out.length && out[out.length - 1].i === i - 1 && i % COLS ? 0.2 : 0
-    if (rnd() > [0.1, 0.28, 0.42, 0.5, 0.52, 0.5, 0.46, 0.36][r] + near) continue
-    let who = Math.floor(rnd() * 8)
-    if (who === last || out.some((g) => g.who === who && Math.abs(g.i - i) <= COLS + 1)) who = (who + 3) % 8
-    out.push({ i, who: (last = who), size: 0.95 + rnd() * 0.08 })
+    if (rnd() > clamp(0.02 + 0.075 * r, 0.05, r > 15 ? 0.38 : 0.48) + near) continue
+    // never the same face twice in one look: not in this row nearby, not in the rows right in front
+    const seen = new Set(out.filter((g) => r - Math.floor(g.i / COLS) < 3 && Math.abs((g.i % COLS) - (i % COLS)) < (Math.floor(g.i / COLS) === r ? 6 : 3)).map((g) => g.who))
+    const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((w) => !seen.has(w))
+    const who = free.length ? free[Math.floor(rnd() * free.length)] : (out[out.length - 1].who + 3) % 8
+    out.push({ i, who, size: 0.95 + rnd() * 0.08 })
   }
   return out
 })()
@@ -400,30 +436,34 @@ const GUESTS: Guest[] = (() => {
  * The audience pictures (public/cinematic/audience-<view>.webp, 4 x 2 people, made by shots-review/people.py): the same eight
  * people seen from five sides, all looking at the screen. Everyone faces the screen from wherever you look (founder 26 Dec);
  * the picture is chosen by where the camera stands. In the pictures they look to the left, mirrored they look to the right.
- * w, h = one cell in metres, y = height of its lower edge, at = where the head is across the cell, waist = ends at the waist
+ * From behind a seat hides everything below the shoulders; the other three show the whole sitting body down to the shoes.
+ * w, h = one cell in metres, y = height of its lower edge, at = where the head is across the cell,
+ * near = the picture stands this much closer to you (and smaller, so it looks the same): legs come in front of the cushion
  */
 const VIEWS = {
-  back: { w: 0.945, h: 0.888, y: 1.104, at: 0.495, waist: true },
-  back34: { w: 0.829, h: 0.962, y: 1.022, at: 0.558, waist: true },
-  side: { w: 1.137, h: 1.347, y: 0.665, at: 0.712, waist: false },
-  front34: { w: 0.961, h: 1.104, y: 0.922, at: 0.56, waist: true },
-  front: { w: 1.100, h: 1.049, y: 0.947, at: 0.435, waist: true },
+  back: { w: 1.172, h: 1.101, y: 1.683, at: 0.495, near: 0 },
+  back34: { w: 1.028, h: 1.193, y: 1.582, at: 0.558, near: 0 },
+  side: { w: 1.82, h: 2.762, y: 0, at: 0.744, near: 0.7 },
+  front34: { w: 1.784, h: 2.762, y: 0, at: 0.655, near: 0.7 },
+  front: { w: 1.533, h: 2.762, y: 0, at: 0.483, near: 0.7 },
 } as const
 type View = keyof typeof VIEWS
 const VIEW_NAMES = Object.keys(VIEWS) as View[]
 /** top of the head of a sitting person above the row's floor */
-const HEAD = 1.94
+const HEAD = 2.72
 
 export class Hall {
   private renderer: WebGLRenderer
   private scene = new Scene()
-  private camera = new PerspectiveCamera(45, 1, 0.1, 120)
+  private camera = new PerspectiveCamera(45, 1, 0.1, 320)
   private roof = new Group()
+  /** the same seat twice: a light shape for the far ones, a fine one for those around you (342 fine seats are a million
+      triangles: too much for a laptop) */
   private seats!: InstancedMesh
+  private nearSeats!: InstancedMesh
+  private seatAt: { m: Matrix4; mid: Vector3; c: Color }[] = []
   private crowd = {} as Record<View, { m: MeshBasicMaterial; who: InstancedMesh[] }>
   private guests: Guest[] = []
-  private thighs!: InstancedMesh
-  private shins!: InstancedMesh
   /** everything the film's light falls on, everything the house lamps light */
   private filmDir!: DirectionalLight
   private filmPoint!: PointLight
@@ -432,6 +472,10 @@ export class Hall {
   private wallM!: MeshStandardMaterial
   /** the light of the running film: it changes a little with the pictures */
   private film = { on: false, now: 1, to: 1, hue: new Color(0xbcd6ff), hueTo: new Color(0xbcd6ff), timer: 0 }
+  private beam = { uLens: { value: LENS }, uScreen: { value: new Vector3(SCREEN.w / 2, SCREEN.h / 2, SCREEN.y) }, uHue: { value: new Color() }, uPower: { value: 0 }, uTime: { value: 0 } }
+  private beamMesh!: Mesh
+  /** the bright point of the lens */
+  private flare!: Mesh<PlaneGeometry, MeshBasicMaterial>
   /** lights of the house that go down when a film plays: material + its full colour */
   private house: { m: MeshBasicMaterial; c: Color; min: number }[] = []
   private houseNow = 1
@@ -444,7 +488,8 @@ export class Hall {
   private mapNow = 0
   private mapSent = false
   private topLight!: DirectionalLight
-  private chosen = -1
+  /** the ceiling lamps */
+  private ceil!: DirectionalLight
   private anim: { t0: number; ms: number; at: (p: number) => Pose; done?: () => void } | null = null
   private raf = 0
   private live = true
@@ -504,13 +549,13 @@ export class Hall {
     // ----- light: the film from the front, warm lamps from the walls, almost nothing else
     this.sky = new HemisphereLight(0x9a8f9c, 0x1a0d0c, 0.5)
     this.filmDir = new DirectionalLight(0xbcd6ff, 1.7)
-    this.filmDir.position.set(0, 13, -9)
-    this.filmDir.target.position.set(0, 1, 20)
+    this.filmDir.position.set(0, 20, -14)
+    this.filmDir.target.position.set(0, 6, 30)
     this.filmDir.castShadow = true
     this.filmDir.shadow.mapSize.setScalar(this.lite ? 1024 : 2048)
     this.filmDir.shadow.normalBias = 0.04
     this.filmDir.shadow.bias = -0.0006
-    Object.assign(this.filmDir.shadow.camera, { left: -14, right: 14, top: 16, bottom: -16, near: 2, far: 60 })
+    Object.assign(this.filmDir.shadow.camera, { left: -15, right: 15, top: 24, bottom: -14, near: 2, far: 94 })
     this.filmPoint = new PointLight(0xbcd6ff, 170, 0, 1.55)
     this.filmPoint.position.set(0, SCREEN.y, 3.4)
     s.add(this.sky, this.filmDir, this.filmDir.target, this.filmPoint)
@@ -521,10 +566,22 @@ export class Hall {
       this.lamps.push(l)
       s.add(l, l.target)
     }
+    this.ceil = new DirectionalLight(0xffdcb8, 0)
+    this.ceil.position.set(4, 62, 32)
+    this.ceil.target.position.set(0, 6, 41)
+    if (!this.lite) {
+      this.ceil.castShadow = true
+      this.ceil.shadow.mapSize.setScalar(2048)
+      this.ceil.shadow.normalBias = 0.03
+      this.ceil.shadow.bias = -0.0005
+      this.ceil.shadow.radius = 5
+      Object.assign(this.ceil.shadow.camera, { left: -16, right: 16, top: 33, bottom: -33, near: 20, far: 74 })
+    }
+    s.add(this.ceil, this.ceil.target)
     // only for choosing a seat from above
     this.topLight = new DirectionalLight(0xfff0e2, 0)
     this.topLight.position.set(0, 30, 15)
-    this.topLight.target.position.set(0, 0, 19)
+    this.topLight.target.position.set(0, 0, 26)
     s.add(this.topLight, this.topLight.target)
     // what shiny things mirror: a bright screen in front, warm lamps left and right, dark elsewhere
     const world = new Scene()
@@ -561,10 +618,10 @@ export class Hall {
         const y = r * RISE
         trims.push(new BoxGeometry(HALF * 2, 0.03, 0.05).translate(0, y, z0))
         noses.push(new BoxGeometry(AISLE - 0.2, 0.03, 0.035).translate(0, y - 0.035, z0 - 0.02))
-        treads.push(new PlaneGeometry(AISLE + 0.8, 1.5).rotateX(-Math.PI / 2).translate(0, y - RISE + 0.02, z0 - 0.35))
-        // half steps in the aisle, as in a real stand
-        steps.push(new BoxGeometry(AISLE, RISE / 2, 0.55).translate(0, y - RISE * 0.75, z0 - 0.27))
-        noses.push(new BoxGeometry(AISLE - 0.2, 0.025, 0.03).translate(0, y - RISE / 2 - 0.03, z0 - 0.56))
+        treads.push(new PlaneGeometry(AISLE + 0.8, 1.5).rotateX(-Math.PI / 2).translate(0, y - RISE + 0.02, z0 - 1.7))
+        // one more step in the aisle: 17 cm each, as in a real stand
+        steps.push(new BoxGeometry(AISLE, RISE / 2, 0.8).translate(0, y - RISE * 0.75, z0 - 0.4))
+        noses.push(new BoxGeometry(AISLE - 0.2, 0.025, 0.03).translate(0, y - RISE / 2 - 0.03, z0 - 0.82))
       }
     }
     const floor = add(mergeGeometries(steps.map((g) => worldUv(g, 4.2))), carpet)
@@ -573,10 +630,11 @@ export class Hall {
     add(mergeGeometries(noses), light(0xffc58a, 0.4))
     add(mergeGeometries(treads), halo(0xff9a50, 0.2, 0.4))
 
-    // ----- the screen: a hole in the picture (alpha 0) in a black frame, on a low stage, between velvet curtains
-    const hole = new MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: NoBlending })
-    add(new PlaneGeometry(SCREEN.w, SCREEN.h).translate(0, SCREEN.y, 0), hole)
-    add(new PlaneGeometry(HALF * 2, CEIL).translate(0, CEIL / 2, -0.06), new MeshBasicMaterial({ color: 0x030303 }))
+    // ----- the screen: a hole in the picture (alpha 0) in a black frame, on a low stage, from wall to wall
+    // cut last, so that no glow ever lies over the film
+    const hole = new MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: NoBlending, transparent: true })
+    add(new PlaneGeometry(SCREEN.w, SCREEN.h).translate(0, SCREEN.y, 0), hole).renderOrder = 10
+    add(new PlaneGeometry(HALF * 2, WALL).translate(0, WALL / 2, -0.06), new MeshBasicMaterial({ color: 0x030303 }))
     const [sw, sh] = [SCREEN.w / 2, SCREEN.h / 2]
     add(
       mergeGeometries([
@@ -587,21 +645,18 @@ export class Hall {
       ]),
       solid(0x060607, 0.9),
     )
-    add(new BoxGeometry(HALF * 2, 0.62, 2.5).translate(0, 0.31, 1.25), solid(0x120d0d, 0.45))
+    add(new BoxGeometry(HALF * 2, 0.62, 2.5).translate(0, 0.31, 1.25), solid(0x0a0707, 0.92))
     add(new BoxGeometry(HALF * 2, 0.03, 0.04).translate(0, 0.6, 2.52), light(0xffb878, 0.1))
-    const velvet = new MeshStandardMaterial({ color: 0x5f0a13, roughness: 0.92, envMapIntensity: 0.12 })
-    for (const k of [-1, 1]) {
-      const w = HALF - sw - 0.2
-      const g = new PlaneGeometry(w, CEIL - 0.6, 90, 1)
-      const p = g.attributes.position
-      for (let i = 0; i < p.count; i++) p.setZ(i, 0.55 + Math.sin(p.getX(i) * 11.5) * 0.17 + Math.sin(p.getX(i) * 4.3 + 1) * 0.07)
-      g.computeVertexNormals()
-      add(g.translate(k * (sw + 0.25 + w / 2), CEIL / 2 + 0.3, 0), velvet)
-    }
     // light the film throws on the floor in front of it
-    add(new PlaneGeometry(HALF * 2.1, 11).rotateX(-Math.PI / 2).translate(0, 0.03, 5.6), halo(0x5f7fb8, 0.2))
+    add(new PlaneGeometry(HALF * 2.1, 12).rotateX(-Math.PI / 2).translate(0, 0.03, 6), halo(0x5f7fb8, 0.2))
 
-    // ----- walls: photographed panels. Three bays with a lamp on each side; plain panels by the screen
+    /** everything up there climbs with the stand */
+    const slope = <T extends BufferGeometry>(g: T): T => {
+      const p = g.attributes.position
+      for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + climb(p.getZ(i)))
+      return g
+    }
+    // ----- walls: photographed panels. Six bays with a lamp on each side; plain panels by the screen
     const wallM = (this.wallM = new MeshStandardMaterial({ color: 0x3a1a1c, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.95, envMapIntensity: 0.1 }))
     load('/cinematic/wall.webp', (t) => {
       wallM.map = wallM.emissiveMap = t
@@ -611,20 +666,50 @@ export class Hall {
     const bays: BufferGeometry[] = []
     const PLAIN = 1.4
     const BAY0 = 8.4
-    const BAY = (BACK - BAY0) / 3
+    const BAY = (BACK - BAY0) / LIFT.length
     for (const k of [-1, 1]) {
-      const side = (z0: number, w: number, uv: Uv) => bays.push(uvs(new PlaneGeometry(w, CEIL), uv).rotateY((-k * Math.PI) / 2).translate(k * HALF, CEIL / 2, z0 + w / 2))
-      for (let i = 0; i < 6; i++) side(i * PLAIN, PLAIN, i % 2 ? [0.2, 0.002, 0, 1] : [0.002, 0.2, 0, 1])
-      for (let i = 0; i < 3; i++) side(BAY0 + i * BAY, BAY, [0, 1, 0, 1])
+      const side = (z0: number, w: number, [u0, u1]: number[], up: number) => {
+        const g = new PlaneGeometry(w, 1).rotateY((-k * Math.PI) / 2).translate(k * HALF, 0.5, z0 + w / 2)
+        const { position: p, uv } = g.attributes
+        for (let i = 0; i < p.count; i++) {
+          p.setY(i, p.getY(i) * (WALL + climb(p.getZ(i))))
+          uv.setXY(i, mix(u0, u1, uv.getX(i)), (p.getY(i) - up) / PANEL)
+        }
+        bays.push(g)
+      }
+      for (let i = 0; i < 6; i++) side(i * PLAIN, PLAIN, i % 2 ? [0.2, 0.002] : [0.002, 0.2], LIFT[0])
+      LIFT.forEach((up, i) => side(BAY0 + i * BAY, BAY, [0, 1], up))
     }
     const BW = (HALF * 2) / 4
-    for (let i = 0; i < 4; i++) bays.push(uvs(new PlaneGeometry(BW, CEIL), [0, 1, 0, 1]).rotateY(Math.PI).translate(-HALF + BW * (i + 0.5), CEIL / 2, BACK))
+    const EDGE = WALL + climb(BACK)
+    const UP = LIFT[LIFT.length - 1]
+    for (let i = 0; i < 4; i++) bays.push(uvs(new PlaneGeometry(BW, EDGE), [0, 1, -UP / PANEL, (EDGE - UP) / PANEL]).rotateY(Math.PI).translate(-HALF + BW * (i + 0.5), EDGE / 2, BACK))
     add(mergeGeometries(bays), wallM, this.roof)
+    // above them: dark cloth panels, and a warm line of light along the edge
+    const high = CEIL - WALL
+    const upper: BufferGeometry[] = [
+      new PlaneGeometry(HALF * 2, high).translate(0, WALL + high / 2, 0.02),
+      new PlaneGeometry(HALF * 2, high).rotateY(Math.PI).translate(0, WALL + high / 2, BACK - 0.02),
+    ]
+    const ledge: BufferGeometry[] = [new BoxGeometry(HALF * 2, 0.16, 0.3).translate(0, WALL, 0.15), new BoxGeometry(HALF * 2, 0.16, 0.3).translate(0, WALL, BACK - 0.15)]
+    const line: BufferGeometry[] = [new BoxGeometry(HALF * 2 - 0.6, 0.05, 0.04).translate(0, WALL + 0.12, 0.2), new BoxGeometry(HALF * 2 - 0.6, 0.05, 0.04).translate(0, WALL + 0.12, BACK - 0.2)]
+    const shine: BufferGeometry[] = [new PlaneGeometry(HALF * 2, 4).translate(0, WALL + 0.9, 0.05), new PlaneGeometry(HALF * 2, 4).rotateY(Math.PI).translate(0, WALL + 0.9, BACK - 0.05)]
+    for (const k of [-1, 1]) {
+      upper.push(new PlaneGeometry(BACK, high).rotateY((-k * Math.PI) / 2).translate(k * (HALF - 0.02), WALL + high / 2, BACK / 2))
+      ledge.push(new BoxGeometry(0.3, 0.16, BACK).translate(k * (HALF - 0.15), WALL, BACK / 2))
+      line.push(new BoxGeometry(0.04, 0.05, BACK - 3).translate(k * (HALF - 0.2), WALL + 0.12, BACK / 2 + 1.2))
+      shine.push(new PlaneGeometry(BACK, 4).rotateY((-k * Math.PI) / 2).translate(k * (HALF - 0.05), WALL + 0.9, BACK / 2 + 1))
+    }
+    const upperM = new MeshStandardMaterial({ map: boardTexture(), color: 0x6b2529, roughness: 1, envMapIntensity: 0.15 })
+    add(slope(mergeGeometries(upper.map((g) => worldUv(g, 4.8)))), upperM, this.roof)
+    add(slope(mergeGeometries(ledge)), solid(0x120b0b, 0.6), this.roof)
+    add(slope(mergeGeometries(line)), light(0xffc48a, 0.02), this.roof)
+    add(slope(mergeGeometries(shine)), halo(0xff8a45, 0.3, 0), this.roof)
 
     // the name on both walls, right along the rows
     const signM = new MeshBasicMaterial({ map: signTexture('DREAM TEAM'), transparent: true, depthWrite: false, toneMapped: false })
     this.house.push({ m: signM, c: new Color(0xffffff), min: 0.03 })
-    for (const k of [-1, 1]) add(new PlaneGeometry(18.5, 3.8).rotateY((-k * Math.PI) / 2).translate(k * (HALF - 0.1), 7.2, 13.4), signM, this.roof)
+    for (const k of [-1, 1]) add(new PlaneGeometry(26, 5.33).rotateY((-k * Math.PI) / 2).translate(k * (HALF - 0.1), 12.4, 22), signM, this.roof)
 
     // doors and exit signs under the name
     const doorM = new MeshStandardMaterial({ map: doorTexture(), roughness: 0.6 })
@@ -656,11 +741,11 @@ export class Hall {
     // ----- speakers: on the walls between the lamps, two at the back (none by the stage: founder)
     const places: [number, number, number][] = []
     for (const k of [-1, 1]) {
-      for (let i = 0; i < 3; i++) places.push([k * (HALF - 0.62), 10.7, BAY0 + i * BAY])
-      places.push([k * (HALF - 0.62), 10.7, BACK - 1.1])
-      places.push([k * BW, 10, BACK - 0.62])
+      for (let i = 0; i < LIFT.length; i++) places.push([k * (HALF - 0.62), WALL - 2.2 + climb(BAY0 + i * BAY), BAY0 + i * BAY])
+      places.push([k * (HALF - 0.62), EDGE - 2.4, BACK - 1.1])
+      places.push([k * BW, EDGE - 2.4, BACK - 0.62])
     }
-    const bodyM = new MeshStandardMaterial({ color: 0x1b1b1e, roughness: 0.5 })
+    const bodyM = new MeshStandardMaterial({ color: 0x141416, roughness: 0.9, envMapIntensity: 0.3 })
     const frontM = new MeshStandardMaterial({ map: grilleTexture(), roughness: 0.55 })
     const bodies = new InstancedMesh(mergeGeometries([box(1, 1.5, 0.66, 0.07), new BoxGeometry(0.16, 0.5, 0.6).translate(0, 0.1, -0.5)].map((g) => (g.index ? g.toNonIndexed() : g))), bodyM, places.length)
     const fronts = new InstancedMesh(new PlaneGeometry(0.9, 1.38).translate(0, 0, 0.336), frontM, places.length)
@@ -668,10 +753,10 @@ export class Hall {
     const m = new Matrix4()
     places.forEach(([x, y, z], i) => {
       const from = new Vector3(x, y, z)
-      m.lookAt(new Vector3(0, 2.4, Math.min(z + 0.6, BACK - 6)), from, new Vector3(0, 1, 0)).setPosition(from)
+      m.lookAt(new Vector3(0, Math.max(4, y - 10), Math.min(z + 0.6, BACK - 6)), from, new Vector3(0, 1, 0)).setPosition(from)
       bodies.setMatrixAt(i, m)
       fronts.setMatrixAt(i, m)
-      const back = Math.abs(x) < 9
+      const back = Math.abs(x) < 10
       const g = new PlaneGeometry(2.6, 3.4).rotateY(back ? Math.PI : (-Math.sign(x) * Math.PI) / 2)
       add(back ? g.translate(x, y - 0.3, BACK - 0.03) : g.translate(Math.sign(x) * (HALF - 0.03), y - 0.3, z), shade, this.roof)
     })
@@ -680,8 +765,8 @@ export class Hall {
     // ----- ceiling: dark boards, cross beams, a warm cove along both sides, down lights, AC vents
     s.add(this.roof)
     const boards = boardTexture()
-    const boardM = new MeshStandardMaterial({ map: boards, roughness: 0.95, envMapIntensity: 0.2 })
-    add(worldUv(new PlaneGeometry(HALF * 2, BACK + 2).rotateX(Math.PI / 2).translate(0, CEIL, BACK / 2 - 1), 2.7), boardM, this.roof)
+    const boardM = new MeshStandardMaterial({ map: boards, color: 0x77706f, roughness: 1, envMapIntensity: 0.1 })
+    add(slope(worldUv(new PlaneGeometry(HALF * 2, BACK).rotateX(Math.PI / 2).translate(0, CEIL, BACK / 2), 2.7)), boardM, this.roof)
     const drop: BufferGeometry[] = []
     const cove: BufferGeometry[] = []
     const wash: BufferGeometry[] = []
@@ -690,65 +775,81 @@ export class Hall {
       const x = k * (HALF - SIDE_W / 2)
       drop.push(new BoxGeometry(SIDE_W, 0.7, BACK).translate(x, CEIL - 0.35, BACK / 2))
       cove.push(new BoxGeometry(0.05, 0.05, BACK - 1.6).translate(k * (HALF - SIDE_W - 0.03), CEIL - 0.62, BACK / 2 + 0.6))
-      wash.push(new PlaneGeometry(4.2, BACK + 3).rotateX(Math.PI / 2).translate(k * (HALF - SIDE_W - 0.5), CEIL - 0.02, BACK / 2))
+      wash.push(new PlaneGeometry(4.2, BACK).rotateX(Math.PI / 2).translate(k * (HALF - SIDE_W - 0.5), CEIL - 0.02, BACK / 2))
     }
-    const BEAMS = [5.2, 11.6, 18, 24.4]
+    const BEAMS = Array.from({ length: 7 }, (_, i) => 5.4 + i * 8.4)
     for (const z of BEAMS) drop.push(new BoxGeometry((HALF - SIDE_W) * 2, 0.42, 0.7).translate(0, CEIL - 0.21, z))
-    add(mergeGeometries(drop.map((g) => worldUv(g, 2.7))), boardM, this.roof)
-    add(mergeGeometries(cove), light(0xffc48a, 0), this.roof)
-    add(mergeGeometries(wash), halo(0xff9d55, 0.42, 0), this.roof)
+    add(slope(mergeGeometries(drop.map((g) => worldUv(g, 2.7)))), boardM, this.roof)
+    add(slope(mergeGeometries(cove)), light(0xffc48a, 0), this.roof)
+    add(slope(mergeGeometries(wash)), halo(0xff9d55, 0.42, 0), this.roof)
     const discs: BufferGeometry[] = []
     const rims: BufferGeometry[] = []
     const pools: BufferGeometry[] = []
     const vents: BufferGeometry[] = []
-    for (const z of [2.6, 8.4, 14.8, 21.2, 28]) {
-      for (const x of [-7.6, -2.6, 2.6, 7.6]) {
-        discs.push(new CircleGeometry(0.15, 18).rotateX(Math.PI / 2).translate(x, CEIL - 0.03, z))
-        rims.push(new CircleGeometry(0.23, 18).rotateX(Math.PI / 2).translate(x, CEIL - 0.02, z))
-        pools.push(new PlaneGeometry(2.6, 2.6).rotateX(Math.PI / 2).translate(x, CEIL - 0.015, z))
+    for (const z of [2.2, ...BEAMS.map((b) => b + 4.2)].filter((z) => z < BACK - 1)) {
+      for (const x of [-10.2, -6.1, -2.05, 2.05, 6.1, 10.2]) {
+        for (const dz of [-1.7, 1.7]) {
+          const lz = z + dz
+          discs.push(new CircleGeometry(0.16, 18).rotateX(Math.PI / 2).translate(x, CEIL - 0.03, lz))
+          rims.push(new CircleGeometry(0.26, 18).rotateX(Math.PI / 2).translate(x, CEIL - 0.02, lz))
+          pools.push(new PlaneGeometry(3, 3).rotateX(Math.PI / 2).translate(x, CEIL - 0.015, lz))
+        }
       }
-      if (z > 5) for (const x of [-5.1, 5.1]) vents.push(new PlaneGeometry(1.35, 1.35).rotateX(Math.PI / 2).translate(x, CEIL - 0.03, z))
+      if (z > 5) for (const x of [-4.1, 4.1]) vents.push(new PlaneGeometry(1.5, 1.5).rotateX(Math.PI / 2).translate(x, CEIL - 0.03, z))
     }
-    add(mergeGeometries(rims), solid(0x0a0a0b), this.roof)
-    add(mergeGeometries(discs), light(0xfff0dc, 0.02), this.roof)
-    add(mergeGeometries(pools), halo(0xffb070, 0.34, 0), this.roof)
-    add(mergeGeometries(vents), new MeshStandardMaterial({ map: ventTexture(), roughness: 0.6 }), this.roof)
+    add(slope(mergeGeometries(rims)), solid(0x0a0a0b), this.roof)
+    add(slope(mergeGeometries(discs)), light(0xfff0dc, 0.02), this.roof)
+    add(slope(mergeGeometries(pools)), halo(0xffcf9e, 0.4, 0), this.roof)
+    add(slope(mergeGeometries(vents)), new MeshStandardMaterial({ map: ventTexture(), color: 0x4c4848, roughness: 0.8, envMapIntensity: 0.2 }), this.roof)
 
     // projection windows in the back wall
-    const booth = light(0xcfe0ff, 0.9)
     for (const wx of [-1.7, 0, 1.7]) {
-      add(new PlaneGeometry(wx ? 0.8 : 1.3, 0.62).rotateY(Math.PI).translate(wx, 9.4, BACK - 0.05), booth, this.roof)
-      add(new PlaneGeometry(3, 2.2).rotateY(Math.PI).translate(wx, 9.4, BACK - 0.08), halo(0x9fc0ff, 0.35), this.roof)
+      add(new PlaneGeometry((wx ? 0.8 : 1.3) + 0.16, 0.78).rotateY(Math.PI).translate(wx, LENS.y, BACK - 0.04), solid(0x0b0a0a, 0.6), this.roof)
+      add(new PlaneGeometry(wx ? 0.8 : 1.3, 0.62).rotateY(Math.PI).translate(wx, LENS.y, BACK - 0.05), light(wx ? 0x4d4a48 : 0x77787c, wx ? 0.12 : 0.4), this.roof)
     }
+    // the projector's light, only while a film plays
+    const [bx, b0, b1] = [SCREEN.w / 2, SCREEN.y - SCREEN.h / 2, SCREEN.y + SCREEN.h / 2]
+    const cone = new BufferGeometry()
+    cone.setAttribute('position', new Float32BufferAttribute([...LENS.toArray(), -bx, b0, 0.1, bx, b0, 0.1, bx, b1, 0.1, -bx, b1, 0.1], 3))
+    cone.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1, 1, 4, 3, 1, 3, 2])
+    this.beamMesh = new Mesh(
+      cone,
+      new ShaderMaterial({ uniforms: this.beam, vertexShader: BEAM_VERTEX, fragmentShader: BEAM_FRAGMENT, defines: { STEPS: this.lite ? 14 : 28 }, side: BackSide, transparent: true, depthWrite: false, blending: AdditiveBlending }),
+    )
+    this.flare = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: flareTexture(), transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false }))
+    this.beamMesh.frustumCulled = false
+    s.add(this.beamMesh, this.flare)
 
     // ----- the seats
     const n = ROWS * COLS
-    const weave = clothTexture()
-    const cloth = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.28, map: weave, bumpMap: weave, bumpScale: 0.8 })
-    this.seats = new InstancedMesh(seatGeometry(!this.lite), cloth, n)
-    this.seats.castShadow = this.seats.receiveShadow = true
-    // our mark in gold thread, on the front of every head rest and small on its back
-    const badge = new MeshStandardMaterial({ transparent: true, opacity: 0, color: 0xf0b13c, emissive: 0x5c3a08, roughness: 0.6, depthWrite: false })
-    const badges = new InstancedMesh(
-      mergeGeometries([new PlaneGeometry(0.42, 0.14).rotateY(Math.PI).rotateX(0.17).translate(0, 1.53, 0.325), new PlaneGeometry(0.33, 0.11).rotateX(0.17).translate(0, 1.5, 0.675)]),
-      badge,
-      n,
-    )
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        m.makeTranslation(seatX(c), r * RISE, rowZ(r))
-        this.seats.setMatrixAt(r * COLS + c, m)
-        this.paintSeat(r * COLS + c, false)
-        badges.setMatrixAt(r * COLS + c, m)
-      }
-    }
-    this.seats.computeBoundingSphere()
-    s.add(this.seats, badges)
-    load('/brand/mark-on-dark.png', (t) => {
-      badge.map = t
-      badge.opacity = 1
-      badge.needsUpdate = true
+    const velvet = this.lite
+      ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.88, envMapIntensity: 0.25 })
+      : new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.86, envMapIntensity: 0.25, sheen: 1, sheenRoughness: 0.42, sheenColor: new Color(0x8a2a2c) })
+    velvet.color.setScalar(0)
+    load(this.lite ? SEAT_FILE.small : SEAT_FILE.fine, (t) => {
+      velvet.map = velvet.bumpMap = t
+      velvet.bumpScale = 1.6
+      velvet.color.setScalar(1)
+      velvet.needsUpdate = true
     })
+    this.seats = new InstancedMesh(seatGeometry(false), velvet, n)
+    this.nearSeats = new InstancedMesh(this.lite ? this.seats.geometry : seatGeometry(true), velvet, n)
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / COLS)
+      const mid = new Vector3(seatX(i % COLS), r * RISE, rowZ(r))
+      // seats are never all the same: worn a little, brushed a little
+      this.seatAt.push({ m: new Matrix4().makeTranslation(mid.x, mid.y, mid.z), mid: mid.clone().setY(mid.y + 1.2), c: new Color().setScalar((1 - r * 0.008) * (0.9 + ((i * 37) % 11) / 55)) })
+      // the first picture draws the shadows: every seat has to be there
+      this.seats.setMatrixAt(i, this.seatAt[i].m)
+      this.seats.setColorAt(i, this.seatAt[i].c)
+    }
+    this.nearSeats.setColorAt(0, new Color())
+    this.nearSeats.count = 0
+    for (const im of [this.seats, this.nearSeats]) {
+      im.castShadow = im.receiveShadow = true
+      im.frustumCulled = false
+      s.add(im)
+    }
 
     // ----- the audience
     for (const view of VIEW_NAMES) {
@@ -771,14 +872,6 @@ export class Hall {
         mat.needsUpdate = true
       })
     }
-    const trousers = new MeshStandardMaterial({ roughness: 1, envMapIntensity: 0 })
-    this.thighs = new InstancedMesh(thighGeometry(), trousers, GUESTS.length)
-    this.shins = new InstancedMesh(shinGeometry(), trousers, GUESTS.length)
-    for (const im of [this.thighs, this.shins]) {
-      im.setColorAt(0, new Color())
-      im.frustumCulled = false
-      s.add(im)
-    }
     this.seatCrowd(this.poseFor('hall').pos)
   }
 
@@ -788,13 +881,33 @@ export class Hall {
       const r = Math.floor(i / COLS)
       const c = i % COLS
       if (mine && r === mine.row && Math.abs(c - mine.col) < 3) return false
-      const z = rowZ(r) + 0.12
+      const z = rowZ(r) + 0.06
       if (z > eye.z - 0.4) return true
       // follow the line from the eye over the head to the screen
       const k = eye.z / (eye.z - z)
       const y = eye.y + (r * RISE + HEAD * size - eye.y) * k
       const x = eye.x + (seatX(c) - eye.x) * k
       return y < SCREEN.y - SCREEN.h / 2 + 0.1 || Math.abs(x) > SCREEN.w / 2 + 1.2
+    })
+  }
+  /** draw only the seats in the picture, and finely only the ones near you */
+  private placeSeats() {
+    const cam = this.camera
+    const view = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+    const ball = new Sphere(undefined, 1.7)
+    const count = [0, 0]
+    for (const { m, mid, c } of this.seatAt) {
+      ball.center.copy(mid)
+      if (!view.intersectsSphere(ball)) continue
+      const near = !this.lite && mid.distanceToSquared(cam.position) < 130 ? 1 : 0
+      const im = near ? this.nearSeats : this.seats
+      im.setMatrixAt(count[near], m)
+      im.setColorAt(count[near]++, c)
+    }
+    ;[this.seats, this.nearSeats].forEach((im, k) => {
+      im.count = count[k]
+      im.instanceMatrix.needsUpdate = true
+      if (im.instanceColor) im.instanceColor.needsUpdate = true
     })
   }
   /** put every person's picture in his seat, turned to the camera, seen from the right side */
@@ -805,16 +918,13 @@ export class Hall {
     const Y = new Vector3(0, 1, 0)
     const at = new Vector3()
     const by = new Vector3()
-    const c = new Color()
     const count = Object.fromEntries(VIEW_NAMES.map((v) => [v, Array(8).fill(0)])) as Record<View, number[]>
-    let thighs = 0
-    let shins = 0
     // from high above they would be flat cards: the seat map shows the empty hall
-    if (cam.y < 10.5)
+    if (cam.y < 24)
       for (const { i, who, size } of this.guests) {
         const r = Math.floor(i / COLS)
         const x = seatX(i % COLS)
-        at.set(x, r * RISE, rowZ(r) + 0.1)
+        at.set(x, r * RISE, rowZ(r) + 0.06)
         const turn = Math.atan2(cam.x - at.x, cam.z - at.z)
         // 0 = the camera is right behind him, 180 = in front of him
         const deg = (Math.abs(turn) * 180) / Math.PI
@@ -822,27 +932,20 @@ export class Hall {
         q.setFromAxisAngle(Y, turn)
         by.set(turn > 0 ? -size : size, size, size)
         const im = this.crowd[view].who[who]
+        const { near } = VIEWS[view]
+        if (near) {
+          const k = Math.max(0.3, 1 - near / cam.distanceTo(at))
+          at.sub(cam).multiplyScalar(k).add(cam)
+          by.multiplyScalar(k)
+        }
         im.setMatrixAt(count[view][who]++, m.compose(at, q, by))
         m.makeTranslation(x, r * RISE, rowZ(r))
-        c.setHex(TROUSERS[who])
-        this.shins.setMatrixAt(shins, m)
-        this.shins.setColorAt(shins++, c)
-        if (VIEWS[view].waist) {
-          this.thighs.setMatrixAt(thighs, m)
-          this.thighs.setColorAt(thighs++, c)
-        }
       }
     for (const v of VIEW_NAMES)
       this.crowd[v].who.forEach((im, who) => {
         im.count = count[v][who]
         im.instanceMatrix.needsUpdate = true
       })
-    this.thighs.count = thighs
-    this.shins.count = shins
-    for (const im of [this.thighs, this.shins]) {
-      im.instanceMatrix.needsUpdate = true
-      if (im.instanceColor) im.instanceColor.needsUpdate = true
-    }
   }
 
   // ---------- camera ----------
@@ -863,21 +966,30 @@ export class Hall {
     return { pos, yaw, pitch, fov: clamp((2 * Math.atan(tan) * 180) / Math.PI, 14, max), up }
   }
 
+  /** free strips above and below the seats of the map: the heading stands above them on phones, beside them elsewhere */
+  private mapRoom() {
+    if (this.H < LOW) return [6, 50]
+    // the heading stands beside the seats where there is room for it, else above them
+    const half = Math.min(((this.H - 142) / 59) * 2, 38) * 15.3
+    return this.W / 2 - half >= 170 ? [84, 58] : [this.W > 600 ? 168 : 150, 78]
+  }
+
   private poseFor(spot: 'hall' | 'map' | Seat): Pose {
     const tall = this.W / this.H < 0.85
-    if (spot === 'hall') return this.fit(new Vector3(0, tall ? 7.6 : 7.3, 26.4), tall ? 0.96 : 0.6, 0.6, 84, tall ? 0.07 : 0.07)
+    if (spot === 'hall') return this.fit(new Vector3(0, 18.4, 63), tall ? 0.97 : 0.7, 0.58, 84, tall ? 0.075 : 0.11)
     if (spot === 'map') {
-      // straight down on the rows, after half a turn: the back row (A) at the top, the screen at the bottom.
-      // px = CSS pixels per metre, as big as the free room between the heading and the bottom allows
-      const y = 40
-      const [top, bottom] = this.H < LOW ? [16, 48] : [166, 96]
-      const px = Math.min((this.W - 26) / 18.8, (this.H - top - bottom) / 18.4, 38)
+      // straight down on the rows, after half a turn: the back row (A) at the top, the screen at the bottom, from far above
+      // so that the high back rows are not drawn bigger. px = CSS pixels per metre along the rows and across them
+      const y = 240
+      const [top, bottom] = this.mapRoom()
+      const py = Math.min((this.W - 12) / 30.6, (this.H - top - bottom) / 59, 38)
+      const px = Math.min((this.W - 12) / 30.6, py * 2, 38)
       const mid = Z0 + ((ROWS - 1) * PITCH_Z) / 2
-      const z = mid - (this.H / 2 - (top + this.H - bottom) / 2) / px
-      const tan = this.H / 2 / px / (y - 2.4)
-      return { pos: new Vector3(0, y, z), yaw: Math.PI, pitch: -Math.PI / 2, fov: (2 * Math.atan(tan) * 180) / Math.PI, up: 0 }
+      const z = mid - (this.H / 2 - (top + this.H - bottom) / 2) / py
+      const tan = this.H / 2 / py / (y - 8)
+      return { pos: new Vector3(0, y, z), yaw: Math.PI, pitch: -Math.PI / 2, fov: (2 * Math.atan(tan) * 180) / Math.PI, up: 0, wide: px / py }
     }
-    const eye = new Vector3(seatX(spot.col), spot.row * RISE + EYE, rowZ(spot.row) - 0.15)
+    const eye = new Vector3(seatX(spot.col), spot.row * RISE + EYE, rowZ(spot.row) - 0.1)
     // The same lens in every seat, like an eye: only the distance and the place change what you see. From the back row the
     // screen is about half the picture with the ceiling, the rows and the people around it (founder 26 Dec, and the photos
     // people take in the last row of AAA, AMB or Mythri); by the screen it is as big as the room allows. Pressing Play
@@ -885,7 +997,8 @@ export class Hall {
     const lay = layoutOf(this.W, this.H)
     const wide = this.W / this.H
     const [fx, fy] = lay === 'tall' ? [1, 0.7] : lay === 'under' ? [1, (this.H - UNDER) / this.H] : [1 - (2 * SIDE_ROOM) / this.W, (this.H - 8) / this.H]
-    const p = this.fit(eye, fx, fy, 114, 0)
+    // a phone held upright is narrow: from the first rows it needs a very wide lens to keep the whole film in the picture
+    const p = this.fit(eye, fx, fy, lay === 'tall' ? 142 : 114, 0)
     const need = Math.tan((p.fov * Math.PI) / 360)
     const tan = Math.max(need, (lay === 'tall' ? EYE_LENS.tall : EYE_LENS.wide) / wide)
     // spare: 0 = the film fills the room, towards 1 = small and far
@@ -899,14 +1012,16 @@ export class Hall {
   }
 
   private move(to: () => Pose, ms: number, lift = 0, done?: () => void) {
-    const from: Pose = { pos: this.pose.pos.clone(), yaw: this.pose.yaw + this.look.yaw, pitch: this.pose.pitch + this.look.pitch, fov: this.pose.fov, up: this.pose.up }
+    const from: Pose = { pos: this.pose.pos.clone(), yaw: this.pose.yaw + this.look.yaw, pitch: this.pose.pitch + this.look.pitch, fov: this.pose.fov, up: this.pose.up, wide: this.pose.wide }
+    // after looking round, turn back the short way
+    from.yaw = to().yaw + around(from.yaw - to().yaw)
     this.look = { yaw: 0, pitch: 0 }
     const run = (p: number): Pose => {
       const b = to()
       const e = ease(p)
       const pos = from.pos.clone().lerp(b.pos, e)
       pos.y += Math.sin(Math.PI * e) * lift
-      return { pos, yaw: mix(from.yaw, b.yaw, e), pitch: mix(from.pitch, b.pitch, e), fov: mix(from.fov, b.fov, e), up: mix(from.up, b.up, e) }
+      return { pos, yaw: mix(from.yaw, b.yaw, e), pitch: mix(from.pitch, b.pitch, e), fov: mix(from.fov, b.fov, e), up: mix(from.up, b.up, e), wide: mix(from.wide ?? 1, b.wide ?? 1, e) }
     }
     this.start(run, this.reduce ? 0 : ms, done)
   }
@@ -921,14 +1036,14 @@ export class Hall {
     this.spot = 'hall'
     this.look = { yaw: 0, pitch: 0 }
     const end = this.poseFor('hall')
-    const path = new CatmullRomCurve3([new Vector3(2.6, 4.9, 4.6), new Vector3(1.7, 5.3, 8), new Vector3(1.2, 6.6, 16.5), end.pos.clone()])
+    const path = new CatmullRomCurve3([new Vector3(2.6, 6.4, 4.6), new Vector3(1.7, 7.2, 11), new Vector3(1.1, 9.8, 25), new Vector3(0.5, 14, 44), end.pos.clone()])
     const wide = this.W / this.H < 0.85 ? 74 : 56
     this.start(
       (p) => {
         const e = ease(p)
         return { pos: path.getPoint(e), yaw: mix(Math.PI * 1.13, end.yaw, easeOut(p) * 0.35 + e * 0.65), pitch: mix(-0.1, end.pitch, e), fov: mix(wide, this.poseFor('hall').fov, ease(clamp(p * 1.3 - 0.3, 0, 1))), up: end.up }
       },
-      this.reduce ? 0 : 5200,
+      this.reduce ? 0 : 6200,
       done,
     )
   }
@@ -936,7 +1051,7 @@ export class Hall {
   toHall(done?: () => void) {
     this.spot = 'hall'
     this.seatCrowd(this.poseFor('hall').pos)
-    this.move(() => this.poseFor('hall'), 1500, 0, done)
+    this.move(() => this.poseFor('hall'), 1500, 1.4, done)
   }
   toMap() {
     this.spot = 'map'
@@ -947,16 +1062,7 @@ export class Hall {
     const fromSeat = typeof this.spot === 'object'
     this.spot = s
     this.seatCrowd(this.poseFor(s).pos, s)
-    this.paintSeat(this.chosen, false)
-    this.paintSeat((this.chosen = s.row * COLS + s.col), true)
     this.move(() => this.poseFor(s), 1700, fromSeat ? 1.6 : 0, done)
-  }
-  private paintSeat(i: number, on: boolean) {
-    if (i < 0) return
-    const c = new Color()
-    // the screen's light reaches the back rows less; the chosen seat glows
-    this.seats.setColorAt(i, c.setScalar(on ? 1.9 : 1 - Math.floor(i / COLS) * 0.035))
-    if (this.seats.instanceColor) this.seats.instanceColor.needsUpdate = true
   }
   /** jump to the end of the running camera move */
   skip() {
@@ -971,7 +1077,8 @@ export class Hall {
   turn(dx: number, dy: number) {
     if (this.anim || this.spot === 'map') return
     const k = ((this.pose.fov * Math.PI) / 180 / this.H) * 1.15
-    this.look.yaw = clamp(this.look.yaw + dx * k, -2.9, 2.9)
+    // all the way round, as often as you like (founder 27 Dec)
+    this.look.yaw = around(this.look.yaw + dx * k)
     this.look.pitch = clamp(this.look.pitch + dy * k, -0.75, 0.6)
     this.invalidate()
   }
@@ -987,7 +1094,7 @@ export class Hall {
   private spots(): SeatSpots {
     const at = Array.from({ length: ROWS * COLS }, (_, i) => {
       const r = Math.floor(i / COLS)
-      const v = new Vector3(seatX(i % COLS), r * RISE + 0.6, rowZ(r)).project(this.camera)
+      const v = new Vector3(seatX(i % COLS), r * RISE + 1.2, rowZ(r)).project(this.camera)
       return { x: ((v.x + 1) / 2) * this.W, y: ((1 - v.y) / 2) * this.H }
     })
     return { at, w: Math.abs(at[1].x - at[0].x), h: Math.abs(at[COLS].y - at[0].y) }
@@ -997,8 +1104,17 @@ export class Hall {
   pick(px: number, py: number): Seat | null {
     const ray = new Raycaster()
     ray.setFromCamera(new Vector2((px / this.W) * 2 - 1, 1 - (py / this.H) * 2), this.camera)
-    const hit = ray.intersectObject(this.seats)[0]
-    return hit?.instanceId === undefined ? null : { row: Math.floor(hit.instanceId / COLS), col: hit.instanceId % COLS }
+    const at = new Vector3()
+    const [hit] = [this.seats, this.nearSeats].flatMap((im) => {
+      im.computeBoundingSphere()
+      return ray.intersectObject(im)
+    }).sort((a, b) => a.distance - b.distance)
+    if (hit?.instanceId === undefined) return null
+    const m = new Matrix4()
+    ;(hit.object as InstancedMesh).getMatrixAt(hit.instanceId, m)
+    at.setFromMatrixPosition(m)
+    const i = this.seatAt.findIndex(({ mid }) => Math.abs(mid.x - at.x) < 0.1 && Math.abs(mid.z - at.z) < 0.1)
+    return i < 0 ? null : { row: Math.floor(i / COLS), col: i % COLS }
   }
 
   // ---------- light ----------
@@ -1093,18 +1209,21 @@ export class Hall {
     const house = Math.max(this.houseNow, this.mapNow)
     this.topLight.intensity = this.mapNow * 2.4
     // lights out: only what the film itself throws into the hall
-    this.filmDir.intensity = mix(0.8, 1.7, house) * f.now
-    this.filmPoint.intensity = mix(60, 170, house) * f.now
+    this.filmDir.intensity = mix(0.75, 0.9, house) * f.now
+    this.filmPoint.intensity = mix(75, 80, house) * f.now
     this.filmDir.color.copy(f.hue)
     this.filmPoint.color.copy(f.hue)
-    this.sky.intensity = mix(0.1, 0.95, house)
-    for (const l of this.lamps) l.intensity = 1.5 * house
+    this.sky.intensity = mix(0.1, 0.6, house)
+    for (const l of this.lamps) l.intensity = 0.75 * house
+    this.ceil.intensity = 2.7 * this.houseNow * (1 - this.mapNow)
     this.scene.environmentIntensity = mix(0.22, 0.6, house)
     this.wallM.emissiveIntensity = house
     // backs stay dark while the film runs, faces get its light
     for (const v of VIEW_NAMES)
       if (v.startsWith('back')) this.crowd[v].m.color.setScalar(mix(0.42, 0.95, house))
       else this.crowd[v].m.color.setRGB(0.66, 0.68, 0.76).multiplyScalar(mix(0.62 * f.now, 1.15, house))
+    // the lamps painted on the wall photos go out too
+    if (this.wallM.map) this.wallM.color.setScalar(mix(0.2, 1, house))
     for (const l of this.house) l.m.color.copy(l.c).multiplyScalar(mix(l.min, 1, this.houseNow))
 
     const cam = this.camera
@@ -1114,8 +1233,26 @@ export class Hall {
     cam.fov = fov
     cam.aspect = this.W / this.H
     cam.setViewOffset(this.W, this.H, 0, this.H * this.pose.up, this.W, this.H)
+    if (this.pose.wide && this.pose.wide !== 1) {
+      cam.projectionMatrix.elements[0] *= this.pose.wide
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+    }
     cam.updateMatrixWorld()
-    this.roof.visible = pos.y < CEIL - 0.2
+    this.roof.visible = pos.y < CEIL + climb(pos.z) - 0.2
+    // the projector: the darker the hall, the more you see of its light
+    const dark = this.roof.visible ? (1 - house) ** 2 * f.now : 0
+    this.beamMesh.visible = this.flare.visible = dark > 0.01
+    if (dark > 0.01) {
+      this.beam.uPower.value = BEAM_POWER * dark
+      this.beam.uHue.value.copy(f.hue)
+      if (!this.reduce) this.beam.uTime.value = (now / 1000) % 3600
+      const to = pos.clone().sub(LENS).normalize()
+      this.flare.position.copy(LENS).addScaledVector(to, 1.2)
+      this.flare.quaternion.copy(cam.quaternion)
+      this.flare.scale.setScalar(5 + 5 * Math.max(0, -to.z) ** 2)
+      this.flare.material.color.copy(f.hue).lerp(new Color(0xffffff), 0.5).multiplyScalar(Math.min(1.2, dark * 1.1))
+    }
+    if (!this.renderer.shadowMap.needsUpdate) this.placeSeats()
     this.faceCrowd()
     this.dirty = false
     this.renderer.render(this.scene, cam)
@@ -1143,6 +1280,7 @@ export class Hall {
     })
     this.scene.environment?.dispose()
     this.filmDir.dispose()
+    this.ceil.dispose()
     // no loseContext(): StrictMode mounts twice on the same canvas
     this.renderer.dispose()
   }

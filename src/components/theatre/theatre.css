@@ -59,7 +59,7 @@ html:not(.ci-full) .ci-ui::before { content: ''; position: absolute; inset: 0 0 
 .ci-bar {
   position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px;
   padding: 90px clamp(20px, 3.4vw, 52px) calc(28px + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, transparent, rgb(2 3 8 / 0.66) 80%);
+  background: linear-gradient(180deg, transparent, rgb(2 3 8 / 0.5) 85%);
   animation: ci-in 0.6s backwards; transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
 }
 /* phones: a tap puts everything away, only the hall and the film stay (like a reel) */
@@ -68,6 +68,8 @@ html:not(.ci-full) .ci-ui::before { content: ''; position: absolute; inset: 0 0 
 .ci-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ci-info span { font-size: 14px; font-weight: 600; color: #a9c8ff; }
 .ci-info small { font-size: 14px; color: rgb(255 255 255 / 0.72); }
+/* the seats run on behind the words */
+.ci-info > * { text-shadow: 0 1px 10px rgb(0 0 0 / 0.95), 0 0 3px rgb(0 0 0 / 0.8); }
 .ci-info b { font-family: 'Outfit', sans-serif; font-size: clamp(22px, 2vw, 30px); font-weight: 600; line-height: 1.15; }
 .ci-acts { display: flex; gap: 10px; }
 /* seated, wide screens: nothing over the film. The buttons stand in the right margin, or in a strip under the film */
@@ -124,11 +126,16 @@ html:not(.ci-full) .ci-ui::before { content: ''; position: absolute; inset: 0 0 
 .ci-arc svg { display: block; width: 100%; height: 18px; overflow: visible; filter: drop-shadow(0 -4px 8px rgb(47 134 255 / 0.9)); }
 .ci-arc path { fill: none; stroke: #d5e6ff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .ci-arc span { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; color: #cfe2ff; }
-/* a phone held sideways: the heading goes to the left of the seats */
-@media (max-height: 499px) {
-  .ci-map header { left: 16px; right: 16px; top: 16px; width: auto; transform: none; }
-  .ci-map header > div { max-width: 190px; }
-}
+/* nineteen rows need the whole height: where there is room (--gap) the heading stands beside the seats */
+.ci-map.is-side header { --pad: 32px; left: var(--pad); right: var(--pad); top: 96px; width: auto; transform: none; }
+.ci-map.is-side header > div { max-width: min(280px, calc(var(--gap) - var(--pad) - 14px)); }
+.ci-map.is-side h2 { font-size: clamp(20px, calc(var(--gap) * 0.125), 34px); }
+@media (max-width: 420px) { .ci-map header { top: 78px; } .ci-map header p { font-size: 13.5px; } }
+/* many small seats: small numbers */
+.ci-map .is-small .ci-seat { border-radius: 5px; font-size: 9.5px; letter-spacing: -0.3px; }
+.ci-map .is-small .ci-letter { font-size: 12px; }
+/* a phone held sideways */
+@media (max-height: 499px) { .ci-map.is-side header { --pad: 16px; top: 16px; } .ci-map.is-side h2 { font-size: 21px; } .ci-map.is-side header p { font-size: 13.5px; } }
 /* seated: the site's bar steps aside for the film */
 html.ci-full header.sticky:not(:focus-within) { transform: translateY(-110%); }
 html.ci-full [data-float] { display: none; }

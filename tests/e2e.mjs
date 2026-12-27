@@ -405,7 +405,7 @@ async function run(engineName, engine) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'no sideways scroll')
     await page.getByTestId('theatre-choose').click()
     await phase('map-open')
-    assert.equal(await page.locator('.ci-seat').count(), 96)
+    assert.equal(await page.locator('.ci-seat').count(), 342) // rows A to S, 18 seats
     await page.getByTestId('seat-D8').click()
     await phase('seat')
     assert.match(await page.locator('.ci-info').textContent(), /Row D . Seat 8/)

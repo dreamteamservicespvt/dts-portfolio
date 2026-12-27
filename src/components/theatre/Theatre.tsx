@@ -1,7 +1,7 @@
 import '@fontsource/outfit/600.css'
 import '@fontsource/outfit/700.css'
 import { Armchair, ArrowRight, Hand, LocateFixed, Play, Pointer, SkipForward, Undo2, VolumeX, X } from 'lucide-react'
-import { Fragment, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, Fragment, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react'
 import filmsJson from '../../data/cinematic.json'
 import { useLang } from '../../i18n/lang'
 import { waTo } from '../../lib/site'
@@ -23,8 +23,8 @@ interface Film {
   by?: string
 }
 const FILMS = filmsJson as Film[]
-/** where Play from the hall view sits you: third row from the screen, by the aisle */
-const BEST: Seat = { row: 2, col: SIDE }
+/** where Play from the hall view sits you: fifth row from the screen, by the aisle, as high as the middle of the film */
+const BEST: Seat = { row: 4, col: SIDE }
 const INTRO_KEY = 'dts.ci.intro'
 const YT = 'https://www.youtube-nocookie.com'
 
@@ -155,6 +155,10 @@ export function Theatre() {
   /** where the seats are in the picture from above; null while the camera is on its way */
   const [spots, setSpots] = useState<SeatSpots | null>(null)
   const mapOn = !!spots
+  // the free room left of the seats: the map's heading goes there when it fits
+  const gapRef = useRef(0)
+  if (spots) gapRef.current = Math.round(Math.min(...[0, COLS - 1, (ROWS - 1) * COLS, ROWS * COLS - 1].map((i) => spots.at[i].x)) - spots.w / 2)
+  const mapGap = gapRef.current
   const [seat, setSeat] = useState<Seat | null>(null)
   const [film, setFilm] = useState(0)
   const [on, setOn] = useState(false)
@@ -628,7 +632,7 @@ export function Theatre() {
           )}
 
           {phase === 'map' && (
-            <div className={`ci-map ${spots ? 'is-on' : ''}`} role="dialog" aria-label={x.choose} data-testid="seat-map">
+            <div className={`ci-map ${spots ? 'is-on' : ''} ${mapGap >= 140 ? 'is-side' : ''}`} style={{ '--gap': `${mapGap}px` } as CSSProperties} role="dialog" aria-label={x.choose} data-testid="seat-map">
               <header>
                 <div>
                   <h2>{x.choose}</h2>
@@ -640,7 +644,7 @@ export function Theatre() {
               </header>
               {/* real buttons lying on the 3D seats: finger, mouse and keyboard all work */}
               {spots && (
-                <div ref={mapRef} onKeyDown={mapKeys}>
+                <div ref={mapRef} className={spots.w < 23 ? 'is-small' : ''} onKeyDown={mapKeys}>
                   {Array.from({ length: ROWS }, (_, line) => {
                     const name = rowName(mapSeat(line, 0))
                     return Array.from({ length: COLS }, (_, place) => {
@@ -657,7 +661,7 @@ export function Theatre() {
                           <button
                             type="button"
                             className={`ci-seat ${sel ? 'is-sel' : ''}`}
-                            style={{ left, top, width: spots.w - 2, height: spots.h - 4 }}
+                            style={{ left, top, width: spots.w - 1, height: Math.min(spots.h - 2, spots.w * 1.7) }}
                             aria-label={`${x.row} ${name}, ${x.seat} ${place + 1}`}
                             aria-pressed={sel}
                             tabIndex={focusSeat.row === st.row && focusSeat.col === st.col ? 0 : -1}
@@ -672,7 +676,7 @@ export function Theatre() {
                       )
                     })
                   })}
-                  <div className="ci-arc" aria-hidden style={{ top: spots.at[SIDE].y + spots.h * 0.62, width: spots.w * 13 }}>
+                  <div className="ci-arc" aria-hidden style={{ top: spots.at[SIDE].y + spots.h * 0.62, width: spots.w * 19 }}>
                     <svg viewBox="0 0 400 26" preserveAspectRatio="none">
                       <path d="M4 2 Q200 38 396 2" />
                     </svg>
