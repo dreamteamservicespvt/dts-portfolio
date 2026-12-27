@@ -3,7 +3,7 @@
 import { chromium, webkit } from 'playwright'
 const BASE = process.env.BASE || 'http://localhost:4180'
 const only = process.argv[2]
-const paths = ['/', '/ads', '/ads/videos/automobile', '/cinematic', '/websites', '/websites/p/grt-packers', '/software', '/social', '/design', '/offers/branding-kit', '/clients', '/clients/gt-grounds', '/no-such-page', '/admin']
+const paths = ['/', '/ads', '/ads/videos/automobile', '/cinematic', '/websites', '/websites/p/grt-packers', '/software', '/social', '/design', '/ads?offer=branding-kit', '/clients', '/clients/gt-grounds', '/no-such-page', '/admin']
 let bad = 0
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
   if (only && only !== name) continue

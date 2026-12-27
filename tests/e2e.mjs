@@ -98,7 +98,7 @@ async function run(engineName, engine) {
 
     await page.goto(BASE + '/offers/business-starter')
     await page.waitForFunction(() => document.getElementById('combo-business-starter')?.classList.contains('spotlight'))
-    ok(`${engineName}: /offers/business-starter highlights`)
+    ok(`${engineName}: old /offers/business-starter link opens the combo at the bottom of /ads`)
     await page.goto(BASE + '/ads/nope')
     await page.locator('text=404').waitFor()
     assert.equal(await page.locator('text=404').count(), 1)

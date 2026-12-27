@@ -49,8 +49,6 @@ export function routeList(c, vc) {
       }
     }),
     { path: '/design', title: `Logo, Poster & Visiting Card Design from ${inr(249)} – ${BRAND}`, description: join(...c.designItems.map((d) => `${d.name} ${inr(d.price)}.`)) },
-    { path: '/offers', title: `Special Combo Offers – ${BRAND}`, description: c.combos.map((k) => `${k.name} ${inr(k.now)} (was ${inr(k.was)})`).join(' · ') },
-    ...c.combos.map((k) => ({ path: `/offers/${k.id}`, title: `${k.name} – ${inr(k.now)} (save ${inr(k.was - k.now)}) | ${BRAND}`, description: `${k.items}. Now ${inr(k.now)}, was ${inr(k.was)}.` })),
   ]
   // Google cuts long titles (about 60-70 characters): the short brand name keeps the useful words in sight
   return routes.map((r) => (r.title.length > 70 ? { ...r, title: r.title.replace(BRAND, 'DTS') } : r))

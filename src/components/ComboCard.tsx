@@ -12,7 +12,7 @@ export function ComboCard({ k, highlight = false }: { k: Combo; highlight?: bool
       <div aria-hidden className="absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-[0.22]" style={{ background: 'radial-gradient(closest-side, #3a72f5, transparent)' }} />
       <div className="relative flex items-start justify-between gap-3">
         <h3 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">{tr(k, 'name')}</h3>
-        <ShareButton item={{ path: `/offers/${k.id}`, title: k.name, price: `${inr(k.now)} (was ${inr(k.was)})` }} variant="icon" className="shrink-0" />
+        <ShareButton item={{ path: `/ads?offer=${k.id}`, title: k.name, price: `${inr(k.now)} (was ${inr(k.was)})` }} variant="icon" className="shrink-0" />
       </div>
       <ul className="relative mt-5 grid gap-2.5">
         {items.map((x) => (

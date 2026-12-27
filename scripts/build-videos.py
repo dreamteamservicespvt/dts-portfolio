@@ -31,6 +31,8 @@ def label(note, cat):
         if 4 <= len(b) <= 48 and not re.search(r'\b(phone|ph|mob|call|whatsapp|dr\.?|mr\.?|mrs\.?|ms\.?|sir|garu)\b', b, re.I) and not re.search(r'\d{5,}', b):
             return b[0].upper() + b[1:]
     return f"{cat} ad"
+# lengths read by scripts/fill-durations.py (mp4 header only); run it again after adding videos
+DUR = json.load(open(f"{H}/video-durations.json", encoding='utf-8')) if os.path.exists(f"{H}/video-durations.json") else {}
 out = []
 for f in raw:
     cat = folders[f['parentId']]
@@ -43,7 +45,7 @@ for f in raw:
     out.append({"id": f['id'], "title": f"{cat} ad", "category": cat, "date": date[:10] if date else None,
                 "dateSource": "original" if o else "copy", "sizeMB": round(int(f.get('fileSize', 0)) / 1e6, 1),
                 "thumbnail": f"https://drive.google.com/thumbnail?id={f['id']}&sz=w480",
-                "embed": f"https://drive.google.com/file/d/{f['id']}/preview", "duration": None})
+                "embed": f"https://drive.google.com/file/d/{f['id']}/preview", "duration": DUR.get(f['id'])})
 out.sort(key=lambda v: (v['dateSource'] == 'original', v['date'] or ''), reverse=True)
 ROOT = os.path.dirname(H)
 os.makedirs(f"{ROOT}/public/data", exist_ok=True)

@@ -1,7 +1,9 @@
 const en = {
   // nav
   'nav.home': 'Home',
-  'nav.ads': 'Ads',
+  'nav.ads': 'Pricing',
+  'ads.scrollPricing': 'Scroll for pricing',
+  'nav.adVideos': 'Ad videos',
   'nav.websites': 'Websites',
   'nav.software': 'Software',
   'nav.social': 'Social',
@@ -315,6 +317,7 @@ const en = {
   'videos.sub': 'Real ads we made for businesses. Newest first. Tap any video to play.',
   'videos.count': 'videos',
   'videos.all': 'All',
+  'videos.filter': 'Categories',
   'videos.search': 'Search a business type',
   'videos.clear': 'Clear search',
   'videos.noMatch': 'No business type matches. Try another word.',
@@ -348,7 +351,9 @@ export type StringKey = keyof typeof en
 
 const te: Record<StringKey, string> = {
   'nav.home': 'హోమ్',
-  'nav.ads': 'యాడ్స్',
+  'nav.ads': 'ధరలు',
+  'ads.scrollPricing': 'ధరల కోసం స్క్రోల్ చేయండి',
+  'nav.adVideos': 'యాడ్ వీడియోలు',
   'nav.websites': 'వెబ్‌సైట్స్',
   'nav.software': 'సాఫ్ట్‌వేర్',
   'nav.social': 'సోషల్',
@@ -644,6 +649,7 @@ const te: Record<StringKey, string> = {
   'videos.sub': 'బిజినెస్‌లకు మేము చేసిన నిజమైన యాడ్స్. కొత్తవి ముందు. ఏ వీడియో అయినా నొక్కి చూడండి.',
   'videos.count': 'వీడియోలు',
   'videos.all': 'అన్నీ',
+  'videos.filter': 'కేటగిరీలు',
   'videos.search': 'బిజినెస్ రకం వెతకండి',
   'videos.clear': 'వెతుకుడు తీసేయండి',
   'videos.noMatch': 'ఏ బిజినెస్ రకం దొరకలేదు. ఇంకో పదం ట్రై చేయండి.',

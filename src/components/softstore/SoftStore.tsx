@@ -105,7 +105,6 @@ const MENU: { to: string; key: StringKey }[] = [
   { to: '/software', key: 'nav.software' },
   { to: '/social', key: 'nav.social' },
   { to: '/design', key: 'nav.design' },
-  { to: '/offers', key: 'nav.offers' },
   { to: '/clients', key: 'nav.clients' },
 ]
 

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, ExternalLink, Play, Search, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, ExternalLink, Play, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { portal } from '../lib/portal'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -24,6 +24,9 @@ function useCatName() {
   return useCallback((c: string) => (lang === 'te' ? CAT_TE[c] || c : c), [lang])
 }
 
+/** px from the top where the list starts once the slim pill is on (nav 64 + pill 46 + gaps) */
+const PILL_LINE = 128
+
 export default function AdVideos() {
   useSeo()
   const { t, lang } = useLang()
@@ -37,6 +40,15 @@ export default function AdVideos() {
   const [q, setQ] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const gridTop = useRef<HTMLDivElement>(null)
+  const [sheet, setSheet] = useState(false)
+  // once the list's own search + chips have scrolled away, one slim pill stays on top (founder 27 Dec)
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    const on = () => setStuck((gridTop.current?.getBoundingClientRect().top ?? 1e9) < PILL_LINE + 2)
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    return () => window.removeEventListener('scroll', on)
+  }, [])
 
   const load = useCallback(() => {
     setErr(false)
@@ -70,7 +82,7 @@ export default function AdVideos() {
   const pick = (slug: string | null) => {
     nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
     const y = gridY()
-    if (y !== null && y < 64) window.scrollTo({ top: window.scrollY + y - 64, behavior: 'instant' }) // already inside the list: start the new list from its first row
+    if (y !== null && y < PILL_LINE + 2) window.scrollTo({ top: window.scrollY + y - PILL_LINE, behavior: 'instant' }) // start the new list just under the pill // already inside the list: start the new list from its first row
   }
   // the gallery: "Watch all <type> ads" / "All videos" opens that part of the grid below it
   const openCat = (slug: string | null) => {
@@ -131,10 +143,10 @@ export default function AdVideos() {
     <>
       <AdGallery title={t('videos.title')} sub={t('videos.sub')} activeSlug={active?.slug} catName={catName} paused={!!current} onOpen={openCat} />
 
-      <div ref={gridTop} aria-hidden />
-      <div className="video-bar glass sticky top-[64px] z-30 border-y border-[rgb(var(--line)/var(--line-a))]">
+      <div className={`video-bar relative z-30 transition-opacity duration-300 ${stuck ? 'pointer-events-none opacity-0' : ''}`} data-testid="video-bar">
         <div className="container-x flex flex-col gap-2 py-2.5 lg:flex-row lg:items-center lg:gap-4">
-          <label className="relative flex min-h-[44px] items-center lg:w-[280px] lg:shrink-0">
+          <div className="flex items-center gap-2 lg:w-[340px] lg:shrink-0">
+          <label className="relative flex min-h-[44px] flex-1 items-center">
             <Search size={18} className="pointer-events-none absolute left-4 text-ink-3" aria-hidden />
             <input
               type="search"
@@ -151,6 +163,19 @@ export default function AdVideos() {
               </button>
             )}
           </label>
+          <button
+            type="button"
+            onClick={() => setSheet(true)}
+            aria-label={t('videos.filter')}
+            aria-haspopup="dialog"
+            aria-expanded={sheet}
+            className={`press relative grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-card ring-1 ring-[rgb(var(--line)/0.08)] ${active ? 'bg-ink text-canvas' : 'bg-surface text-ink'}`}
+            data-testid="video-filter"
+          >
+            <SlidersHorizontal size={18} aria-hidden />
+            {active && <span aria-hidden className="absolute right-[7px] top-[7px] h-2 w-2 rounded-full bg-grad ring-2 ring-[rgb(var(--canvas))]" />}
+          </button>
+          </div>
           <div ref={chipRow} className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.title')}>
             <Chip on={!active} onClick={() => pick(null)} label={t('videos.all')} n={total} testId="video-chip-all" />
             {chips.map((c) => (
@@ -159,6 +184,23 @@ export default function AdVideos() {
           </div>
         </div>
       </div>
+      <div ref={gridTop} aria-hidden />
+
+      <button
+        type="button"
+        onClick={() => setSheet(true)}
+        aria-hidden={!stuck}
+        tabIndex={stuck ? 0 : -1}
+        aria-label={`${t('videos.filter')}: ${active ? catName(active.category) : t('videos.all')}`}
+        className={`video-pill press ${stuck && !sheet && !current ? 'is-on' : ''}`}
+        data-testid="video-pill"
+      >
+        <Search size={16} aria-hidden className="shrink-0 opacity-80" />
+        <span className="min-w-0 flex-1 truncate text-left text-[15px] font-semibold">{active ? catName(active.category) : t('videos.all')}</span>
+        <span className="shrink-0 text-[13px] tabular-nums opacity-60">{(active ? active.count : total).toLocaleString('en-IN')}</span>
+        <span aria-hidden className="h-5 w-px shrink-0 bg-white/20" />
+        <SlidersHorizontal size={16} aria-hidden className="shrink-0" />
+      </button>
 
       <section className="container-x pt-6" aria-live="polite">
         {err ? (
@@ -197,6 +239,8 @@ export default function AdVideos() {
         )}
       </section>
 
+      <CatSheet open={sheet} onClose={() => setSheet(false)} active={active?.slug ?? null} total={total} catName={catName} onPick={(slug) => { pick(slug); setSheet(false) }} />
+
       {current && <Lightbox v={current} index={ring.findIndex((x) => x.id === current.id)} total={ring.length} label={catName(current.category)} month={monthLabel(current.date, lang)} onClose={close} onStep={go} />}
     </>
   )
@@ -228,6 +272,11 @@ function VideoCard({ v, label, month, onOpen, eager }: { v: AdVideo; label: stri
         />
       )}
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-black/80 to-black/0" />
+      {v.duration ? (
+        <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-[3px] text-[11px] font-semibold leading-none tabular-nums text-white backdrop-blur-sm" data-testid="video-duration">
+          {clock(v.duration)}
+        </span>
+      ) : null}
       <span className="absolute left-1/2 top-1/2 grid h-12 w-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#0b0b10] shadow-lift transition-transform duration-300 group-hover:scale-110">
         <Play size={20} fill="currentColor" className="ml-0.5" aria-hidden />
       </span>
@@ -407,6 +456,116 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
           </a>
         </div>
       </motion.div>
+    </AnimatePresence>,
+  )
+}
+
+/** 45.5 -> "0:46", 3725 -> "1:02:05" */
+function clock(sec: number) {
+  const t = Math.round(sec)
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const ss = String(t % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+}
+
+/** Filter side sheet (founder 27 Dec): every business type, a tap applies it at once and closes the sheet. */
+function CatSheet({ open, onClose, active, total, catName, onPick }: { open: boolean; onClose: () => void; active: string | null; total: number; catName: (c: string) => string; onPick: (slug: string | null) => void }) {
+  const { t } = useLang()
+  const reduce = useReducedMotion()
+  const panel = useRef<HTMLDivElement>(null)
+  const [find, setFind] = useState('')
+  useEffect(() => {
+    if (open) setFind('')
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const html = document.documentElement
+    const prev = html.style.overflow
+    html.style.overflow = 'hidden'
+    const back = document.activeElement as HTMLElement | null
+    const raf = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: false }))
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', key)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('keydown', key)
+      html.style.overflow = prev
+      back?.focus?.({ preventScroll: true })
+    }
+  }, [open, onClose])
+  const ease = [0.32, 0.72, 0, 1] as const
+  const rows: { slug: string | null; label: string; n: number }[] = [{ slug: null, label: t('videos.all'), n: total }, ...VIDEO_CATS.categories.map((c) => ({ slug: c.slug, label: catName(c.category), n: c.count, raw: c.category }))].filter(
+    (r) => !find.trim() || r.slug === null || `${r.label} ${'raw' in r ? r.raw : ''} ${'raw' in r ? CAT_TE[r.raw as string] ?? '' : ''}`.toLowerCase().includes(find.trim().toLowerCase()),
+  )
+  return portal(
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[75]">
+          <motion.button type="button" tabIndex={-1} aria-label={t('videos.clear')} onClick={onClose} className="absolute inset-0 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} />
+          <motion.div
+            ref={panel}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('videos.filter')}
+            data-testid="video-sheet"
+            className="mm-panel cat-sheet absolute inset-y-0 right-0 flex w-[min(86vw,380px)] flex-col overflow-hidden"
+            initial={reduce ? { opacity: 0 } : { x: '104%' }}
+            animate={reduce ? { opacity: 1 } : { x: 0 }}
+            exit={reduce ? { opacity: 0 } : { x: '104%', transition: { duration: 0.35, ease: [0.65, 0, 0.35, 1] } }}
+            transition={{ type: 'spring', stiffness: 260, damping: 30 }}
+            drag={reduce ? false : 'x'}
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={{ left: 0, right: 0.6 }}
+            onDragEnd={(_, i) => (i.offset.x > 90 || i.velocity.x > 500) && onClose()}
+          >
+            <div aria-hidden className="mm-aurora"><i /><i /><i /></div>
+            <div className="relative flex shrink-0 items-center justify-between px-6 pb-3 pt-[calc(env(safe-area-inset-top)+20px)]">
+              <p className="mm-label text-[13px] font-light uppercase tracking-[0.42em] text-ink-2">{t('videos.filter')}</p>
+              <button type="button" onClick={onClose} aria-label={t('videos.clear')} className="press mm-call grid h-10 w-10 place-items-center rounded-full text-ink">
+                <X size={18} aria-hidden />
+              </button>
+            </div>
+            <label className="relative mx-4 mb-2 flex shrink-0 items-center">
+              <Search size={17} className="pointer-events-none absolute left-4 text-ink-3" aria-hidden />
+              <input
+                type="search"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+                placeholder={t('videos.search')}
+                aria-label={t('videos.search')}
+                className="cat-find h-11 w-full rounded-full pl-11 pr-4 text-[16px] outline-none"
+                data-testid="sheet-search"
+              />
+            </label>
+            <div role="radiogroup" aria-label={t('videos.filter')} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[calc(env(safe-area-inset-bottom)+20px)]">
+              {rows.map((r, i) => {
+                const on = r.slug === active
+                return (
+                  <motion.button
+                    key={r.slug ?? 'all'}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => onPick(r.slug)}
+                    className={`cat-row press flex w-full items-center gap-3 rounded-2xl px-3 py-[11px] text-left ${on ? 'is-on' : ''}`}
+                    initial={reduce ? false : { opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.5, ease, delay: reduce ? 0 : 0.08 + Math.min(i, 14) * 0.025 }}
+                    data-testid={`sheet-cat-${r.slug ?? 'all'}`}
+                  >
+                    <span className="min-w-0 flex-1 truncate text-[17px] font-semibold">{r.label}</span>
+                    <span className="text-[13px] tabular-nums text-ink-3">{r.n.toLocaleString('en-IN')}</span>
+                    <span className={`cat-tick grid h-6 w-6 shrink-0 place-items-center rounded-full ${on ? 'is-on' : ''}`} aria-hidden>
+                      {on && <Check size={14} strokeWidth={3} />}
+                    </span>
+                  </motion.button>
+                )
+              })}
+            </div>
+          </motion.div>
+        </div>
+      )}
     </AnimatePresence>,
   )
 }

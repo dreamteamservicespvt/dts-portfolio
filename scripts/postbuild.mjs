@@ -116,7 +116,7 @@ ${c.socialPackages.map((p) => `- [${p.name}](${SITE}/social/${p.id}): ${inr(p.pr
 ${c.designItems.map((d) => `- ${d.name}: ${inr(d.price)}${d.unit ? ` ${d.unit}` : ''}`).join('\n')}
 
 ## Combo offers
-${c.combos.map((k) => `- [${k.name}](${SITE}/offers/${k.id}): ${k.items}. ${inr(k.now)} (was ${inr(k.was)})`).join('\n')}
+${c.combos.map((k) => `- [${k.name}](${SITE}/ads?offer=${k.id}): ${k.items}. ${inr(k.now)} (was ${inr(k.was)})`).join('\n')}
 
 ## Websites built (${c.websites.length})
 ${c.websites.map((w) => `- [${w.name}](${SITE}/websites/p/${w.slug}) – ${w.kind}: ${w.desc} Live: ${w.url}`).join('\n')}

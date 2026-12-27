@@ -510,7 +510,7 @@ function OffersBlock() {
         title={t('home.offersTitle')}
         sub={t('home.offersSub')}
         action={
-          <Link to="/offers" className="btn-ghost">
+          <Link to="/ads#offers" className="btn-ghost">
             {t('cta.seeAll')} <ArrowRight size={18} />
           </Link>
         }

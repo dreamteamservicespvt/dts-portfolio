@@ -901,23 +901,46 @@ html[data-lang='te'] .space-hero-title { font-size: clamp(28px, min(7.6vw, 5vh),
 
 /* ---------- phone / tablet menu (replaces the bottom tab bar, founder 21 Dec) ---------- */
 .mm-panel {
-  background: rgb(var(--canvas, 255 255 255));
-  box-shadow: -30px 0 80px -20px rgb(0 0 0 / 0.45);
-  border-top-left-radius: 28px; border-bottom-left-radius: 28px;
+  font-family: "Nunito Variable", "Nunito", "Noto Sans Telugu Variable", system-ui, sans-serif;
+  background: linear-gradient(160deg, rgb(var(--canvas, 255 255 255) / 0.86), rgb(var(--canvas, 255 255 255) / 0.72));
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
   touch-action: pan-y;
 }
-.mm-glow {
-  position: absolute; inset: -20% -30% auto auto; width: 120%; height: 60%; pointer-events: none;
-  background: radial-gradient(closest-side, rgb(138 116 255 / 0.22), rgb(51 208 230 / 0.08) 55%, transparent);
-  filter: blur(10px);
+.dark .mm-panel {
+  background: linear-gradient(160deg, rgb(var(--canvas, 0 0 0) / 0.86), rgb(var(--canvas, 0 0 0) / 0.72));
 }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mm-panel { background: rgb(var(--canvas, 255 255 255) / 0.96); }
+}
+html[data-menu] [data-float] { opacity: 0; visibility: hidden; transition: opacity 0.2s; }
+.mm-aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mm-aurora i { position: absolute; border-radius: 50%; filter: blur(48px); opacity: 0.55; animation: mm-drift 14s ease-in-out infinite alternate; }
+.mm-aurora i:nth-child(1) { width: 260px; height: 260px; top: -60px; right: -70px; background: rgb(138 116 255 / 0.55); }
+.mm-aurora i:nth-child(2) { width: 220px; height: 220px; top: 42%; left: -90px; background: rgb(51 208 230 / 0.4); animation-duration: 18s; animation-delay: -6s; }
+.mm-aurora i:nth-child(3) { width: 240px; height: 240px; bottom: -80px; right: -40px; background: rgb(255 122 182 / 0.35); animation-duration: 16s; animation-delay: -3s; }
+@keyframes mm-drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-30px, 40px) scale(1.15); } 100% { transform: translate(25px, -20px) scale(0.92); } }
+.mm-sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.22) 45%, transparent 60%); background-size: 250% 100%; animation: mm-sheen 1.4s 0.35s cubic-bezier(0.32, 0.72, 0, 1) both; }
+@keyframes mm-sheen { from { background-position: 120% 0; } to { background-position: -60% 0; opacity: 0; } }
+.mm-bar { position: absolute; left: 0; top: 18%; bottom: 18%; width: 3px; border-radius: 3px; background: var(--grad); transform-origin: center; }
+.mm-cta { background: #0B8045; box-shadow: 0 10px 28px -10px rgb(11 128 69 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.25); }
+.mm-call { background: rgb(255 255 255 / 0.3); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.dark .mm-call { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+.dark .mm-aurora i { opacity: 0.4; }
+@media (prefers-reduced-motion: reduce) { .mm-aurora i, .mm-sheen { animation: none; } .mm-sheen { display: none; } }
 .mm-link { color: rgb(var(--ink-2, 60 60 67)); transition: background-color 0.25s, color 0.25s; }
-.mm-link:hover { background: rgb(var(--ink, 0 0 0) / 0.04); color: rgb(var(--ink, 0 0 0)); }
-.mm-icon { background: rgb(var(--ink, 0 0 0) / 0.05); color: rgb(var(--ink, 0 0 0)); transition: background 0.25s, color 0.25s, transform 0.3s; }
+@media (hover: hover) { .mm-link:hover { color: rgb(var(--ink, 0 0 0)); } }
+.mm-icon { background: rgb(255 255 255 / 0.28); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); color: rgb(var(--ink, 0 0 0)); transition: background 0.25s, color 0.25s, transform 0.3s; }
 .mm-arrow { opacity: 0; transform: translate(-6px, 6px); transition: opacity 0.25s, transform 0.3s; color: rgb(var(--ink-3, 0 0 0)); }
 .mm-link:hover .mm-arrow, .mm-link.is-on .mm-arrow { opacity: 1; transform: none; }
-.mm-link.is-on { background: rgb(var(--ink, 0 0 0) / 0.06); color: rgb(var(--ink, 0 0 0)); }
-.mm-link.is-on .mm-icon { background: var(--grad); color: #fff; }
+.mm-arrow-d { color: rgb(var(--ink-3, 0 0 0)); display: grid; }
+.mm-sub { position: relative; }
+.mm-sub::before { content: ''; position: absolute; left: 32px; top: 6px; bottom: 6px; width: 1px; background: linear-gradient(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0)); }
+.mm-kid.is-on { background: none; box-shadow: none; }
+.mm-link.is-on { background: none; box-shadow: none; color: rgb(var(--ink, 0 0 0)); }
+.mm-link.is-on .mm-icon { background: var(--grad); color: #fff; box-shadow: none; }
+.dark .mm-icon { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+
 
 /* Home "Our Experience at a Glance": "+" after each number; phones = no boxes (founder 21 Dec) */
 .counts-plus { margin-left: 0.04em; font-size: 0.62em; vertical-align: 0.42em; letter-spacing: 0; }
@@ -932,7 +955,48 @@ html[data-lang='te'] .space-hero-title { font-size: clamp(28px, min(7.6vw, 5vh),
 
 /* /ads/videos search + category bar: moves up with the phone top bar, so no cards show in a gap above it */
 .video-bar { transition: top 0.3s ease-out; }
-@media (max-width: 767px) {
-  body:has(header[data-hidden]) .video-bar { top: 0; }
+@media (prefers-reduced-motion: reduce) { .video-bar { transition: none; } }
+
+/* /ads first screen: "Scroll for pricing" cue (founder 27 Dec) */
+.scroll-cue {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 22px); z-index: 45;
+  display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 10px; border-radius: 999px;
+  transform: translateX(-50%); color: #fff; text-decoration: none;
+  background: rgb(10 10 20 / 0.45); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  animation: cue-in 0.8s 0.6s cubic-bezier(0.32, 0.72, 0, 1) both;
+  transition: opacity 0.35s, transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
 }
+.scroll-cue.is-gone { animation: none; opacity: 0; transform: translate(-50%, 16px); pointer-events: none; }
+html.rr-locked .scroll-cue, html.rr-pre .scroll-cue { opacity: 0; pointer-events: none; }
+.scroll-cue-text { white-space: nowrap; font-size: 12px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; }
+.scroll-cue-mouse { position: relative; width: 20px; height: 30px; border-radius: 12px; box-shadow: inset 0 0 0 1.6px rgb(255 255 255 / 0.85); }
+.scroll-cue-mouse i { position: absolute; left: 50%; top: 6px; width: 3px; height: 7px; margin-left: -1.5px; border-radius: 2px; background: var(--grad, #fff); animation: cue-wheel 1.6s ease-in-out infinite; }
+.scroll-cue:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 10px 30px -12px rgb(0 0 0 / 0.6); }
+@keyframes cue-in { from { opacity: 0; transform: translate(-50%, 18px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes cue-wheel { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(10px); opacity: 0; } 100% { transform: translateY(0); opacity: 0; } }
+html[data-menu] .scroll-cue { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .scroll-cue, .scroll-cue-mouse i { animation: none; } }
+
+/* /ads/videos: one slim glass pill once the list's search + chips scroll away; follows the top bar (founder 27 Dec) */
+.video-pill {
+  position: fixed; left: 50%; top: 74px; z-index: 40; width: min(calc(100vw - 32px), 420px); height: 46px;
+  display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 999px; color: #fff;
+  background: rgb(14 14 22 / 0.62); -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 12px 32px -14px rgb(0 0 0 / 0.7);
+  opacity: 0; transform: translate(-50%, -14px) scale(0.96); pointer-events: none;
+  transition: opacity 0.3s, transform 0.4s cubic-bezier(0.32, 0.72, 0, 1), top 0.3s ease-out;
+}
+.video-pill.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
+@media (max-width: 767px) { body:has(header[data-hidden]) .video-pill { top: calc(env(safe-area-inset-top) + 10px); } }
+html[data-menu] .video-pill { opacity: 0; pointer-events: none; }
+.cat-find { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); color: inherit; }
+.cat-find:focus { box-shadow: inset 0 0 0 2px rgb(var(--accent)); }
+@media (prefers-reduced-motion: reduce) { .video-pill { transition: opacity 0.2s; } }
+/* filter sheet rows */
+.cat-sheet { font-family: inherit; }
+.cat-row { color: rgb(var(--ink-2, 60 60 67)); transition: color 0.25s; }
+.cat-row.is-on { color: rgb(var(--ink, 0 0 0)); }
+.cat-tick { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.25); transition: background 0.25s, box-shadow 0.25s; }
+.cat-tick.is-on { background: var(--grad); color: #fff; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .video-bar { transition: none; } }

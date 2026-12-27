@@ -1,6 +1,6 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { Component, lazy, Suspense, useLayoutEffect, type ReactNode } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ContentProvider } from './data/content'
 import { LangProvider, useLang } from './i18n/lang'
 import { FloatingActions, Footer, Intro, TopBar } from './components/Chrome'
@@ -12,7 +12,6 @@ const WebsiteProject = lazy(() => import('./pages/WebsiteProject'))
 const Software = lazy(() => import('./pages/Software'))
 const Social = lazy(() => import('./pages/Social'))
 const Design = lazy(() => import('./pages/Design'))
-const Offers = lazy(() => import('./pages/Offers'))
 const AdVideos = lazy(() => import('./pages/AdVideos'))
 const Cinematic = lazy(() => import('./pages/Cinematic'))
 const Clients = lazy(() => import('./pages/Clients'))
@@ -95,8 +94,8 @@ function Shell() {
                   <Route path="/social" element={<Social />} />
                   <Route path="/social/:pkg" element={<Social />} />
                   <Route path="/design" element={<Design />} />
-                  <Route path="/offers" element={<Offers />} />
-                  <Route path="/offers/:combo" element={<Offers />} />
+                  <Route path="/offers" element={<Navigate to="/ads#offers" replace />} />
+                  <Route path="/offers/:combo" element={<OfferRedirect />} />
                   <Route path="/cinematic" element={<Cinematic />} />
                   <Route path="/clients" element={<Clients />} />
                   <Route path="/clients/:slug" element={<Clients />} />
@@ -124,4 +123,10 @@ export default function App() {
       </LangProvider>
     </MotionConfig>
   )
+}
+
+/** old /offers/<combo> links: the combo cards now sit at the bottom of /ads (founder 27 Dec) */
+function OfferRedirect() {
+  const { combo } = useParams()
+  return <Navigate to={`/ads?offer=${encodeURIComponent(combo ?? '')}`} replace />
 }

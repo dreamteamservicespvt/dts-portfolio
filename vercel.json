@@ -8,7 +8,9 @@
     { "source": "/contact", "destination": "/", "permanent": false },
     { "source": "/investors", "destination": "/", "permanent": false },
     { "source": "/portfolio", "destination": "/clients", "permanent": false },
-    { "source": "/ai-robotics", "destination": "/software", "permanent": false }
+    { "source": "/ai-robotics", "destination": "/software", "permanent": false },
+    { "source": "/offers", "destination": "/ads#offers", "permanent": true },
+    { "source": "/offers/:combo", "destination": "/ads?offer=:combo", "permanent": true }
   ],
   "headers": [
     { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }] },

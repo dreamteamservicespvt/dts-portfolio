@@ -60,7 +60,7 @@ export default function Design() {
           ))}
         </div>
         <p className="mt-6 text-center">
-          <Link to="/offers" className="chip text-accent-ink">{t('offers.title')} →</Link>
+          <Link to="/ads#offers" className="chip text-accent-ink">{t('offers.title')} →</Link>
         </p>
       </section>
     </>

@@ -7,7 +7,8 @@ import { ReelRingHero, shouldPlayRing } from '../components/reelring/ReelRing'
 import { AdsStatement } from '../components/reelring/Statement'
 import { PriceCards } from '../components/pricecards/PriceCards'
 import vc from '../data/video-cats.json'
-import { Reveal, SectionHead, WaButton } from '../components/ui'
+import { Reveal, SectionHead, useSpotlight, WaButton } from '../components/ui'
+import { ComboCard } from '../components/ComboCard'
 import { useContent } from '../data/content'
 import type { AdSample } from '../data/types'
 import { useLang } from '../i18n/lang'
@@ -27,8 +28,12 @@ export default function Ads() {
   const active = found >= 0 ? found : Math.max(0, pkgs.findIndex((p) => p.popular))
   const st = loc.state as { ui?: boolean; scroll?: boolean } | null
   const deepLink = Boolean(pkg && (!st?.ui || st.scroll))
+  // combo offers live at the bottom of this page now (founder 27 Dec; old /offers links redirect here)
+  const offer = new URLSearchParams(loc.search).get('offer')
+  const toOffers = loc.hash === '#offers' || Boolean(offer)
+  useSpotlight(offer && c.combos.some((k) => k.id === offer) ? `combo-${offer}` : toOffers ? 'offers' : undefined, [offer, loc.hash])
   // the loader plays only on a plain /ads visit; a shared /ads/<length> link goes straight to the price
-  const [intro] = useState(() => !pkg && shouldPlayRing(reduce))
+  const [intro] = useState(() => !pkg && !toOffers && shouldPlayRing(reduce))
 
   useEffect(() => {
     if (!deepLink) return
@@ -54,6 +59,7 @@ export default function Ads() {
   return (
     <>
       <ReelRingHero intro={intro} reduce={reduce} />
+      <ScrollCue label={t('ads.scrollPricing')} reduce={reduce} />
       <AdsStatement pkgs={pkgs} videoTotal={vc.total} clientTotal={c.clients.length} from={pkgs.length ? Math.min(...pkgs.map((p) => p.promotional)) : 0} />
       <PriceCards pkgs={pkgs} active={active} onPick={(i) => nav(`/ads/${pkgs[i].id}`, { replace: true, state: { ui: true } })} />
 
@@ -80,6 +86,19 @@ export default function Ads() {
         </Reveal>
       </section>
       {c.adSamples.length > 0 && <Samples samples={c.adSamples} />}
+
+      {c.combos.length > 0 && (
+        <section className="container-x scroll-mt-20 pt-20 sm:pt-28" id="offers" aria-labelledby="offers-title">
+          <SectionHead title={<span id="offers-title">{t('offers.title')}</span>} sub={t('offers.sub')} align="center" />
+          <div className="mx-auto grid max-w-[1040px] gap-5 md:grid-cols-2">
+            {c.combos.map((k, i) => (
+              <Reveal key={k.id} delay={i * 0.06}>
+                <ComboCard k={k} highlight={false} />
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   )
 }
@@ -151,3 +170,35 @@ function Samples({ samples }: { samples: AdSample[] }) {
   )
 }
 
+
+/** "Scroll for pricing" cue on the first screen (founder 27 Dec); fades once the visitor scrolls, tap jumps to the prices */
+function ScrollCue({ label, reduce }: { label: string; reduce: boolean }) {
+  const [show, setShow] = useState(true)
+  useEffect(() => {
+    // stays until the price cards come up on screen, then switches off
+    const on = () => {
+      const el = document.getElementById('prices')
+      setShow(el ? el.getBoundingClientRect().top > window.innerHeight * 0.8 : window.scrollY < window.innerHeight)
+    }
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    window.addEventListener('resize', on)
+    return () => {
+      window.removeEventListener('scroll', on)
+      window.removeEventListener('resize', on)
+    }
+  }, [])
+  return (
+    <a
+      href="#prices"
+      data-testid="scroll-pricing"
+      aria-hidden={!show}
+      tabIndex={show ? 0 : -1}
+      onClick={(e) => { e.preventDefault(); document.getElementById('prices')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }) }}
+      className={`scroll-cue ${show ? '' : 'is-gone'}`}
+    >
+      <span className="scroll-cue-mouse" aria-hidden><i /></span>
+      <span className="scroll-cue-text">{label}</span>
+    </a>
+  )
+}

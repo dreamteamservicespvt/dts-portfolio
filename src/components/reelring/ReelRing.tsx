@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useLang } from '../../i18n/lang'
 import { CARD_H, END, SLOTS, cardTransform, clamp01, mod, project, reelIndex, reelPose, revealEase, sceneAt, type Scene } from './pose'
 import { reelAt, type Reel } from './reels'
@@ -35,6 +35,7 @@ interface Props {
 
 export function ReelRingHero({ intro, reduce }: Props) {
   const { t } = useLang()
+  const navigate = useNavigate()
   const [phase, setPhase] = useState<Phase>(intro ? 'loading' : 'done')
   const [loaderOn, setLoaderOn] = useState(intro)
   const [pct, setPct] = useState(0)
@@ -316,6 +317,7 @@ export function ReelRingHero({ intro, reduce }: Props) {
           if (rf) rf.style.backgroundImage = `url(${r.poster})`
           el.setAttribute('aria-label', `${r.label} ${t('rr.card')}`)
           el.dataset.label = r.label
+          el.setAttribute('href', r.to)
           if (v) {
             v.pause()
             v.classList.remove('is-on')
@@ -406,11 +408,15 @@ export function ReelRingHero({ intro, reduce }: Props) {
     }
   }, [])
 
-  const onCardClick = (e: React.MouseEvent) => {
+  // the card's href follows the reel it shows right now (slots recycle), so read it at tap time
+  const onCardClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+    e.preventDefault()
     if (stageRef.current?.dataset.dragged === '1') {
-      e.preventDefault()
       stageRef.current.dataset.dragged = ''
+      return
     }
+    navigate(e.currentTarget.getAttribute('href') || '/ads/videos')
   }
 
   const entering = phase !== 'done' || loaderOn
@@ -434,9 +440,9 @@ export function ReelRingHero({ intro, reduce }: Props) {
           {Array.from({ length: SLOTS }, (_, i) => {
             const r: Reel = reelAt(i)
             return (
-              <Link
+              <a
                 key={i}
-                to="/ads/videos"
+                href={r.to}
                 ref={(el) => (cardRefs.current[i] = el)}
                 className="rr-card"
                 aria-label={`${r.label} ${t('rr.card')}`}
@@ -459,7 +465,7 @@ export function ReelRingHero({ intro, reduce }: Props) {
                 <span className="rr-shine" aria-hidden />
                 {/* floor reflection (a flipped cover; -webkit-box-reflect breaks Safari's 3D) */}
                 <span ref={(el) => (reflRefs.current[i] = el)} className="rr-refl" style={{ backgroundImage: `url(${r.poster})` }} aria-hidden />
-              </Link>
+              </a>
             )
           })}
           </div>
