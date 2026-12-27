@@ -1,10 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Play, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { portal } from '../lib/portal'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AdGallery } from '../components/adgallery/AdGallery'
 import { CatArt } from '../components/VideoArt'
+import { VideoLoader } from '../components/VideoLoader'
 import { ShareButton } from '../components/Share'
 import { WaButton } from '../components/ui'
 import { absUrl } from '../lib/site'
@@ -64,17 +65,31 @@ export default function AdVideos() {
     return () => io.disconnect()
   }, [list.length, limit])
 
+  // measured on a plain marker above the sticky bar: the bar itself never reports a position above its sticky line
+  const gridY = () => gridTop.current?.getBoundingClientRect().top ?? null
   const pick = (slug: string | null) => {
     nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
-    const top = gridTop.current
-    if (top && top.getBoundingClientRect().top < 0) window.scrollTo({ top: top.offsetTop - 70 })
+    const y = gridY()
+    if (y !== null && y < 64) window.scrollTo({ top: window.scrollY + y - 64, behavior: 'instant' }) // already inside the list: start the new list from its first row
   }
   // the gallery: "Watch all <type> ads" / "All videos" opens that part of the grid below it
   const openCat = (slug: string | null) => {
     nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
-    const top = gridTop.current
-    if (top) window.scrollTo({ top: top.offsetTop - 64, behavior: 'smooth' })
+    const y = gridY()
+    // on phones the top bar slides away while scrolling down, so the list can start at the very top
+    const bar = y !== null && y > 64 && window.matchMedia('(max-width: 767px)').matches ? 0 : 64
+    if (y !== null) window.scrollTo({ top: window.scrollY + y - bar, behavior: 'smooth' })
   }
+  // keep the chosen category visible in the chip row (it can be far to the right, or picked from the gallery)
+  const chipRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = chipRow.current
+    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!row || !chip) return
+    const a = row.getBoundingClientRect()
+    const c = chip.getBoundingClientRect()
+    row.scrollTo({ left: row.scrollLeft + c.left - a.left - (a.width - c.width) / 2, behavior: 'smooth' })
+  }, [active?.slug])
 
   // lightbox state lives in ?v=<id> so one video can be shared
   const vid = params.get('v')
@@ -116,7 +131,8 @@ export default function AdVideos() {
     <>
       <AdGallery title={t('videos.title')} sub={t('videos.sub')} activeSlug={active?.slug} catName={catName} paused={!!current} onOpen={openCat} />
 
-      <div ref={gridTop} className="glass sticky top-[64px] z-30 border-y border-[rgb(var(--line)/var(--line-a))]">
+      <div ref={gridTop} aria-hidden />
+      <div className="video-bar glass sticky top-[64px] z-30 border-y border-[rgb(var(--line)/var(--line-a))]">
         <div className="container-x flex flex-col gap-2 py-2.5 lg:flex-row lg:items-center lg:gap-4">
           <label className="relative flex min-h-[44px] items-center lg:w-[280px] lg:shrink-0">
             <Search size={18} className="pointer-events-none absolute left-4 text-ink-3" aria-hidden />
@@ -135,7 +151,7 @@ export default function AdVideos() {
               </button>
             )}
           </label>
-          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.title')}>
+          <div ref={chipRow} className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.title')}>
             <Chip on={!active} onClick={() => pick(null)} label={t('videos.all')} n={total} testId="video-chip-all" />
             {chips.map((c) => (
               <Chip key={c.slug} on={active?.slug === c.slug} onClick={() => pick(c.slug)} label={catName(c.category)} n={c.count} testId={`video-chip-${c.slug}`} />
@@ -162,7 +178,8 @@ export default function AdVideos() {
           <p className="py-16 text-center text-[17px] text-ink-3">{t('videos.noMatch')}</p>
         ) : (
           <>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="video-grid" data-count={list.length}>
+            {/* a new list per category: cards kept from the old one would make the browser's scroll anchoring drag the page along */}
+            <ul key={active?.slug ?? 'all'} className="grid [overflow-anchor:none] grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="video-grid" data-count={list.length}>
               {shown.map((v, i) => (
                 <li key={v.id}>
                   <VideoCard v={v} label={catName(v.category)} month={monthLabel(v.date, lang)} onOpen={() => open(v.id)} eager={i < 4} />
@@ -228,7 +245,11 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   const [loaded, setLoaded] = useState(false)
   const closeBtn = useRef<HTMLButtonElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
-  useEffect(() => setLoaded(false), [v.id])
+  useEffect(() => {
+    setLoaded(false)
+    const give = window.setTimeout(() => setLoaded(true), 15000) // never cover the player for good if its load event is lost
+    return () => window.clearTimeout(give)
+  }, [v.id])
   // Fit the player to the free stage using the video's own shape (from its thumbnail): vertical reels and wide ads both fill the space.
   const stage = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -272,6 +293,13 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
   const fitW = natW ? Math.max(natW, Math.min(minW, box.w)) : 0
   const fitH = fitW ? Math.min(box.h, fitW / ratio) : 0
   const scale = coarse && fitW > 0 && fitW < minW ? fitW / minW : 1
+  // In full screen the browser drops the transform, so index.css zooms the iframe out instead (portrait phones only).
+  useEffect(() => {
+    if (!coarse) return
+    const set = () => document.documentElement.style.setProperty('--vfs-zoom', String(Math.min(1, Math.min(window.screen.width, window.screen.height) / 560)))
+    set()
+    return () => void document.documentElement.style.removeProperty('--vfs-zoom')
+  }, [coarse])
   useEffect(() => {
     const root = document.documentElement
     const prev = root.style.overflow
@@ -338,14 +366,7 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
             style={{ width: fitW || undefined, height: fitH || undefined, visibility: fitW ? 'visible' : 'hidden', clipPath: 'inset(0 round 20px)', WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
             data-testid="video-frame"
           >
-            {!loaded && (
-              <>
-                <CatArt category={v.category} big />
-                <span className="absolute inset-x-0 bottom-6 flex justify-center">
-                  <Loader2 className="animate-spin text-white/90" size={28} aria-label={t('videos.loading')} />
-                </span>
-              </>
-            )}
+            <VideoLoader key={v.id} thumbnail={v.thumbnail} ready={loaded} label={t('videos.loading')} />
             {/* Drive lays its player out once, at load size: load it only at the final box size, and reload if the box changes. */}
             {shapeReady && fitW > 0 && (
               <iframe
@@ -354,8 +375,8 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
                 title={`${label} – Dream Team Services`}
                 allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 allowFullScreen
-                onLoad={() => setLoaded(true)}
-                className="absolute left-0 top-0 border-0"
+                onLoad={() => window.setTimeout(() => setLoaded(true), 900)}
+                className="video-embed absolute left-0 top-0 border-0"
                 style={{ width: fitW / scale, height: fitH / scale, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }}
                 data-testid="video-iframe"
               />

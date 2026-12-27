@@ -14,6 +14,7 @@ const Social = lazy(() => import('./pages/Social'))
 const Design = lazy(() => import('./pages/Design'))
 const Offers = lazy(() => import('./pages/Offers'))
 const AdVideos = lazy(() => import('./pages/AdVideos'))
+const Cinematic = lazy(() => import('./pages/Cinematic'))
 const Clients = lazy(() => import('./pages/Clients'))
 const Admin = lazy(() => import('./pages/Admin'))
 const NotFound = lazy(() => import('./pages/NotFound'))
@@ -96,6 +97,7 @@ function Shell() {
                   <Route path="/design" element={<Design />} />
                   <Route path="/offers" element={<Offers />} />
                   <Route path="/offers/:combo" element={<Offers />} />
+                  <Route path="/cinematic" element={<Cinematic />} />
                   <Route path="/clients" element={<Clients />} />
                   <Route path="/clients/:slug" element={<Clients />} />
                   <Route path="/admin" element={<Admin />} />
