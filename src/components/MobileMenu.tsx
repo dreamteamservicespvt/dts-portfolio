@@ -157,7 +157,6 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
             onDragEnd={onDragEnd}
           >
             <div aria-hidden className="mm-aurora"><i /><i /><i /></div>
-            <div aria-hidden className="mm-sheen" />
             <div className="relative h-[72px] shrink-0" aria-hidden />
             <motion.p
               className="mm-label relative mx-auto w-full max-w-[560px] px-6 pb-3 text-[13px] font-light uppercase tracking-[0.42em] text-ink-2"
