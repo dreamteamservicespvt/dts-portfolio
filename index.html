@@ -15,6 +15,8 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin />
     <script>
+      /* "Install app" on /ads/videos: the browser can offer its install window before the app starts (src/lib/install.ts) */
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__dtsInstall = e; window.dispatchEvent(new Event('dts:install')) })
       /* dark for everyone for now (light theme off, see src/lib/theme.ts LIGHT_THEME_ENABLED) */
       document.documentElement.classList.add('dark')
       /* #pre = the page written at build time for Google, AI and no-JS readers. Hidden while the app starts, so visitors see

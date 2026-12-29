@@ -1,6 +1,6 @@
 import '@fontsource-variable/oswald'
-import { ChevronLeft, ChevronRight, Play, X } from 'lucide-react'
-import { type CSSProperties, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, Play, X } from 'lucide-react'
+import { type CSSProperties, type SyntheticEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clipsJson from '../../data/video-gallery.json'
 import idsJson from '../../data/video-worlds.json'
 import { useLang } from '../../i18n/lang'
@@ -8,6 +8,8 @@ import { img } from '../../lib/img'
 import { absUrl } from '../../lib/site'
 import { catShort } from '../../lib/videoLook'
 import { VIDEO_CATS, monthLabel } from '../../lib/videos'
+import { InstallButton } from '../InstallApp'
+import { ShareButton, type ShareItem } from '../Share'
 import { WaButton } from '../ui'
 import './adgallery.css'
 
@@ -134,9 +136,19 @@ interface Props {
   paused?: boolean
   /** "Watch all <type> ads" / "All videos": open that part of the grid */
   onOpen: (slug: string | null) => void
+  /** live numbers (the bundled ones until the list has loaded) */
+  total: number
+  countOf: (c: { category: string; count: number }) => number
+  shareItem: (slug: string | null) => ShareItem
+  /** phones: nobody touched the hero for a while, move on to the list */
+  onIdle: () => void
 }
 
-export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen }: Props) {
+/** phones: the page moves on to the list by itself after this long without a touch, once per visit */
+const IDLE_MS = 7000
+const IDLE_KEY = 'dts.videosMoved'
+
+export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen, total: totalN, countOf, shareItem, onIdle }: Props) {
   const { t, lang } = useLang()
   const stageRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
@@ -155,6 +167,11 @@ export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen }: P
   const [grown, setGrown] = useState(false)
   const [loaded, setLoaded] = useState(false)
 
+  // the floating WhatsApp button hides over this stage: tell it the stage is here (this page can arrive late)
+  useEffect(() => {
+    window.dispatchEvent(new Event('dts:stage'))
+    return () => void window.dispatchEvent(new Event('dts:stage'))
+  }, [])
   useEffect(() => {
     pausedRef.current = !!paused
     if (!paused) startRef.current()
@@ -171,7 +188,8 @@ export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen }: P
     if (i >= 0 && frontOf(angle.current) !== i) turnTo(i)
   }, [activeSlug, turnTo])
 
-  useEffect(() => {
+  // layout effect: the page needs the hero's real height before the first paint (a business-type link jumps past it)
+  useLayoutEffect(() => {
     const stage = stageRef.current
     const ring = ringRef.current
     const room = roomRef.current
@@ -419,6 +437,55 @@ export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen }: P
     })
   }, [])
 
+  // founder 29 Dec: a visitor who just stays on the hero is taken to the videos. Gentle: the "All videos" button fills up first,
+  // any touch starts the wait again, it happens once per visit, and never after the visitor has scrolled by himself.
+  const downRef = useRef<HTMLButtonElement>(null)
+  const idleRef = useRef(onIdle)
+  idleRef.current = onIdle
+  useEffect(() => {
+    const seen = () => {
+      try {
+        return sessionStorage.getItem(IDLE_KEY) === '1'
+      } catch {
+        return true
+      }
+    }
+    if (!window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches || seen()) return
+    let idle = 0
+    const show = () => downRef.current?.style.setProperty('--go', String(Math.max(0, Math.min(1, (idle - 1500) / (IDLE_MS - 1500)))))
+    const reset = () => {
+      idle = 0
+      show()
+    }
+    const end = () => {
+      window.clearInterval(timer)
+      reset()
+      try {
+        sessionStorage.setItem(IDLE_KEY, '1')
+      } catch {
+        /* private window */
+      }
+    }
+    const timer = window.setInterval(() => {
+      if (window.scrollY > 200) return end()
+      const root = document.documentElement
+      const busy = pausedRef.current || hold.current || document.hidden || window.scrollY > 8 || 'menu' in root.dataset || root.style.overflow === 'hidden' || document.body.style.overflow === 'hidden' || !!document.querySelector('[data-testid="intro"]')
+      if (busy) return reset()
+      idle += 200
+      show()
+      if (idle >= IDLE_MS) {
+        end()
+        idleRef.current()
+      }
+    }, 200)
+    const on = ['pointerdown', 'touchmove', 'wheel', 'keydown'] as const
+    on.forEach((e) => window.addEventListener(e, reset, { passive: true }))
+    return () => {
+      window.clearInterval(timer)
+      on.forEach((e) => window.removeEventListener(e, reset))
+    }
+  }, [])
+
   const step = (d: 1 | -1) => {
     if (playing) closePlayer()
     turnTo((frontOf(target.current ?? angle.current) + d + N) % N)
@@ -426,7 +493,7 @@ export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen }: P
 
   const fc = CATS[front]
   const pc = playing ? CATS.find((c) => c.slug === playing) : undefined
-  const total = VIDEO_CATS.total.toLocaleString('en-IN')
+  const total = totalN.toLocaleString('en-IN')
   return (
     <section className="ag" data-hdr="#060609" data-testid="ad-gallery" data-front={fc.slug}>
       <h1 className="sr-only">{title}</h1>
@@ -435,7 +502,7 @@ export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen }: P
         <canvas ref={roomRef} className="ag-room" aria-hidden />
         <div ref={ringRef} className="ag-ring">
           {CATS.map((c, i) => {
-            const n = c.count.toLocaleString('en-IN')
+            const n = countOf(c).toLocaleString('en-IN')
             return (
               <button
                 key={c.slug}
@@ -466,23 +533,35 @@ export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen }: P
           {t('gallery.watch')}
         </span>
 
-        <button type="button" className="ag-ui ag-all" onClick={() => onOpen(null)} data-testid="gallery-all">
-          {t('videos.allVideos')} · {total} <span aria-hidden>↓</span>
-        </button>
+        <div className="ag-ui ag-top">
+          <InstallButton className="ag-install" testId="gallery-install" />
+          <button type="button" className="ag-all" onClick={() => onOpen(null)} data-testid="gallery-all">
+            {t('videos.allVideos')} · {total} <span aria-hidden>↓</span>
+          </button>
+        </div>
 
         <div className="ag-now" aria-live="polite">
           <small>{t('gallery.walking')}</small>
           <strong key={fc.slug} lang={lang}>
             {catName(fc.category)}
           </strong>
-          <button type="button" className="ag-ui ag-watch" onClick={() => onOpen(fc.slug)} data-testid="gallery-open">
-            {t('videos.watchCat').replace('{cat}', catShort(fc.slug, lang, fc.category))} · {fc.count.toLocaleString('en-IN')} <span aria-hidden>→</span>
-          </button>
+          <div className="ag-ui ag-row">
+            <button type="button" className="ag-watch" onClick={() => onOpen(fc.slug)} data-testid="gallery-open">
+              {t('videos.watchCat').replace('{cat}', catShort(fc.slug, lang, fc.category))} · {countOf(fc).toLocaleString('en-IN')} <span aria-hidden>→</span>
+            </button>
+            <ShareButton item={shareItem(fc.slug)} variant="icon" className="ag-share" />
+          </div>
         </div>
 
         <div className="ag-ui ag-arrows">
           <button type="button" onClick={() => step(-1)} aria-label={t('gallery.prev')} data-testid="gallery-prev">
             <ChevronLeft size={18} />
+          </button>
+          <button ref={downRef} type="button" className="ag-down" onClick={() => onOpen(null)} data-testid="gallery-down">
+            <span>
+              {t('videos.allVideos')} · {total}
+            </span>
+            <ChevronDown size={17} aria-hidden />
           </button>
           <button type="button" onClick={() => step(1)} aria-label={t('gallery.next')} data-testid="gallery-next">
             <ChevronRight size={18} />
@@ -506,7 +585,7 @@ export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen }: P
             </div>
             <div className="ag-player-foot">
               <button type="button" className="ag-watch" onClick={() => onOpen(pc.slug)} data-testid="gallery-player-all">
-                {t('videos.watchCat').replace('{cat}', catShort(pc.slug, lang, pc.category))} · {pc.count.toLocaleString('en-IN')} <span aria-hidden>→</span>
+                {t('videos.watchCat').replace('{cat}', catShort(pc.slug, lang, pc.category))} · {countOf(pc).toLocaleString('en-IN')} <span aria-hidden>→</span>
               </button>
               <WaButton label={t('videos.wantThis')} text={`Hi Dream Team Services, I saw your ${pc.category} ad video. I want an ad like this for my business.\n\nVideo: ${absUrl(`/ads/videos/${pc.slug}`)}`} data-testid="gallery-wa" />
             </div>

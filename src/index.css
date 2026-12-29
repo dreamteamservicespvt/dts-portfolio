@@ -981,7 +981,7 @@ html[data-menu] .scroll-cue { opacity: 0; pointer-events: none; }
 /* /ads/videos: one slim glass pill once the list's search + chips scroll away; follows the top bar (founder 27 Dec) */
 .video-pill {
   position: fixed; left: 50%; top: 74px; z-index: 40; width: min(calc(100vw - 32px), 420px); height: 46px;
-  display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 999px; color: #fff;
+  display: flex; align-items: center; gap: 10px; padding: 0 4px 0 0; border-radius: 999px; color: #fff;
   background: rgb(14 14 22 / 0.62); -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 12px 32px -14px rgb(0 0 0 / 0.7);
   opacity: 0; transform: translate(-50%, -14px) scale(0.96); pointer-events: none;
@@ -990,6 +990,8 @@ html[data-menu] .scroll-cue { opacity: 0; pointer-events: none; }
 .video-pill.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
 @media (max-width: 767px) { body:has(header[data-hidden]) .video-pill { top: calc(env(safe-area-inset-top) + 10px); } }
 html[data-menu] .video-pill { opacity: 0; pointer-events: none; }
+.video-act { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; font-size: 14.5px; }
+@media (max-width: 639px) { .video-act { flex: 1 1 0; min-width: 0; padding-left: 10px; padding-right: 10px; } .video-act svg { width: 17px; height: 17px; } }
 .cat-find { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); color: inherit; }
 .cat-find:focus { box-shadow: inset 0 0 0 2px rgb(var(--accent)); }
 @media (prefers-reduced-motion: reduce) { .video-pill { transition: opacity 0.2s; } }

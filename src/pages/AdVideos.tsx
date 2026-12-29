@@ -1,14 +1,17 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Play, Search, SlidersHorizontal, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { portal } from '../lib/portal'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AdGallery } from '../components/adgallery/AdGallery'
 import { CatArt } from '../components/VideoArt'
 import { VideoLoader } from '../components/VideoLoader'
-import { ShareButton } from '../components/Share'
+import { InstallButton } from '../components/InstallApp'
+import { ShareButton, type ShareItem } from '../components/Share'
 import { WaButton } from '../components/ui'
+import { useVideosApp } from '../lib/install'
 import { absUrl } from '../lib/site'
+import { catShort } from '../lib/videoLook'
 import te from '../data/te.json'
 import { useLang } from '../i18n/lang'
 import { type AdVideo, VIDEO_CATS, catBySlug, driveView, loadVideos, monthLabel, searchVideos } from '../lib/videos'
@@ -26,9 +29,41 @@ function useCatName() {
 
 /** px from the top where the list starts once the slim pill is on (nav 64 + pill 46 + gaps) */
 const PILL_LINE = 128
+const isPhone = () => window.matchMedia('(max-width: 767px)').matches
+/** the same line right now: on phones the top bar slides away while reading down, and the pill moves up into its place */
+const pillLine = () => (isPhone() && document.querySelector('header[data-hidden]') ? 64 : PILL_LINE)
+/** distance from the top of the document, without the page transition's own movement */
+function docTop(el: HTMLElement) {
+  let y = 0
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop
+  return y
+}
+/** A calm 1.2 s move down the page; a finger or the wheel stops it at once. */
+function glideTo(to: number) {
+  const from = window.scrollY
+  const t0 = performance.now()
+  let on = true
+  const stop = () => {
+    on = false
+    window.removeEventListener('touchstart', stop)
+    window.removeEventListener('wheel', stop)
+  }
+  window.addEventListener('touchstart', stop, { passive: true })
+  window.addEventListener('wheel', stop, { passive: true })
+  const step = (now: number) => {
+    if (!on) return
+    const p = Math.min(1, Math.max(0, (now - t0) / 1200))
+    const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2
+    window.scrollTo({ top: from + (to - from) * e, behavior: 'instant' })
+    if (p < 1) requestAnimationFrame(step)
+    else stop()
+  }
+  requestAnimationFrame(step)
+}
 
 export default function AdVideos() {
   useSeo()
+  useVideosApp()
   const { t, lang } = useLang()
   const catName = useCatName()
   const { cat } = useParams()
@@ -44,10 +79,17 @@ export default function AdVideos() {
   // once the list's own search + chips have scrolled away, one slim pill stays on top (founder 27 Dec)
   const [stuck, setStuck] = useState(false)
   useEffect(() => {
-    const on = () => setStuck((gridTop.current?.getBoundingClientRect().top ?? 1e9) < PILL_LINE + 2)
+    const on = () => setStuck((gridTop.current?.getBoundingClientRect().top ?? 1e9) < pillLine() + 2)
     on()
     window.addEventListener('scroll', on, { passive: true })
-    return () => window.removeEventListener('scroll', on)
+    // the top bar hides / comes back a moment after the scroll that caused it
+    const header = document.querySelector('header')
+    const mo = new MutationObserver(on)
+    if (header) mo.observe(header, { attributes: true, attributeFilter: ['data-hidden'] })
+    return () => {
+      window.removeEventListener('scroll', on)
+      mo.disconnect()
+    }
   }, [])
 
   const load = useCallback(() => {
@@ -113,16 +155,23 @@ export default function AdVideos() {
   const pick = (slug: string | null) => {
     nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
     const y = gridY()
-    if (y !== null && y < PILL_LINE + 2) window.scrollTo({ top: window.scrollY + y - PILL_LINE, behavior: 'instant' }) // start the new list just under the pill // already inside the list: start the new list from its first row
+    if (y !== null && y < pillLine() + 2) window.scrollTo({ top: window.scrollY + y - PILL_LINE, behavior: 'instant' }) // start the new list just under the pill // already inside the list: start the new list from its first row
   }
+  // Where the list section starts: search + types on top, the videos right under them. On phones the top bar slides away
+  // on the way down, so the section can start at the very top.
+  const barRef = useRef<HTMLDivElement>(null)
+  const listTop = () => (barRef.current ? docTop(barRef.current) - (isPhone() ? 0 : 72) : 0)
   // the gallery: "Watch all <type> ads" / "All videos" opens that part of the grid below it
   const openCat = (slug: string | null) => {
     nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
-    const y = gridY()
-    // on phones the top bar slides away while scrolling down, so the list can start at the very top
-    const bar = y !== null && y > 64 && window.matchMedia('(max-width: 767px)').matches ? 0 : 64
-    if (y !== null) window.scrollTo({ top: window.scrollY + y - bar, behavior: 'smooth' })
+    window.scrollTo({ top: listTop(), behavior: 'smooth' })
   }
+  // A shared business-type link opens on that type's videos, not on the hero (founder 29 Dec). One jump, before
+  // the first paint: a second, shorter one would read as scrolling up and bring the top bar back over the search row.
+  useLayoutEffect(() => {
+    if (active) window.scrollTo({ top: listTop(), behavior: 'instant' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // keep the chosen category visible in the chip row (it can be far to the right, or picked from the gallery)
   const chipRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -169,12 +218,19 @@ export default function AdVideos() {
 
   if (cat && !active) return <NotFound />
   const total = all?.length ?? VIDEO_CATS.total
+  const shareItem = (slug: string | null): ShareItem => {
+    const c = slug ? catBySlug(slug) : undefined
+    return c
+      ? { path: `/ads/videos/${c.slug}`, title: `${catName(c.category)} · ${countOf(c).toLocaleString('en-IN')} ${t('videos.adVideos')}` }
+      : { path: '/ads/videos', title: `${t('videos.title')} · ${total.toLocaleString('en-IN')}` }
+  }
+  const nowShared = shareItem(active?.slug ?? null)
   const shown = list.slice(0, limit)
   return (
     <>
-      <AdGallery title={t('videos.title')} sub={t('videos.sub')} activeSlug={active?.slug} catName={catName} paused={!!current} onOpen={openCat} />
+      <AdGallery title={t('videos.title')} sub={t('videos.sub')} activeSlug={active?.slug} catName={catName} paused={!!current || sheet} onOpen={openCat} total={total} countOf={countOf} shareItem={shareItem} onIdle={() => glideTo(listTop())} />
 
-      <div className={`video-bar relative z-30 transition-opacity duration-300 ${stuck ? 'pointer-events-none opacity-0' : ''}`} data-testid="video-bar">
+      <div ref={barRef} className={`video-bar relative z-30 transition-opacity duration-300 ${stuck ? 'pointer-events-none opacity-0' : ''}`} data-testid="video-bar">
         <div className="container-x flex flex-col gap-2 py-2.5 lg:flex-row lg:items-center lg:gap-4">
           <div className="flex items-center gap-2 lg:w-[340px] lg:shrink-0">
           <label className="relative flex min-h-[44px] flex-1 items-center">
@@ -217,13 +273,12 @@ export default function AdVideos() {
       </div>
       <div ref={gridTop} aria-hidden />
 
+      <div className={`video-pill ${stuck && !sheet && !current ? 'is-on' : ''}`} aria-hidden={!stuck} {...(stuck ? {} : { inert: '' })}>
       <button
         type="button"
         onClick={() => setSheet(true)}
-        aria-hidden={!stuck}
-        tabIndex={stuck ? 0 : -1}
         aria-label={`${t('videos.filter')}: ${active ? catName(active.category) : t('videos.all')}`}
-        className={`video-pill press ${stuck && !sheet && !current ? 'is-on' : ''}`}
+        className="press flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-full pl-4"
         data-testid="video-pill"
       >
         <Search size={16} aria-hidden className="shrink-0 opacity-80" />
@@ -232,8 +287,18 @@ export default function AdVideos() {
         <span aria-hidden className="h-5 w-px shrink-0 bg-white/20" />
         <SlidersHorizontal size={16} aria-hidden className="shrink-0" />
       </button>
+        <ShareButton item={nowShared} variant="icon" className="!h-[38px] !w-[38px] shrink-0 !bg-white/15 !text-white" />
+      </div>
 
-      <section className="container-x pt-6" aria-live="polite">
+      <div className="container-x flex items-center gap-2 pt-3">
+        <p className="mr-auto hidden min-w-0 truncate text-[17px] font-bold sm:block">
+          {active ? catName(active.category) : t('videos.allVideos')} <span className="font-semibold tabular-nums text-ink-3">· {(active ? countOf(active) : total).toLocaleString('en-IN')}</span>
+        </p>
+        <ShareButton item={nowShared} variant="chip" label={active ? t('videos.shareCat').replace('{cat}', catShort(active.slug, lang, active.category)) : t('videos.shareAll')} className="video-act" />
+        <InstallButton className="press chip video-act bg-surface-2 text-ink hover:bg-[rgb(var(--line)/0.09)]" />
+      </div>
+
+      <section className="container-x pt-4" aria-live="polite">
         {err ? (
           <div className="card mx-auto max-w-[520px] p-8 text-center">
             <p className="text-[17px] text-ink-2">{t('videos.loadError')}</p>

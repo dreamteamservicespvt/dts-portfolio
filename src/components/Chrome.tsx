@@ -98,7 +98,9 @@ export function TopBar() {
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
-  useEffect(() => setHidden(false), [pathname])
+  // picking another business type on /ads/videos stays on the same list: the bar must not drop over its search row
+  const page = pathname.startsWith('/ads/videos') ? '/ads/videos' : pathname
+  useEffect(() => setHidden(false), [page])
   const hide = hidden && !menu
   // desktop: the bar takes the colour of the section under it (light sections get a light bar with dark text)
   const bar = useRef<HTMLElement>(null)
