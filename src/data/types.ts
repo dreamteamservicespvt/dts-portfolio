@@ -185,4 +185,6 @@ export interface Content {
   clients: Client[]
   designItems: DesignItem[]
   combos: Combo[]
+  /** ids of page videos hidden in /admin (src/lib/pageVideos.ts) */
+  hiddenVideos?: string[]
 }

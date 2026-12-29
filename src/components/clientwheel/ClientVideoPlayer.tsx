@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ChevronLeft, ChevronRight, ExternalLink, Loader2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { shown } from '../../lib/pageVideos'
 import { portal } from '../../lib/portal'
 import type { Client } from '../../data/types'
 import raw from '../../data/client-videos.json'
@@ -12,10 +13,10 @@ export type ClientVideo = { kind: 'drive'; id: string } | { kind: 'mp4'; id: str
 const DRIVE = (raw as { videos: Record<string, string[]> }).videos
 
 /** Reviews first (the client talking), then the ads we made for them. */
-export function clientVideos(c: Client | null): ClientVideo[] {
+export function clientVideos(c: Client | null, hidden?: string[]): ClientVideo[] {
   if (!c) return []
   const reviews: ClientVideo[] = c.testimonials.filter((x) => x.videoUrl).map((x) => ({ kind: 'mp4', id: x.id, url: x.videoUrl, poster: x.poster }))
-  return [...reviews, ...(DRIVE[c.slug] ?? []).map((id): ClientVideo => ({ kind: 'drive', id }))]
+  return [...reviews, ...shown((DRIVE[c.slug] ?? []).map((id): ClientVideo => ({ kind: 'drive', id })), hidden)]
 }
 
 export const PLAYER_ID = 'cs-player'

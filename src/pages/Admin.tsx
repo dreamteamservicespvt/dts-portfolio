@@ -1,9 +1,11 @@
 import { ArrowDown, ArrowUp, Database, Eye, EyeOff, ImagePlus, Loader2, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Media'
+import { errText } from '../components/admin/api'
+import { PageVideos } from '../components/admin/PageVideos'
 import { VideoSync } from '../components/admin/VideoSync'
 import { bundled } from '../data/content'
-import { adminEmails, col, COLLECTIONS, firebaseEnabled, getAuthMod, getDb, type CollectionName } from '../lib/firebase'
+import { adminEmails, col, firebaseEnabled, getAuthMod, getDb, type CollectionName } from '../lib/firebase'
 import { img } from '../lib/img'
 
 type FieldType = 'text' | 'textarea' | 'number' | 'bool' | 'select' | 'image' | 'list' | 'url' | 'multiselect' | 'social' | 'testimonials'
@@ -41,6 +43,22 @@ const SCHEMAS: Partial<Record<CollectionName, Schema>> = {
       { key: 'logoUrl', label: 'Logo', type: 'image' },
       { key: 'shotDesktop', label: 'Laptop screenshot', type: 'image' },
       { key: 'shotMobile', label: 'Phone screenshot', type: 'image' },
+    ],
+  },
+  software: {
+    title: 'Software',
+    idKey: 'slug',
+    titleKey: 'name',
+    fields: [
+      { key: 'slug', label: 'Slug (URL name, e.g. school-os)', type: 'text', required: true },
+      { key: 'name', label: 'Name (English)', type: 'text', required: true },
+      { key: 'name_te', label: 'Name (Telugu)', type: 'text' },
+      { key: 'url', label: 'Link', type: 'url' },
+      { key: 'desc', label: 'One line (English)', type: 'textarea' },
+      { key: 'desc_te', label: 'One line (Telugu)', type: 'textarea' },
+      { key: 'features', label: 'Features (English, one per line)', type: 'list' },
+      { key: 'features_te', label: 'Features (Telugu, one per line)', type: 'list' },
+      { key: 'shotUrl', label: 'Screenshot', type: 'image' },
     ],
   },
   adSamples: {
@@ -144,11 +162,14 @@ const SCHEMAS: Partial<Record<CollectionName, Schema>> = {
       { key: 'name_te', label: 'Name (Telugu)', type: 'text' },
       { key: 'short', label: 'Short line (English)', type: 'text' },
       { key: 'short_te', label: 'Short line (Telugu)', type: 'text' },
+      { key: 'blurb', label: 'Description (English)', type: 'textarea' },
+      { key: 'blurb_te', label: 'Description (Telugu)', type: 'textarea' },
       { key: 'fromPrice', label: 'From price ₹ (empty = on request)', type: 'number' },
     ],
   },
 }
 const TABS = Object.keys(SCHEMAS) as CollectionName[]
+const ALL_TABS: ('videos' | 'pageVideos' | 'company' | CollectionName)[] = ['videos', 'pageVideos', ...TABS, 'company']
 
 /** Firestore rejects undefined anywhere in a document: drop it at every depth. */
 function deepClean(v: unknown): unknown {
@@ -356,8 +377,7 @@ function signInError(e: unknown) {
 }
 
 function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
-  const [tab, setTab] = useState<CollectionName | 'videos'>('videos')
-  const [tick, setTick] = useState(0)
+  const [tab, setTab] = useState<(typeof ALL_TABS)[number]>('videos')
   return (
     <Shell>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -366,21 +386,108 @@ function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
           <p className="text-[15px] text-ink-3">{user.email}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {tab !== 'videos' && <ImportAll onDone={() => setTick((n) => n + 1)} />}
           <button type="button" onClick={onSignOut} className="btn-ghost min-h-[44px] text-[15px]" data-testid="admin-signout">
             <LogOut size={18} /> Sign out
           </button>
         </div>
       </div>
-      <div className="no-scrollbar -mx-5 mt-6 flex gap-2 overflow-x-auto px-5" role="tablist">
-        {(['videos', ...TABS] as const).map((k) => (
+      <div className="no-scrollbar -mx-5 mt-6 flex gap-2 overflow-x-auto px-5 md:flex-wrap" role="tablist">
+        {ALL_TABS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`chip shrink-0 ${tab === k ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 hairline'}`}>
-            {k === 'videos' ? 'Videos' : SCHEMAS[k]!.title}
+            {k === 'videos' ? 'Videos' : k === 'pageVideos' ? 'Page videos' : k === 'company' ? 'Company' : SCHEMAS[k]!.title}
           </button>
         ))}
       </div>
-      {tab === 'videos' ? <VideoSync /> : <Collection key={`${tab}-${tick}`} name={tab} schema={SCHEMAS[tab]!} />}
+      {tab === 'videos' ? <VideoSync /> : tab === 'pageVideos' ? <PageVideos /> : tab === 'company' ? <CompanyInfo /> : <Collection key={tab} name={tab} schema={SCHEMAS[tab]!} />}
     </Shell>
+  )
+}
+
+/** One document (pf_settings/company): name, phone, city, links. Fields left out here keep their built-in value. */
+const COMPANY: Schema = {
+  title: 'Company',
+  idKey: '',
+  titleKey: 'name',
+  fields: [
+    { key: 'name', label: 'Company name', type: 'text', required: true },
+    { key: 'tagline', label: 'Tagline (English)', type: 'text' },
+    { key: 'tagline_te', label: 'Tagline (Telugu)', type: 'text' },
+    { key: 'whatsapp', label: 'WhatsApp number (91 tho, numbers matrame)', type: 'text', required: true },
+    { key: 'phoneDisplay', label: 'Phone (website lo kanipinchela)', type: 'text', required: true },
+    { key: 'city', label: 'City (English)', type: 'text' },
+    { key: 'city_te', label: 'City (Telugu)', type: 'text' },
+    { key: 'website', label: 'Website', type: 'text' },
+    { key: 'instagram', label: 'Instagram link', type: 'url' },
+    { key: 'facebook', label: 'Facebook link', type: 'url' },
+    { key: 'youtube', label: 'YouTube link', type: 'url' },
+    { key: 'linkedin', label: 'LinkedIn link', type: 'url' },
+    { key: 'trustLine', label: 'Trust line (English, one per line)', type: 'list' },
+    { key: 'trustLine_te', label: 'Trust line (Telugu, one per line)', type: 'list' },
+    { key: 'adBulkOffer', label: 'Ads bulk offer (English)', type: 'text' },
+    { key: 'adBulkOffer_te', label: 'Ads bulk offer (Telugu)', type: 'text' },
+  ],
+}
+const LINKS = ['instagram', 'facebook', 'youtube', 'linkedin'] as const
+
+function CompanyInfo() {
+  const [c, setC] = useState<Record<string, unknown> | null>(null)
+  const [edit, setEdit] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const load = useCallback(async () => {
+    const { db, fs } = await getDb()
+    const d = { ...bundled.company, ...((await fs.getDoc(fs.doc(db, col('settings'), 'company'))).data() ?? {}) } as Record<string, unknown>
+    setC({ ...d, ...(d.social as Record<string, unknown>) })
+  }, [])
+  useEffect(() => {
+    load().catch((e) => setMsg(`Error: ${errText(e)}`))
+  }, [load])
+  const save = async (v: Record<string, unknown>) => {
+    setBusy(true)
+    setMsg('')
+    try {
+      if (!/^\d{11,13}$/.test(String(v.whatsapp))) throw new Error('WhatsApp number 91 tho start avvali, numbers matrame (e.g. 919959935203).')
+      const { db, fs } = await getDb()
+      const out = Object.fromEntries(COMPANY.fields.filter((f) => !(LINKS as readonly string[]).includes(f.key) && v[f.key] !== undefined).map((f) => [f.key, v[f.key]]))
+      await fs.setDoc(fs.doc(db, col('settings'), 'company'), { ...out, social: Object.fromEntries(LINKS.filter((k) => v[k]).map((k) => [k, v[k]])), updatedAt: fs.serverTimestamp() }, { mergeFields: [...Object.keys(out), 'social', 'updatedAt'] })
+      await load()
+      setMsg('Saved')
+    } catch (e) {
+      setMsg(`Error: ${errText(e)}`)
+    } finally {
+      setEdit(false)
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="mt-6">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[22px] font-bold">Company</h2>
+        <button type="button" className="btn-primary min-h-[44px] text-[15px]" disabled={!c} onClick={() => setEdit(true)} data-testid="company-edit">
+          <Pencil size={18} /> Edit
+        </button>
+      </div>
+      <Msg msg={msg} />
+      <dl className="card mt-4 grid gap-4 p-5 sm:grid-cols-2">
+        {c &&
+          COMPANY.fields.map((f) => (
+            <div key={f.key} className="min-w-0">
+              <dt className="text-[13px] text-ink-3">{f.label.replace(/ \((?!English|Telugu).*\)/, '').replace(', one per line', '')}</dt>
+              <dd className="break-words text-[16px] font-semibold">{(Array.isArray(c[f.key]) ? (c[f.key] as string[]).join(' · ') : String(c[f.key] ?? '')) || '–'}</dd>
+            </div>
+          ))}
+      </dl>
+      {edit && c && <Editor schema={COMPANY} initial={{ ...c, _id: 'company' }} busy={busy} onClose={() => setEdit(false)} onSave={save} />}
+    </section>
+  )
+}
+
+function Msg({ msg }: { msg: string }) {
+  if (!msg) return null
+  return (
+    <p className={`mt-3 rounded-2xl px-4 py-3 text-[15px] ${msg.startsWith('Error') ? 'bg-red-500/10 text-red-600' : 'bg-[rgb(11_128_69/0.1)] text-[#0b7a43]'}`} role="status" data-testid="admin-msg">
+      {msg}
+    </p>
   )
 }
 
@@ -389,20 +496,34 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
   const [edit, setEdit] = useState<(Partial<Row> & { _id?: string }) | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const unsaved = useRef<(Row & { _id: string })[]>([])
 
   const load = useCallback(async () => {
     const { db, fs } = await getDb()
     const snap = await fs.getDocs(fs.collection(db, col(name)))
-    setRows(snap.docs.map((d) => ({ ...(d.data() as Row), _id: d.id })).sort((a, b) => a.order - b.order))
-  }, [name])
+    // Nothing saved here yet: the website shows its built-in list, so show that same list. It is saved with the first change (see `write`).
+    const own = snap.docs.map((d) => ({ ...(d.data() as Row), _id: d.id }))
+    const list = own.length ? own : ((bundled as unknown as Record<string, Row[]>)[name] ?? []).map((r) => ({ ...r, _id: String(r[schema.idKey]) }))
+    unsaved.current = own.length ? [] : list
+    setRows(list.sort((a, b) => a.order - b.order))
+  }, [name, schema])
   useEffect(() => {
-    load().catch((e) => setMsg((e as Error).message))
+    load().catch((e) => setMsg(`Error: ${errText(e)}`))
   }, [load])
 
-  const write = async (id: string, data: Record<string, unknown>) => {
+  /** Saves items (null = delete). The first time, the whole built-in list goes along in the same step: the website reads a list either all from here or all built-in. */
+  const write = async (...changes: [string, Record<string, unknown> | null][]) => {
     const { db, fs } = await getDb()
-    const clean = deepClean(Object.fromEntries(Object.entries(data).filter(([k, v]) => k !== '_id' && v !== undefined))) as Record<string, unknown>
-    await fs.setDoc(fs.doc(db, col(name), id), { ...clean, updatedAt: fs.serverTimestamp() })
+    const all = new Map<string, Record<string, unknown> | null>([...unsaved.current.map((r) => [r._id, r] as const), ...changes])
+    const left = new Map<string, boolean>([...(rows ?? []).map((r) => [r._id, r.active] as const), ...changes.map(([id, d]) => [id, !!d?.active] as const)])
+    if (name !== 'adSamples' && ![...left.values()].some(Boolean)) throw new Error('Kaneesam okati website lo undali. Mundu inkokati Show cheyyandi.')
+    const batch = fs.writeBatch(db)
+    for (const [id, data] of all) {
+      const ref = fs.doc(db, col(name), id)
+      if (!data) batch.delete(ref)
+      else batch.set(ref, { ...(deepClean(Object.fromEntries(Object.entries(data).filter(([k]) => k !== '_id'))) as Record<string, unknown>), updatedAt: fs.serverTimestamp() })
+    }
+    await batch.commit()
   }
   const run = async (fn: () => Promise<void>, ok = 'Saved') => {
     setBusy(true)
@@ -412,17 +533,11 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
       await load()
       setMsg(ok)
     } catch (e) {
-      setMsg(`Error: ${(e as Error).message}`)
+      setMsg(`Error: ${errText(e)}`)
     } finally {
       setBusy(false)
     }
   }
-
-  const importBundled = () =>
-    run(async () => {
-      const list = (bundled as unknown as Record<string, Record<string, unknown>[]>)[name] ?? []
-      for (const r of list) await write(String(r[schema.idKey]), r)
-    }, 'Imported')
 
   const move = (i: number, d: -1 | 1) =>
     run(async () => {
@@ -430,8 +545,7 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
       const a = rows[i]
       const b = rows[i + d]
       if (!b) return
-      await write(a._id, { ...a, order: b.order })
-      await write(b._id, { ...b, order: a.order === b.order ? b.order + d * -1 : a.order })
+      await write([a._id, { ...a, order: b.order }], [b._id, { ...b, order: a.order === b.order ? b.order + d * -1 : a.order }])
     })
 
   return (
@@ -441,21 +555,12 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
           {schema.title} <span className="text-ink-3">{rows ? `(${rows.length})` : ''}</span>
         </h2>
         <div className="flex gap-2">
-          {rows && rows.length === 0 && (name !== 'adSamples') && (
-            <button type="button" className="btn-ghost min-h-[44px] text-[15px]" onClick={importBundled} disabled={busy} data-testid="admin-import">
-              <Database size={18} /> Import current list
-            </button>
-          )}
           <button type="button" className="btn-primary min-h-[44px] text-[15px]" onClick={() => setEdit({ active: true, order: (rows?.at(-1)?.order ?? -1) + 1 })} data-testid="admin-add">
             <Plus size={18} /> Add
           </button>
         </div>
       </div>
-      {msg && (
-        <p className={`mt-3 rounded-2xl px-4 py-3 text-[15px] ${msg.startsWith('Error') ? 'bg-red-500/10 text-red-600' : 'bg-[rgb(11_128_69/0.1)] text-[#0b7a43]'}`} role="status" data-testid="admin-msg">
-          {msg}
-        </p>
-      )}
+      <Msg msg={msg} />
       <ul className="mt-4 grid gap-2">
         {!rows && <li className="card h-20 animate-pulse" />}
         {rows?.map((r, i) => (
@@ -467,7 +572,7 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
                 {typeof r.price === 'number' ? ` · ₹${r.price}` : ''}
               </p>
             </div>
-            <IconBtn label={r.active ? 'Hide' : 'Show'} onClick={() => run(() => write(r._id, { ...r, active: !r.active }))}>
+            <IconBtn label={r.active ? 'Hide' : 'Show'} onClick={() => run(() => write([r._id, { ...r, active: !r.active }]))}>
               {r.active ? <Eye size={18} /> : <EyeOff size={18} />}
             </IconBtn>
             <IconBtn label="Move up" onClick={() => move(i, -1)} disabled={i === 0}>
@@ -483,10 +588,7 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
               label="Delete"
               onClick={() => {
                 if (window.confirm(`Delete "${String(r[schema.titleKey] ?? r._id)}"?`))
-                  run(async () => {
-                    const { db, fs } = await getDb()
-                    await fs.deleteDoc(fs.doc(db, col(name), r._id))
-                  }, 'Deleted')
+                  run(() => write([r._id, null]), 'Deleted')
               }}
             >
               <Trash2 size={18} />
@@ -504,61 +606,13 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
             run(async () => {
               const id = edit._id ?? slug(String(data[schema.idKey] ?? ''))
               if (!id) throw new Error(`${schema.idKey} is required`)
-              await write(id, { ...data, [schema.idKey]: edit._id ? data[schema.idKey] : id })
+              await write([id, { ...data, [schema.idKey]: edit._id ? data[schema.idKey] : id }])
               setEdit(null)
             })
           }
         />
       )}
     </section>
-  )
-}
-
-const defined = (o: Record<string, unknown>) => deepClean(o) as Record<string, unknown>
-
-/** Writes the bundled data.json into every pf_* collection. Idempotent: doc ids are the slugs/ids. */
-export async function importStarterData() {
-  const { db, fs } = await getDb()
-  const all = bundled as unknown as Record<string, Record<string, unknown>[]>
-  const idKey = (c: CollectionName) => (c === 'websites' || c === 'software' || c === 'clients' ? 'slug' : 'id')
-  let n = 0
-  for (const c of COLLECTIONS) {
-    const list = all[c] ?? []
-    for (let i = 0; i < list.length; i += 400) {
-      const batch = fs.writeBatch(db)
-      for (const r of list.slice(i, i + 400)) {
-        batch.set(fs.doc(db, col(c), String(r[idKey(c)])), { ...defined(r), updatedAt: fs.serverTimestamp() })
-        n++
-      }
-      await batch.commit()
-    }
-  }
-  await fs.setDoc(fs.doc(db, col('settings'), 'company'), { ...defined(bundled.company as unknown as Record<string, unknown>), updatedAt: fs.serverTimestamp() })
-  return n + 1
-}
-
-function ImportAll({ onDone }: { onDone: () => void }) {
-  const [state, setState] = useState('')
-  return (
-    <button
-      type="button"
-      className="btn-ghost min-h-[44px] text-[15px]"
-      data-testid="admin-import-all"
-      disabled={state === 'Importing…'}
-      onClick={async () => {
-        if (!window.confirm('Import the starter data (data.json) into Firestore? Existing items with the same id are overwritten.')) return
-        setState('Importing…')
-        try {
-          const n = await importStarterData()
-          setState(`Imported ${n} items`)
-          onDone()
-        } catch (e) {
-          setState(`Error: ${(e as Error).message}`)
-        }
-      }}
-    >
-      <Database size={18} /> {state || 'Import starter data'}
-    </button>
   )
 }
 
@@ -603,9 +657,11 @@ function Editor({ schema, initial, busy, onClose, onSave }: { schema: Schema; in
           {schema.fields.map((f) => (
             <FieldInput key={f.key} f={f} value={v[f.key]} disabled={f.key === schema.idKey && !!initial._id} onChange={(x) => set(f.key, x)} />
           ))}
-          <label className="flex items-center gap-3 text-[16px] font-medium">
-            <input type="checkbox" className="h-5 w-5" checked={v.active !== false} onChange={(e) => set('active', e.target.checked)} /> Show on website
-          </label>
+          {schema !== COMPANY && (
+            <label className="flex items-center gap-3 text-[16px] font-medium">
+              <input type="checkbox" className="h-5 w-5" checked={v.active !== false} onChange={(e) => set('active', e.target.checked)} /> Show on website
+            </label>
+          )}
         </div>
         {missing.length > 0 && <p className="mt-4 text-[14px] text-ink-3">Required: {missing.join(', ')}</p>}
         <button type="submit" className="btn-primary mt-6 w-full" disabled={busy || missing.length > 0} data-testid="admin-save">

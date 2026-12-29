@@ -3,8 +3,10 @@ import { ArrowRight, Play } from 'lucide-react'
 import type { CSSProperties, KeyboardEvent, PointerEvent as RPointerEvent } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import ADS from '../../data/ad-carousel.json'
+import ALL from '../../data/ad-carousel.json'
+import { useContent } from '../../data/content'
 import { useLang } from '../../i18n/lang'
+import { shown } from '../../lib/pageVideos'
 import { WhatsAppIcon } from '../../lib/brandIcons'
 import { waTo } from '../../lib/site'
 import { VIDEO_CATS } from '../../lib/videos'
@@ -18,13 +20,12 @@ import './glassreel.css'
  * foot shows only "I want an ad like this". Moving to another card stops it.
  * Data = scripts/build-ad-carousel.py (one real client ad per card, posters saved in public/adcards).
  */
-type Ad = (typeof ADS)[number]
-const N = ADS.length
+type Ad = (typeof ALL)[number]
 const STEP = 2000 // slideshow: one card every 2 s (founder 21 Dec)
-const wrap = (i: number) => ((i % N) + N) % N
+const wrap = (i: number, N: number) => ((i % N) + N) % N
 /** signed distance from the front card, shortest way round */
-const offset = (i: number, active: number) => {
-  let d = wrap(i - active)
+const offset = (i: number, active: number, N: number) => {
+  let d = wrap(i - active, N)
   if (d > N / 2) d -= N
   return d
 }
@@ -44,7 +45,14 @@ function pose(d: number, phone: boolean, cw: number) {
 }
 const opacityAt = (d: number) => OP[Math.min(4, Math.abs(d))]
 
+/** Cards hidden in /admin are left out. */
 export function GlassReel() {
+  const ads = shown(ALL, useContent().hiddenVideos)
+  return ads.length ? <Reel key={ads.length} ads={ads} /> : null
+}
+
+function Reel({ ads: ADS }: { ads: Ad[] }) {
+  const N = ADS.length
   const { t, lang } = useLang()
   const reduce = !!useReducedMotion()
   const stage = useRef<HTMLDivElement>(null)
@@ -87,8 +95,8 @@ export function GlassReel() {
   // any move stops the playing ad
   const setActive = useCallback((fn: (a: number) => number) => {
     setLive(false)
-    setActiveRaw((a) => wrap(fn(a)))
-  }, [])
+    setActiveRaw((a) => wrap(fn(a), N))
+  }, [N])
   const go = useCallback((i: number) => setActive(() => i), [setActive])
   const next = useCallback(() => setActive((a) => a + 1), [setActive])
   const prev = useCallback(() => setActive((a) => a - 1), [setActive])
@@ -208,7 +216,7 @@ export function GlassReel() {
         <div className="gr-glow" aria-hidden />
         <div className="gr-track" onPointerDown={down} onPointerUp={up} onPointerCancel={() => (drag.current = null)}>
           {ADS.map((a, i) => {
-            const d = offset(i, active)
+            const d = offset(i, active, N)
             const front = d === 0
             const shown = Math.abs(d) <= 3
             const on = front && live

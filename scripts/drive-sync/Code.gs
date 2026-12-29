@@ -379,7 +379,7 @@ function adminView(s) {
     d[x.status === 'live' ? 'live' : 'skipped']++;
   });
   var pick = function (st, n) { return all.filter(function (x) { return x.status === st; }).slice(0, n); };
-  return { run: s.run || null, lastScan: s.lastScan || 0, live: all.filter(function (x) { return x.status === 'live'; }).length, check: pick('check', 100), held: pick('hold', 50), failed: pick('error', 30), days: Object.keys(days).sort().reverse().map(function (d) { return days[d]; }), categories: CATS, searchReady: Number(props().getProperty('SEARCH_COUNT') || 0), searchLeft: Number(props().getProperty('SEARCH_LEFT') || 0) };
+  return { run: s.run || null, lastScan: s.lastScan || 0, live: all.filter(function (x) { return x.status === 'live'; }).length, check: pick('check', 100), held: pick('hold', 50), failed: pick('error', 30), hidden: all.filter(function (x) { return x.status === 'live' && x.hidden; }), days: Object.keys(days).sort().reverse().map(function (d) { return days[d]; }), categories: CATS, searchReady: Number(props().getProperty('SEARCH_COUNT') || 0), searchLeft: Number(props().getProperty('SEARCH_LEFT') || 0) };
 }
 
 /* ---------- AI ---------- */

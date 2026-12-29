@@ -30,7 +30,8 @@ export async function getApp(): Promise<FirebaseApp> {
 
 export async function getDb() {
   const app = await getApp()
-  const fs = await import('firebase/firestore')
+  // Lite = plain requests, no open connection: with the full SDK a save with Telugu text never finished in WebKit (29 Dec)
+  const fs = await import('firebase/firestore/lite')
   const db = fs.getFirestore(app)
   if (useEmulator && !emulatorsWired) {
     emulatorsWired = true

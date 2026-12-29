@@ -1,6 +1,7 @@
 import { ChevronDown, ExternalLink, Eye, EyeOff, Folder, Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { getAuthMod } from '../../lib/firebase'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { call } from './api'
+import { VideoLibrary } from './VideoLibrary'
 
 // /admin > Videos. No button (founder, 29 Dec): the Google script syncs by itself every day at 2 PM (scripts/drive-sync/Code.gs).
 // This page shows how far a run is (and moves it along while open), and is the place to check, hide or re-sort videos.
@@ -42,20 +43,13 @@ interface View {
   check: Item[]
   held: Item[]
   failed: Item[]
+  hidden?: Item[] // hidden videos the sync added
   days?: DayInfo[] // missing only while the Google script is an older version
   categories: string[]
   searchReady: number
   searchLeft: number
 }
 
-async function call<T = View>(body: Record<string, unknown>): Promise<T> {
-  const { auth } = await getAuthMod()
-  const token = await auth.currentUser?.getIdToken()
-  const r = await fetch('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
-  const j = (await r.json().catch(() => ({ error: `HTTP ${r.status}` }))) as T & { error?: string }
-  if (j.error) throw new Error(j.error)
-  return j
-}
 /** Something stopped it (mostly Google's AI being busy): the script goes on by itself within 10 minutes. */
 const paused = (r?: Run | null) => !!r?.active && (r.pausedUntil ?? 0) > Date.now()
 const dayName = (iso: string) => new Date(`${iso}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
@@ -67,6 +61,8 @@ function nextSync() {
 const reason = (why: string) =>
   /^AI (429|5\d\d)/.test(why) ? 'Google AI ippudu busy ga undi.' : /^AI 40[13]/.test(why) ? 'AI key panicheyyatledu, developer ki cheppandi.' : why === 'No picture yet' ? 'Google inka video picture ready cheyyaledu.' : why
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+const NONE: string[] = []
 
 export function VideoSync() {
   const [v, setV] = useState<View | null>(null)
@@ -85,7 +81,7 @@ export function VideoSync() {
     let fails = 0
     while (alive.current) {
       try {
-        const x = await call({ action: 'step' })
+        const x = await call<View>({ action: 'step' })
         fails = 0
         if (!alive.current) break
         setV(x)
@@ -106,7 +102,7 @@ export function VideoSync() {
 
   useEffect(() => {
     alive.current = true
-    call({ action: 'status' })
+    call<View>({ action: 'status' })
       .then((x) => {
         if (!alive.current) return
         setV(x)
@@ -122,13 +118,17 @@ export function VideoSync() {
     setSaving(key)
     setErr('')
     try {
-      setV(await call({ action: 'set', ...body }))
+      setV(await call<View>({ action: 'set', ...body }))
     } catch (e) {
       setErr((e as Error).message)
     } finally {
       setSaving('')
     }
   }
+
+  const off = useMemo(() => (v?.hidden ?? []).map((x) => ({ id: x.id, category: x.category, date: x.date, desc: x.text })), [v?.hidden])
+  const dayKey = v?.days?.map((d) => d.date).join() ?? ''
+  const skipDays = useMemo(() => dayKey.split(','), [dayKey])
 
   if (err === 'setup')
     return (
@@ -230,6 +230,7 @@ export function VideoSync() {
           ))}
         </List>
       )}
+      {(v || err) && <VideoLibrary off={off} skipDays={dayKey ? skipDays : NONE} lock={active} />}
     </section>
   )
 }
@@ -266,7 +267,7 @@ function Day({ d, first, cats, lock }: { d: DayInfo; first: boolean; cats: strin
   const change = async (src: string, body: Record<string, unknown>) => {
     setSaving(src)
     try {
-      await call({ action: 'set', ...body })
+      await call<View>({ action: 'set', ...body })
       await load()
     } catch (e) {
       setErr((e as Error).message)

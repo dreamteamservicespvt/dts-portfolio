@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, t
 import { ArrowUpRight, Play, Share2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { portal } from '../../lib/portal'
+import { useContent } from '../../data/content'
 import type { Client, SocialPlatform } from '../../data/types'
 import { useLang } from '../../i18n/lang'
 import { dict, type StringKey } from '../../i18n/strings'
@@ -162,7 +163,7 @@ export function ClientSheet({ client, origin, onClose, social }: { client: Clien
   useEffect(() => setPlaying(null), [client])
 
   const c = client
-  const videos = clientVideos(c)
+  const videos = clientVideos(c, useContent().hiddenVideos)
   const logo = c ? c.logoUrl || logoPath(c.logo) : ''
   const hasLogo = !!logo && hasAsset(logo)
   const name = c ? tr(c, 'name') : ''

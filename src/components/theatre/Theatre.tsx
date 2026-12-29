@@ -3,7 +3,9 @@ import '@fontsource/outfit/700.css'
 import { Armchair, Hand, LocateFixed, Play, Pointer, SkipForward, Undo2, VolumeX, X } from 'lucide-react'
 import { type CSSProperties, Fragment, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react'
 import filmsJson from '../../data/cinematic.json'
+import { useContent } from '../../data/content'
 import { useLang } from '../../i18n/lang'
+import { shown } from '../../lib/pageVideos'
 import { waTo } from '../../lib/site'
 import { WhatsAppIcon } from '../../lib/brandIcons'
 import { Reveal } from '../ui'
@@ -220,7 +222,8 @@ export function Theatre() {
   const [clean, setClean] = useState(false)
   /** the tap hint: 0 = never tapped, 1 = just put away for the first time ("tap again"), 2 = knows it */
   const [taps, setTaps] = useState(0)
-  const f = FILMS[film]
+  const films = shown(FILMS, useContent().hiddenVideos)
+  const f = films[film] ?? films[0] ?? FILMS[0]
 
   // ---------- the hall ----------
   useEffect(() => {
@@ -786,7 +789,7 @@ export function Theatre() {
             <span>{x.filmsSub[0]}</span> <span>{x.filmsSub[1]}</span>
           </p>
         </Reveal>
-        <FilmDeck films={FILMS} current={film} poster={poster} checkPoster={checkPoster} wantText={wantText} onPick={pickFilm} t={x.deck} />
+        <FilmDeck key={films.length} films={films} current={film} poster={poster} checkPoster={checkPoster} wantText={wantText} onPick={pickFilm} t={x.deck} />
         <MiniTheatre lang={lang} t={x.mini} wa={x.wa} />
       </section>
     </div>

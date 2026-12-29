@@ -4,7 +4,9 @@ import { BadgeCheck, Flame, Smartphone } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ads from '../../data/ad-carousel.json'
 import cats from '../../data/video-cats.json'
+import { useContent } from '../../data/content'
 import { useLang } from '../../i18n/lang'
+import { shown } from '../../lib/pageVideos'
 import { waTo } from '../../lib/site'
 import { Logo } from '../Media'
 
@@ -137,6 +139,7 @@ function dripPath() {
 
 export function SocialStory({ clients, pages }: { clients: number; pages: number }) {
   const { t, lang } = useLang()
+  const { hiddenVideos } = useContent()
   const pin = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLDivElement>(null)
@@ -149,7 +152,7 @@ export function SocialStory({ clients, pages }: { clients: number; pages: number
   const spin = useRef(0)
   const vids = useRef<(HTMLVideoElement | null)[]>([])
   const [geo, setGeo] = useState<Geo | null>(null)
-  const list = useMemo(() => (ads as Ad[]).slice(0, N), [])
+  const list = useMemo(() => shown(ads as (Ad & { id: string })[], hiddenVideos).slice(0, N), [hiddenVideos])
   const total = (cats as { total: number }).total
   const path = useMemo(dripPath, [])
 

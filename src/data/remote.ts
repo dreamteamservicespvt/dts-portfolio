@@ -5,7 +5,7 @@ type Doc = Record<string, unknown> & { order?: number; active?: boolean }
 
 /** Reads active docs from every collection; falls back per collection to the bundled data when empty. */
 export async function fetchContent(fallback: Content): Promise<Content | null> {
-  // Firestore Lite: read-only REST client, ~4x smaller than the full SDK (the admin uses the full SDK)
+  // Firestore Lite: read-only REST client, ~4x smaller than the full SDK
   const fs = await import('firebase/firestore/lite')
   const db = fs.getFirestore(await getApp())
   if (useEmulator) {
@@ -21,13 +21,14 @@ export async function fetchContent(fallback: Content): Promise<Content | null> {
       return [] as Doc[] // one unreadable collection (e.g. rules not yet updated) must not hide the rest
     }
   }
-  const [companySnap, ...lists] = await Promise.all([
+  const [companySnap, hiddenVideos, ...lists] = await Promise.all([
     fs.getDoc(fs.doc(db, col('settings'), 'company')),
+    fs.getDoc(fs.doc(db, col('settings'), 'site')).then((d) => (d.data()?.hiddenVideos as string[] | undefined) ?? [], () => [] as string[]),
     ...COLLECTIONS.map(read),
   ])
   const by = Object.fromEntries(COLLECTIONS.map((c, i) => [c, lists[i]])) as unknown as Record<CollectionName, Doc[]>
   const total = Object.values(by).reduce((n, l) => n + l.length, 0)
-  if (!companySnap.exists() && total === 0) return null // project not seeded yet
+  if (!companySnap.exists() && total === 0 && !hiddenVideos.length) return null // project not seeded yet
 
   const pick = <K extends keyof Content>(k: K & CollectionName): Content[K] =>
     (by[k].length ? by[k] : fallback[k]) as unknown as Content[K]
@@ -42,6 +43,7 @@ export async function fetchContent(fallback: Content): Promise<Content | null> {
     clients: normClients(pick('clients')),
     designItems: pick('designItems'),
     combos: pick('combos'),
+    hiddenVideos,
   }
 }
 
