@@ -1,6 +1,6 @@
 # DTS Portfolio - HANDOFF
 
-Last updated: 2026-12-29 (video sync built; waits for the one-time Google + Vercel setup)
+Last updated: 2026-12-29 (/admin sign-in = ID + password; video sync still waits for the Vercel values)
 
 ## Goal
 Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone-first, English/Telugu, deep links +
@@ -8,11 +8,13 @@ Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone
 Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.md` (open only when a detail is needed).
 
 ## State
+- **29 Dec: /admin sign-in = ID + password, Google button removed** (founder). `SignIn` in `src/pages/Admin.tsx`, Firebase Email/Password (already on in dts-review). ID = the admin email or just the part before @. The password is set only by the mail link of "Set or forgot password" (first time it makes the account itself); that also makes the email verified, which the database rules and `/api/sync` need. Never write a password in the repo (public). LOCAL COMMIT, NOT PUSHED: live still shows Google until the founder says push.
+- **29 Dec, checked live: the sync setup has NOT reached the site.** `/api/sync` answers "setup" (DRIVE_SYNC_URL / DRIVE_SYNC_SECRET missing) and no redeploy after the 1:25 pm push was seen. Needs the 4 values in Vercel `dts-portfolio` (Production) + Redeploy (a push also counts). Then: first sync run, check 10 videos' business types. This laptop's Chrome login has no access to that Vercel team.
 - **29 Dec: "Sync videos" (team Drive -> /ads/videos).** Design `docs/superpowers/specs/2026-12-29-video-sync-design.md`; setup (founder, once, about 10 min) `scripts/drive-sync/README.md`. **NOT WORKING UNTIL that setup is done**: before it `/api/videos` answers an empty list (the 2,096 show as before) and /admin > Videos says "setup inka avvaledu".
   - `scripts/drive-sync/Code.gs` runs in the DTS Google account; `api/sync|videos|search.ts`; `src/components/admin/VideoSync.tsx`. Never tried against the real Drive or Gemini yet: on the first real run check 10 videos' business types, and tune the cut-off in `api/_lib/rank.ts` with real searches.
   - Team files are "anyone with the link = EDITOR": never put their ids on the public site, only the view-only copies.
   - DTS OS is not used (file names carry no job id, jobs have no business type).
-  - Tests: `node --test tests/drive-sync.test.mjs` (9), `node tests/video-sync-ui.mjs` (emulators + dev server; ENGINE=webkit too). `tests/admin-e2e.mjs` stops at its /social step: that step is older than the 23 Dec /social redesign (logos, no names).
+  - Tests: `node --test tests/drive-sync.test.mjs` (9), `node tests/video-sync-ui.mjs` (emulators + dev server; ENGINE=webkit too, one engine at a time: they share one account). `tests/admin-e2e.mjs` stops at its /social step: that step is older than the 23 Dec /social redesign (logos, no names).
   - Once search works live, change the placeholder `videos.search` (now 'Search a business type') to say that offers and cities work too.
   - Next: a Google-indexable page per video (VideoObject + video sitemap).
   - Founder's "bold with stars" (29 Dec) was for the WhatsApp API template in DTS OS (other chat). The same change for this site's wa.me messages is ready in `git stash` ("WhatsApp bold key points"), not applied: only if the founder wants it.

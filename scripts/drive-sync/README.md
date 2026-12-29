@@ -15,7 +15,7 @@ Idhi okkasaari chesthe chaalu. Tharvatha `/admin` > Videos > **Sync videos** okk
    - `DRIVE_SYNC_URL` = step 7 URL
    - `DRIVE_SYNC_SECRET` = step 6 code
    - `GEMINI_API_KEY` = step 1 key
-   - `ADMIN_EMAILS` = `/admin` lo login ayye Gmail
+   - `ADMIN_EMAILS` = `/admin` lo ID ga vaade email
 9. **Deployments** > paina unna deployment `...` > **Redeploy**.
 
 Keys chat lo, WhatsApp lo, GitHub lo pettakandi.

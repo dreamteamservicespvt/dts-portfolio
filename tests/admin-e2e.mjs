@@ -24,29 +24,47 @@ await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
 const page = await ctx.newPage()
 page.on('dialog', (d) => d.accept())
 
-async function signIn(email) {
+const PW = 'emulator-only-1'
+const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts'
+const account = (email) => fetch(`${AUTH}:signUp?key=demo-key`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PW }) })
+const mails = async () => (await (await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-dts/oobCodes')).json()).oobCodes ?? []
+async function signIn(id, pw = PW) {
   await page.goto(BASE + '/admin')
-  const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByTestId('admin-google').click()])
-  await popup.waitForLoadState()
-  await popup.getByText('Add new account').click()
-  await popup.locator('#email-input').fill(email)
-  await popup.locator('#display-name-input').fill(email.split('@')[0]).catch(() => {})
-  await popup.getByText('Sign in with Google.com').click()
-  await popup.waitForEvent('close').catch(() => {})
+  await page.getByTestId('admin-id').fill(id)
+  await page.getByTestId('admin-password').fill(pw)
+  await page.getByTestId('admin-submit').click()
 }
 
 try {
-  // 1. stranger is refused
+  // 1. strangers and wrong passwords are refused, no Google button
+  await account('stranger@gmail.com')
   await signIn('stranger@gmail.com')
   await page.getByTestId('admin-denied').waitFor({ timeout: 15000 })
-  ok('non-allowlisted Google account sees "Not allowed"')
+  ok('account outside the team list sees "Not allowed"')
   await page.getByRole('button', { name: 'Sign out' }).click()
+  await signIn('stranger@gmail.com', 'wrong-one')
+  await page.getByTestId('admin-error').filter({ hasText: 'thappu' }).waitFor()
+  assert.equal(await page.getByText('Google').count(), 0)
+  await page.getByTestId('admin-id').fill('stranger2@gmail.com')
+  await page.getByTestId('admin-forgot').click()
+  await page.getByTestId('admin-note').waitFor()
+  assert.equal((await mails()).length, 0)
+  ok('wrong password refused, no Google button, no mail for an ID outside the list')
 
-  // 2. owner signs in, imports starter data
-  await signIn('owner@dts.test')
+  // 2. first time: no account yet -> mail link sets the password -> short ID signs in
+  await page.getByTestId('admin-id').fill('owner')
+  await page.getByTestId('admin-forgot').click()
+  await page.getByTestId('admin-forgot').filter({ hasText: 'Set or forgot' }).waitFor()
+  await page.waitForFunction(async () => ((await (await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-dts/oobCodes')).json()).oobCodes ?? []).length === 1)
+  const [mail] = await mails()
+  assert.equal(mail.email, 'owner@dts.test')
+  assert.equal(mail.requestType, 'PASSWORD_RESET')
+  assert.equal(await page.getByTestId('admin-signin').count(), 1)
+  await fetch(`${AUTH}:resetPassword?key=demo-key`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ oobCode: mail.oobCode, newPassword: PW }) })
+  await signIn('owner')
   await page.getByRole('tab', { name: 'Websites' }).click({ timeout: 15000 }) // Videos is the first tab since 29 Dec
   await page.getByTestId('admin-import-all').waitFor({ timeout: 15000 })
-  ok('allowlisted admin reaches the dashboard')
+  ok('password set through the mail link, short ID reaches the dashboard')
   await page.getByTestId('admin-import-all').click()
   await page.getByText(/Imported \d+ items/).waitFor({ timeout: 30000 })
   const n = (await db.collection('pf_websites').get()).size

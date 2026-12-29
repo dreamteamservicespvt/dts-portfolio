@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Database, Eye, EyeOff, ImagePlus, Loader2, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Media'
 import { VideoSync } from '../components/admin/VideoSync'
 import { bundled } from '../data/content'
@@ -192,7 +192,7 @@ function NotConnected() {
         <h1 className="mt-5 text-[30px] font-bold tracking-[-0.02em]">Connect Firebase to enable editing</h1>
         <p className="mt-3 text-[17px] text-ink-2">The website is running from the built-in price list. To edit websites, prices, ad samples and clients here, add the Firebase keys.</p>
         <ol className="mt-6 grid gap-2 text-left text-[15px] text-ink-2">
-          <li className="rounded-2xl bg-surface-2 p-4">1. Create a Firebase project, enable Google sign-in and Firestore.</li>
+          <li className="rounded-2xl bg-surface-2 p-4">1. Create a Firebase project, enable Email/Password sign-in and Firestore.</li>
           <li className="rounded-2xl bg-surface-2 p-4">
             2. Add the <code className="font-semibold">VITE_FIREBASE_*</code> and <code className="font-semibold">VITE_ADMIN_EMAILS</code> values in Vercel, then redeploy.
           </li>
@@ -209,26 +209,20 @@ interface U {
   email: string
   name: string
 }
+const toU = (u: { email: string | null; displayName: string | null } | null): U | null => (u ? { email: (u.email || '').toLowerCase(), name: u.displayName || u.email || '' } : null)
 
 function Gate() {
   const [user, setUser] = useState<U | null | undefined>(undefined)
-  const [err, setErr] = useState('')
+  const quiet = useRef(false) // SignIn sets it while it uses an account only to send a mail
   useEffect(() => {
     let unsub = () => {}
     getAuthMod().then(({ auth, a }) => {
-      unsub = a.onAuthStateChanged(auth, (u) => setUser(u ? { email: (u.email || '').toLowerCase(), name: u.displayName || u.email || '' } : null))
+      unsub = a.onAuthStateChanged(auth, (u) => {
+        if (!quiet.current) setUser(toU(u))
+      })
     })
     return () => unsub()
   }, [])
-  const signIn = async () => {
-    setErr('')
-    try {
-      const { auth, a } = await getAuthMod()
-      await a.signInWithPopup(auth, new a.GoogleAuthProvider())
-    } catch (e) {
-      setErr((e as Error).message)
-    }
-  }
   const signOut = async () => {
     const { auth, a } = await getAuthMod()
     await a.signOut(auth)
@@ -241,26 +235,7 @@ function Gate() {
         </div>
       </Shell>
     )
-  if (!user)
-    return (
-      <Shell>
-        <div className="card mx-auto max-w-[460px] p-8 text-center sm:p-10">
-          <Logo variant="mark" className="mx-auto h-10 w-auto" />
-          <h1 className="mt-6 text-[28px] font-bold tracking-[-0.02em]">Team sign in</h1>
-          <p className="mt-2 text-ink-2">Only Dream Team Services staff can edit.</p>
-          <button type="button" onClick={signIn} className="btn-primary mt-7 w-full" data-testid="admin-google">
-            <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden>
-              <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-              <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-              <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-              <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-            </svg>
-            Continue with Google
-          </button>
-          {err && <p className="mt-4 text-[14px] text-red-600">{err}</p>}
-        </div>
-      </Shell>
-    )
+  if (!user) return <SignIn quiet={quiet} onUser={setUser} />
   if (!adminEmails.includes(user.email))
     return (
       <Shell>
@@ -274,6 +249,108 @@ function Gate() {
       </Shell>
     )
   return <Dashboard user={user} onSignOut={signOut} />
+}
+
+/** ID + password. The password is set only through the mail link, so whoever sets it owns the mailbox (database rules and /api/sync want a verified email). */
+function SignIn({ quiet, onUser }: { quiet: React.MutableRefObject<boolean>; onUser: (u: U | null) => void }) {
+  const [id, setId] = useState('')
+  const [pw, setPw] = useState('')
+  const [show, setShow] = useState(false)
+  const [busy, setBusy] = useState<'' | 'in' | 'mail'>('')
+  const [err, setErr] = useState('')
+  const [note, setNote] = useState('')
+  // "dreamteam" is enough for dreamteam@gmail.com when that address is on the team list
+  const email = () => {
+    const t = id.trim().toLowerCase()
+    return t.includes('@') ? t : (adminEmails.find((e) => e.split('@')[0] === t) ?? t)
+  }
+  const run = async (kind: 'in' | 'mail', job: () => Promise<void>) => {
+    if (busy) return
+    setErr('')
+    setNote('')
+    setBusy(kind)
+    try {
+      await job()
+    } catch (e) {
+      setErr(signInError(e))
+    } finally {
+      quiet.current = false
+      setBusy('')
+    }
+  }
+  const signIn = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!id.trim() || !pw) return setErr('ID, password rendu type cheyyandi.')
+    run('in', async () => {
+      const { auth, a } = await getAuthMod()
+      quiet.current = true
+      const { user: u } = await a.signInWithEmailAndPassword(auth, email(), pw)
+      if (!u.emailVerified && adminEmails.includes(email())) {
+        await a.sendEmailVerification(u).finally(() => a.signOut(auth))
+        return setNote('Mee email ki oka link pampamu. Adhi open chesi, malli ikkada sign in cheyyandi.')
+      }
+      onUser(toU(u))
+    })
+  }
+  const mailLink = () => {
+    if (!id.trim()) return setErr('Mundu mee ID type cheyyandi.')
+    run('mail', async () => {
+      const to = email()
+      if (adminEmails.includes(to)) {
+        const { auth, a } = await getAuthMod()
+        quiet.current = true
+        // First time there is no account yet, and Firebase then sends nothing: make one with a password nobody knows.
+        await a.createUserWithEmailAndPassword(auth, to, `${crypto.randomUUID()}aA1!`).then(
+          () => a.signOut(auth),
+          (e: { code?: string }) => {
+            if (e.code !== 'auth/email-already-in-use') throw e
+          },
+        )
+        await a.sendPasswordResetEmail(auth, to)
+      }
+      setNote('Ee ID team list lo unte, daani email ki password link vasthundhi. Spam folder kuda chudandi.')
+    })
+  }
+  return (
+    <Shell>
+      <form onSubmit={signIn} noValidate className="card mx-auto max-w-[460px] p-8 text-center sm:p-10" data-testid="admin-signin">
+        <Logo variant="mark" className="mx-auto h-10 w-auto" />
+        <h1 className="mt-6 text-[28px] font-bold tracking-[-0.02em]">Team sign in</h1>
+        <p className="mt-2 text-ink-2">Only Dream Team Services staff can edit.</p>
+        <label className="mt-7 block text-left text-[14px] font-semibold text-ink-2">
+          ID
+          <input className={inputCls} type="text" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={id} onChange={(e) => setId(e.target.value)} data-testid="admin-id" />
+        </label>
+        <div className="relative mt-4 text-left">
+          <label className="block text-[14px] font-semibold text-ink-2">
+            Password
+            <input className={inputCls + ' pr-14'} type={show ? 'text' : 'password'} name="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} data-testid="admin-password" />
+          </label>
+          <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} className="absolute bottom-0.5 right-1 grid h-11 w-11 place-items-center text-ink-3">
+            {show ? <EyeOff size={20} /> : <Eye size={20} />}
+          </button>
+        </div>
+        <div aria-live="polite">
+          {err && <p className="mt-4 text-[14px] text-red-600 dark:text-red-400" data-testid="admin-error">{err}</p>}
+          {note && <p className="mt-4 text-[14px] text-ink-2" data-testid="admin-note">{note}</p>}
+        </div>
+        <button type="submit" disabled={!!busy} className="btn-primary mt-6 w-full" data-testid="admin-submit">
+          {busy === 'in' && <Loader2 size={20} className="animate-spin" />} Sign in
+        </button>
+        <button type="button" onClick={mailLink} disabled={!!busy} className="mt-3 min-h-[44px] w-full text-[15px] font-semibold text-ink-2 underline-offset-4 hover:underline" data-testid="admin-forgot">
+          {busy === 'mail' ? 'Pampisthunnam…' : 'Set or forgot password'}
+        </button>
+      </form>
+    </Shell>
+  )
+}
+
+function signInError(e: unknown) {
+  const code = (e as { code?: string }).code ?? ''
+  if (['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(code)) return 'ID leka password thappu.'
+  if (code === 'auth/too-many-requests') return 'Chala sarlu try chesaru. Konni nimishalu aagi malli try cheyyandi.'
+  if (code === 'auth/network-request-failed') return 'Internet connection chusi malli try cheyyandi.'
+  return (e as Error).message
 }
 
 function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {

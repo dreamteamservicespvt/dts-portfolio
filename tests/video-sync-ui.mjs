@@ -15,7 +15,6 @@ const view = () => ({ run, live: live.length, check, held: [item(91, 'hold', { n
 const browser = await engine.launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
-// set after the sign-in: the emulator's popup does not finish while requests are intercepted
 const fakeGoogle = async () => {
   await ctx.route('**/drive.google.com/**', (r) => r.abort())
   await ctx.route('**/api/sync', async (r) => {
@@ -50,13 +49,15 @@ const shot = async (n) => {
 }
 try {
   await page.goto(BASE + '/admin')
-  const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByTestId('admin-google').click()])
-  await popup.waitForLoadState()
-  await popup.getByText('Add new account').click()
-  await popup.locator('#email-input').fill('owner@dts.test')
-  await popup.locator('#display-name-input').fill('owner')
-  await popup.waitForTimeout(500) // the emulator's form checks the fields first
-  await popup.getByText('Sign in with Google.com').click()
+  const api = (path, body, headers = {}) => fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/' + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }).then((r) => r.json())
+  const ID = `owner@dts.test`, PW = 'emulator-only-1', admin = { authorization: 'Bearer owner' }
+  await api('accounts:signUp?key=demo-key', { email: ID, password: PW })
+  const { users } = await api('projects/demo-dts/accounts:lookup', { email: [ID] }, admin)
+  await api('projects/demo-dts/accounts:update', { localId: users[0].localId, password: PW, emailVerified: true }, admin)
+  if (SHOTS) await shot('signin')
+  await page.getByTestId('admin-id').fill(ID)
+  await page.getByTestId('admin-password').fill(PW)
+  await page.getByTestId('admin-submit').click()
   const btn = page.getByTestId('sync-button'), text = page.getByTestId('sync-text')
   await btn.waitFor({ timeout: 20000 })
   await fakeGoogle()
