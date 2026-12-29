@@ -1,0 +1,20 @@
+import { adminEmail } from './_lib/auth.js'
+import { configured, drive, json } from './_lib/drive.js'
+
+// /admin > Videos: start, step (called again and again until done), status, set (hide, show, change type).
+export const maxDuration = 60
+
+const ACTIONS = ['status', 'start', 'step', 'set']
+
+export async function POST(req: Request) {
+  try {
+    if (!configured()) return json({ error: 'setup' }, 503)
+    if (!(await adminEmail(req))) return json({ error: 'Please sign in again with the admin account.' }, 401)
+    const b = (await req.json().catch(() => ({}))) as Record<string, unknown>
+    if (!ACTIONS.includes(String(b.action))) return json({ error: 'unknown action' }, 400)
+    const s = (k: string) => (typeof b[k] === 'string' ? (b[k] as string).slice(0, 120) : undefined)
+    return json(await drive({ action: b.action, what: s('what'), id: s('id'), src: s('src'), category: s('category') }))
+  } catch (e) {
+    return json({ error: (e as Error).message }, 502)
+  }
+}

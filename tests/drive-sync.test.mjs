@@ -1,0 +1,198 @@
+// node --test tests/drive-sync.test.mjs : the Google script against a fake Drive + fake AI, the search ranking and the admin sign-in check.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import vm from 'node:vm'
+import { generateKeyPairSync, sign } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { build } from 'esbuild'
+
+const src = readFileSync('scripts/drive-sync/Code.gs', 'utf8')
+const DAY = 864e5
+const iso = (d) => new Date(Date.now() - d * DAY).toISOString()
+
+function world() {
+  const w = { now: Date.now(), files: {}, stored: {}, props: { GEMINI_API_KEY: 'k' }, public: [], ai: {}, aiFail: 0, copies: 0, lockBusy: false, triggers: [] }
+  const cats = vm.runInNewContext(src + ';CATS')
+  const F = 'application/vnd.google-apps.folder'
+  const add = (id, o) => (w.files[id] = { id, trashed: false, mine: false, ...o })
+  add('ROOT', { name: 'ADS FROM THE TRACKING WEBISTE', mimeType: F, mine: true, parents: ['my'] })
+  add('PORT', { name: 'Portfolio', mimeType: F, mine: true, parents: ['my'] })
+  cats.forEach((c, i) => add('cat' + i, { name: c, mimeType: F, mine: true, parents: ['PORT'] }))
+  add('17c9SEyP4bq7jSvGEoFdZmlU0X9zTtNFr', { name: 'old', mimeType: 'video/mp4', md5Checksum: 'old-md5-000000000000', parents: ['cat18'], createdTime: iso(12) })
+  add('member', { name: 'Bhanu', mimeType: F, parents: ['ROOT'] })
+  add('day', { name: '28-12-2026', mimeType: F, parents: ['member'] })
+  add('client', { name: 'Client folder', mimeType: F, parents: ['elsewhere'] })
+  w.video = (id, o = {}) => add(id, { name: id + '.mp4', mimeType: 'video/mp4', md5Checksum: 'md5-' + id + '-0000000000000', parents: ['day'], createdTime: iso(1), size: '30000000', videoMediaMetadata: { durationMillis: '30500' }, thumbnailLink: 'https://t/' + id + '=s220', ...o })
+  const list = ({ q }) => {
+    let out = Object.values(w.files).filter((f) => !f.trashed)
+    if (q.includes("mimeType = '" + F)) out = out.filter((f) => f.mimeType === F)
+    if (q.includes("mimeType contains 'video/'")) out = out.filter((f) => f.mimeType === 'video/mp4')
+    if (q.includes("'me' in owners")) out = out.filter((f) => f.mine)
+    const name = /name = '([^']+)'/.exec(q)
+    if (name) out = out.filter((f) => f.name === name[1])
+    const par = [...q.matchAll(/'([^']+)' in parents/g)].map((m) => m[1])
+    if (par.length) out = out.filter((f) => par.includes(f.parents?.[0]))
+    const since = /createdTime > '([^']+)'/.exec(q)
+    if (since) out = out.filter((f) => f.createdTime > since[1])
+    const app = /key='src' and value='([^']+)'/.exec(q)
+    if (app) out = out.filter((f) => f.appProperties?.src === app[1])
+    return { files: out }
+  }
+  const res = (code, o) => ({ getResponseCode: () => code, getContentText: () => (typeof o === 'string' ? o : JSON.stringify(o)), getContent: () => [1], getBlob: () => ({ getContentType: () => 'image/jpeg' }) })
+  const answer = (r) => {
+    if (w.aiFail > 0) { w.aiFail--; return res(429, { error: { message: 'quota' } }) }
+    const b = JSON.parse(r.payload)
+    if (r.url.includes('batchEmbed')) return res(200, { embeddings: b.requests.map(() => ({ values: Array.from({ length: 256 }, (_, i) => Math.sin(i)) })) })
+    const name = /File name: "([^"]*)"/.exec(b.contents[0].parts[0].text)[1].replace('.mp4', '')
+    return res(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ kind: 'business_ad', sure: true, category: 'Jewellery', business: 'Sri Devi', city: 'Bhimavaram', summary: 'Gold offer. Call 99599 35203 now', keywords: ['gold', 'నగలు'], ...w.ai[name] }) }] } }] })
+  }
+  const g = {
+    console, JSON, Math, Date, String, Number, Object, Error,
+    Drive: {
+      Files: {
+        list,
+        get: (id) => { if (!w.files[id]) throw new Error('File not found: ' + id); return w.files[id] },
+        copy: (o, from) => { w.copies++; const id = 'copy-' + from; add(id, { ...w.files[from], ...o, id, mine: true, createdTime: new Date().toISOString() }); return { id } },
+        update: (_o, id, _b, { addParents }) => { w.files[id].parents = [addParents] },
+      },
+      Permissions: { create: (p, id) => w.public.push([id, p.role, p.type]) },
+    },
+    DriveApp: { getFileById: (id) => ({ getBlob: () => ({ getDataAsString: () => w.stored[id] }), setContent: (t) => (w.stored[id] = t) }), createFile: (n, t) => { w.stored[n] = t; return { getId: () => n } } },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => w.props[k] ?? null, setProperty: (k, v) => (w.props[k] = v), setProperties: (o) => Object.assign(w.props, o), deleteProperty: (k) => delete w.props[k] }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => !w.lockBusy, releaseLock() {} }) },
+    UrlFetchApp: { fetch: (u) => (u.includes('/data/videos.json') ? res(200, w.site ?? []) : res(200, 'img')), fetchAll: (rs) => rs.map(answer) },
+    Utilities: { formatDate: (d) => new Date(d.getTime() + 5.5 * 36e5).toISOString().slice(0, 10), base64Encode: (a) => Buffer.from(Int8Array.from(a).buffer).toString('base64'), getUuid: () => 'aaaa-bbbb', sleep() {} },
+    ScriptApp: { getOAuthToken: () => 't', getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: (fn) => { w.triggers.push(fn); const c = new Proxy({}, { get: () => () => c }); return c } },
+    ContentService: { MimeType: { JSON: 1 }, createTextOutput: (t) => ({ setMimeType: () => t }) },
+    Logger: { log() {} },
+  }
+  vm.createContext(g)
+  vm.runInContext(src, g)
+  g.setup()
+  w.g = g
+  w.post = (b) => JSON.parse(g.doPost({ postData: { contents: JSON.stringify({ secret: w.props.SECRET, ...b }) } }))
+  w.sync = () => { let v = w.post({ action: 'start' }); for (let i = 0; v.run.active && i < 50; i++) v = w.post({ action: 'step' }); assert.equal(v.run.active, false); return v }
+  return w
+}
+
+test('a run adds new team videos as view-only copies, once', () => {
+  const w = world()
+  w.video('up'); w.video('cab', { createdTime: iso(2) })
+  w.video('notours', { parents: ['client'] })
+  w.video('ancient', { createdTime: '2026-11-01T00:00:00Z' })
+  const v = w.sync()
+  assert.deepEqual([v.run.total, v.run.done, v.run.added], [2, 2, 2])
+  const pub = w.post({ action: 'public' })
+  assert.deepEqual(pub.videos.map((x) => x.id), ['copy-up', 'copy-cab'], 'newest first')
+  assert.deepEqual(w.public.map((p) => p.slice(1).join()), ['reader,anyone', 'reader,anyone'])
+  assert.equal(pub.videos[0].duration, 30.5)
+  assert.ok(!/99599/.test(JSON.stringify(pub)), 'no phone number')
+  assert.ok(!/"up"|member|"day"|src/.test(JSON.stringify(pub)), 'no team file or folder id is public')
+  assert.equal(w.sync().run.total, 0)
+  assert.equal(w.copies, 2)
+})
+
+test('personal, unsure, duplicate and future-dated videos stay off the site', () => {
+  const w = world()
+  w.ai.bday = { kind: 'personal' }; w.ai.blur = { sure: false }; w.ai.odd = { kind: 'other' }
+  w.video('bday'); w.video('blur'); w.video('odd')
+  w.video('again', { md5Checksum: 'old-md5-000000000000' })
+  w.video('a1', { md5Checksum: 'same-000000000000000' }); w.video('a2', { md5Checksum: 'same-000000000000000' })
+  const M = new Date(Date.now() + 3 * DAY)
+  w.video('later', { name: `${M.toLocaleString('en', { month: 'short', timeZone: 'UTC' })} ${M.getUTCDate()}` })
+  const v = w.sync()
+  assert.deepEqual([v.run.added, v.run.check, v.run.skipped, v.run.held], [1, 2, 3, 1])
+  assert.equal(w.post({ action: 'public' }).videos.length, 1)
+  const shown = w.post({ action: 'set', what: 'show', src: 'blur' })
+  assert.equal(shown.check.length, 1)
+  assert.equal(w.post({ action: 'public' }).videos.length, 2)
+  w.post({ action: 'set', what: 'skip', src: 'odd' })
+  assert.equal(w.post({ action: 'status' }).check.length, 0)
+})
+
+test('hide, unhide and change of business type', () => {
+  const w = world()
+  w.video('up'); w.sync()
+  w.post({ action: 'set', what: 'category', src: 'up', category: 'Travel' })
+  assert.equal(w.post({ action: 'public' }).videos[0].category, 'Travel')
+  assert.equal(w.files['copy-up'].parents[0], 'cat13')
+  assert.match(w.post({ action: 'search' }).rows[0][1], /^Travel/)
+  w.post({ action: 'set', what: 'hide', id: 'copy-up' })
+  assert.deepEqual(w.post({ action: 'public' }), { videos: [], hidden: ['copy-up'] })
+  assert.equal(w.post({ action: 'search' }).rows.length, 0)
+  w.post({ action: 'set', what: 'unhide', id: 'copy-up' })
+  assert.equal(w.post({ action: 'public' }).videos.length, 1)
+  assert.ok(w.post({ action: 'set', what: 'category', src: 'up', category: 'Nope' }).error)
+})
+
+test('AI limit stops the run with a reason; the next sync finishes it without a second copy', () => {
+  const w = world()
+  for (const n of ['a', 'b', 'c', 'd']) w.video(n)
+  w.aiFail = 3
+  const v = w.sync()
+  assert.match(v.run.error, /AI 429/)
+  assert.equal(v.run.added, 0)
+  assert.equal(w.sync().run.added, 4)
+  assert.equal(w.copies, 4)
+})
+
+test('wrong secret, busy lock, and the tick finishing a run after the page closed', () => {
+  const w = world()
+  assert.deepEqual(w.post({ action: 'public', secret: 'x' }), { error: 'denied' })
+  w.video('up')
+  w.post({ action: 'start' })
+  w.lockBusy = true
+  assert.equal(w.post({ action: 'step' }).busy, true)
+  w.lockBusy = false
+  w.g.tick()
+  const v = w.post({ action: 'status' })
+  assert.deepEqual([v.run.active, v.live], [false, 1])
+  assert.deepEqual(w.triggers, ['daily', 'tick'])
+})
+
+test('older videos get search data; ones without a picture are tried 3 times', () => {
+  const w = world()
+  w.site = [{ id: 'o1', category: 'Travel' }, { id: 'gone', category: 'Travel' }]
+  w.video('o1', { parents: ['cat13'], createdTime: iso(12) })
+  w.g.tick()
+  assert.deepEqual(w.post({ action: 'search' }).rows.map((r) => r[0]), ['o1'])
+  w.props.BACKFILL = 'on'; w.g.tick(); w.props.BACKFILL = 'on'; w.g.tick()
+  assert.equal(JSON.parse(w.stored[w.props.FILE_search]).bad.gone, 3)
+})
+
+test('dates in names', () => {
+  const { g } = world()
+  const up = '2026-12-26T06:00:00Z'
+  for (const [n, want] of [['Dec 31', '2026-12-31'], ['28 Dec', '2026-12-28'], ['Jan 3', '2027-01-03'], ['3rd January 2027.mp4', '2027-01-03'], ['up.mp4', null], ['March Fashions', null], ['May 5 Star Hotel', null], ['WhatsApp Video 2026-12-24 at 2.32.08 PM (1).mp4', null]]) assert.equal(g.dateInName(n, up), want, n)
+})
+
+const load = async (f) => {
+  const r = await build({ entryPoints: [f], bundle: true, platform: 'node', format: 'esm', write: false })
+  return import('data:text/javascript;base64,' + Buffer.from(r.outputFiles[0].text).toString('base64'))
+}
+
+test('search ranking: meaning first, exact words help, weak ones cut', async () => {
+  const { rank, unit, wordSet, unpack } = await load('api/_lib/rank.ts')
+  const v = (...a) => unit(Float32Array.from(a))
+  const rows = [{ id: 'gold', words: wordSet('Jewellery gold Kakinada'), v: v(1, 0.1, 0) }, { id: 'goldBvm', words: wordSet('Jewellery Bhimavaram'), v: v(1, 0.2, 0) }, { id: 'gym', words: wordSet('Gym'), v: v(0, 0, 1) }]
+  assert.deepEqual(rank('nagalu bhimavaram', v(1, 0, 0), rows), ['goldBvm', 'gold'])
+  assert.ok(wordSet('నగలు షాప్').has('నగలు'))
+  const back = unpack(Buffer.from(Int8Array.from([100, -50]).buffer).toString('base64'))
+  assert.ok(Math.abs(back[0] - 0.894) < 0.01 && Math.abs(back[1] + 0.447) < 0.01)
+})
+
+test('admin sign-in: only a genuine, current, verified, listed account', async () => {
+  process.env.ADMIN_EMAILS = 'Owner@dts.test'
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const real = globalThis.fetch
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] }))
+  const { adminEmail } = await load('api/_lib/auth.ts')
+  const now = Math.floor(Date.now() / 1000)
+  const good = { aud: 'dts-review', iss: 'https://securetoken.google.com/dts-review', sub: 'u', iat: now, exp: now + 3600, email: 'owner@dts.test', email_verified: true }
+  const e = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+  const tok = (c, h = { alg: 'RS256', kid: 'k1' }) => { const m = `${e(h)}.${e({ ...good, ...c })}`; return `${m}.${sign('RSA-SHA256', Buffer.from(m), privateKey).toString('base64url')}` }
+  const ask = (t) => adminEmail(new Request('http://x', { headers: t ? { authorization: `Bearer ${t}` } : {} }))
+  assert.equal(await ask(tok({})), 'owner@dts.test')
+  for (const bad of [null, 'a.b.c', tok({ exp: now - 1 }), tok({ aud: 'other' }), tok({ iss: 'x' }), tok({ email: 'x@y.z' }), tok({ email_verified: false }), tok({}, { alg: 'none', kid: 'k1' }), tok({}, { alg: 'RS256', kid: 'zz' }), tok({}).slice(0, -8) + 'AAAAAAAA']) assert.equal(await ask(bad), null)
+  globalThis.fetch = real
+})

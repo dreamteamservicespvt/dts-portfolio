@@ -357,15 +357,15 @@ async function run(engineName, engine) {
     ok(`${engineName}: reel "want an ad like this" WhatsApp message carries the video link`)
     await ctx.close()
   }
-  // 11. /software (reel store): deck fans in, scroll -> screen row (snapping scroller), card -> product page (/software/:slug), laptop view, add to enquiry -> bag -> WhatsApp text, back, deep link
+  // 11. /software (reel store): deck fans in, scroll -> screen row (snapping scroller), card -> product page (/software/:slug), laptop view, ask on WhatsApp, back, deep link
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
     await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
     const page = await ctx.newPage()
     await page.goto(BASE + '/software')
-    assert.equal(await page.locator('header').count(), 0, 'software draws its own nav in the panel (no DTS top bar)')
+    await page.locator('header').first().waitFor() // the common DTS header since 27 Dec
     await page.getByTestId('sw-deck').waitFor()
-    await page.waitForFunction(() => document.querySelector('[data-testid=sw-deck]').dataset.phase === 'fan', null, { timeout: 4000 })
+    await page.waitForFunction(() => document.querySelector('[data-testid=sw-deck]').dataset.phase === 'fan', null, { timeout: 9000 }) // the stack shuffles twice first
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'no sideways scroll')
     await page.getByTestId('sw-explore').click()
     await page.waitForFunction(() => document.querySelector('[data-testid=sw-deck]').classList.contains('is-row'), null, { timeout: 4000 })
@@ -375,22 +375,17 @@ async function run(engineName, engine) {
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden', 'page locked under the product page')
     await page.getByTestId('sw-view-laptop').click()
     await page.locator('.sw-hero-lap').waitFor()
-    await page.getByTestId('sw-add').click()
-    await page.locator('[data-testid=sw-detail] .sw-badge').waitFor()
-    assert.equal((await page.locator('[data-testid=sw-detail] .sw-badge').textContent()).trim(), '1')
+    const send = new URL(await page.getByTestId('sw-ask-one').getAttribute('href')) // asks on WhatsApp straight away: no bag since 27 Dec
+    assert.ok(send.searchParams.get('text').includes('Gym Management Software'), send.href)
     await page.getByTestId('sw-back').click()
     await page.getByTestId('sw-detail').waitFor({ state: 'detached' })
     assert.ok(page.url().endsWith('/software'), page.url())
-    assert.equal((await page.locator('.sw-badge').first().textContent()).trim(), '1', 'bag count kept after back')
-    await page.getByTestId('sw-bag').click()
-    const send = new URL(await page.getByTestId('sw-send').getAttribute('href'))
-    assert.ok(send.searchParams.get('text').includes('Gym Management Software'), send.href)
     await page.goto(BASE + '/software/school')
     await page.getByTestId('sw-detail').waitFor()
     await page.getByTestId('sw-back').click()
     await page.getByTestId('sw-detail').waitFor({ state: 'detached' })
     assert.ok(page.url().endsWith('/software'), page.url())
-    ok(`${engineName}: /software fan -> row -> product page -> laptop view -> enquiry -> WhatsApp text -> back; deep link`)
+    ok(`${engineName}: /software fan -> row -> product page -> laptop view -> WhatsApp text -> back; deep link`)
     await ctx.close()
   }
   // 12. /cinematic (3D theatre): seat map -> sit -> hall; the play button puts the YouTube player on the 3D screen; film list changes it

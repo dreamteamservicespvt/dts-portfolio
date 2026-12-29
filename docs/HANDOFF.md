@@ -1,6 +1,6 @@
 # DTS Portfolio - HANDOFF
 
-Last updated: 2026-12-27 (third /cinematic round = reel film deck, big display heading, mini theatre poster, no line across the film: LIVE since 3f5466f, checked on the live site. e2e: run one engine at a time, and not while antivirus / Windows servicing is busy: the logo-intro time check then fails)
+Last updated: 2026-12-29 (video sync built; waits for the one-time Google + Vercel setup)
 
 ## Goal
 Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone-first, English/Telugu, deep links +
@@ -8,6 +8,14 @@ Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone
 Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.md` (open only when a detail is needed).
 
 ## State
+- **29 Dec: "Sync videos" (team Drive -> /ads/videos).** Design `docs/superpowers/specs/2026-12-29-video-sync-design.md`; setup (founder, once, about 10 min) `scripts/drive-sync/README.md`. **NOT WORKING UNTIL that setup is done**: before it `/api/videos` answers an empty list (the 2,096 show as before) and /admin > Videos says "setup inka avvaledu".
+  - `scripts/drive-sync/Code.gs` runs in the DTS Google account; `api/sync|videos|search.ts`; `src/components/admin/VideoSync.tsx`. Never tried against the real Drive or Gemini yet: on the first real run check 10 videos' business types, and tune the cut-off in `api/_lib/rank.ts` with real searches.
+  - Team files are "anyone with the link = EDITOR": never put their ids on the public site, only the view-only copies.
+  - DTS OS is not used (file names carry no job id, jobs have no business type).
+  - Tests: `node --test tests/drive-sync.test.mjs` (9), `node tests/video-sync-ui.mjs` (emulators + dev server; ENGINE=webkit too). `tests/admin-e2e.mjs` stops at its /social step: that step is older than the 23 Dec /social redesign (logos, no names).
+  - Once search works live, change the placeholder `videos.search` (now 'Search a business type') to say that offers and cities work too.
+  - Next: a Google-indexable page per video (VideoObject + video sitemap).
+  - Founder's "bold with stars" (29 Dec) was for the WhatsApp API template in DTS OS (other chat). The same change for this site's wa.me messages is ready in `git stash` ("WhatsApp bold key points"), not applied: only if the founder wants it.
 - 27 Dec: **SEO, pages are no longer empty.** `npm run build` = client build + SSR bundle (`src/entry-server.tsx` -> `.ssr/`) + `scripts/postbuild.mjs`, which writes the real text of every route into `#root > #pre`. `#pre` is hidden while JS starts (index.html, class `js`) and React removes it, so visitors see no change. The build STOPS if a route has < 80 words or not exactly one h1. `404.html` (status 404; the app still starts there, so clients added in /admin open) replaces the old catch-all rewrite in vercel.json; `admin.html` = noindex. New pop-ups: use `portal()` from `src/lib/portal.ts`, never `createPortal(..., document.body)` directly; no `window`/`document` while rendering (effects only), or the build stops. New page = add it to `src/seo/meta.js` too, otherwise its address answers 404.
   Checks: `VITE_SITE_URL=http://localhost:4180 npm run build`, `node tests/serve-dist.mjs 4180`, `node tests/start.mjs`, `node ~/.claude/brain/scripts/seo-check.mjs http://localhost:4180 --max 200` (122 pages, 0 fail, 0 warn), e2e 29/29 Chromium + WebKit.
 - **26-27 Dec: /cinematic = 3D theatre** (founder's reel DhEr2soh72O; plan + his later rules: `docs/superpowers/specs/2026-12-26-cinematic-theatre-design.md`). Code `src/components/theatre/`: `hall.ts` = the hall in three.js, `Theatre.tsx` = player, seat map, buttons, film list. Films = `src/data/cinematic.json` (YouTube id, title, client); add one = add a line, its WhatsApp button comes by itself. Chinni's Function stands last: black bars are inside that video file.

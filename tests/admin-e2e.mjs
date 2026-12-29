@@ -44,6 +44,7 @@ try {
 
   // 2. owner signs in, imports starter data
   await signIn('owner@dts.test')
+  await page.getByRole('tab', { name: 'Websites' }).click({ timeout: 15000 }) // Videos is the first tab since 29 Dec
   await page.getByTestId('admin-import-all').waitFor({ timeout: 15000 })
   ok('allowlisted admin reaches the dashboard')
   await page.getByTestId('admin-import-all').click()

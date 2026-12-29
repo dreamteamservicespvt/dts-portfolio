@@ -1,0 +1,476 @@
+/**
+ * DTS portfolio: team Drive videos -> website. Runs inside the DTS Google account (script.google.com).
+ * Setup steps: scripts/drive-sync/README.md. Design: docs/superpowers/specs/2026-12-29-video-sync-design.md.
+ * PUBLIC repo: never write a key, the secret or a team folder id in this file.
+ */
+var CFG = {
+  ROOT_NAME: 'ADS FROM THE TRACKING WEBISTE', // the team's main folder (spelled like this in Drive)
+  KNOWN_COPY: '17c9SEyP4bq7jSvGEoFdZmlU0X9zTtNFr', // a video already public on the site: its folder's parent holds the category folders
+  START: '2026-12-16T00:00:00Z', // older videos are already on the site
+  LOOKBACK_DAYS: 30,
+  SITE: 'https://www.thedreamteamservices.com',
+  TZ: 'Asia/Kolkata',
+  VISION: 'gemini-3.5-flash-lite',
+  EMBED: 'gemini-embedding-2', // api/search.ts must use the same model and size
+  DIMS: 256,
+  STEP_MS: 22000, // one call from the website; Vercel stops at 60 s
+  TICK_MS: 270000, // Google stops a run at 6 min
+  BACKFILL_MIN_PER_DAY: 55, // Google allows 90 min of timed runs a day
+  MAX_TRIES: 3,
+};
+var CATS = ['Food & Restaurant', 'Education', 'Real Estate & Construction', 'Home, Interiors & Hardware', 'Clothing & Textiles', 'Automobile', 'Hospital & Health', 'Solar, Water & Industrial', 'Events & Catering', 'Retail, Gifts & Crackers', 'Agriculture, Dairy & Aqua', 'Electronics & Mobiles', 'Software & Business Services', 'Travel', 'Jewellery', 'Beauty & Salon', 'Insurance & Finance', 'Temple & Devotional', 'Gym & Fitness', 'Home Services & Cleaning', 'DTS Own Promos', 'Hostel', 'Marriage & Matrimony'];
+
+/* ---------- entry points ---------- */
+
+/** Run once by hand. Safe to run again (keeps the secret and the data). */
+function setup() {
+  var p = props();
+  if (!p.getProperty('GEMINI_API_KEY')) throw new Error('First add GEMINI_API_KEY in Project Settings > Script properties.');
+  if (!p.getProperty('SECRET')) p.setProperty('SECRET', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
+  var roots = Drive.Files.list({ q: "name = '" + CFG.ROOT_NAME + "' and mimeType = 'application/vnd.google-apps.folder' and 'me' in owners and trashed = false", fields: 'files(id)' }).files || [];
+  if (roots.length !== 1) throw new Error('Expected one folder called "' + CFG.ROOT_NAME + '", found ' + roots.length + '. Is this the DTS account?');
+  p.setProperty('ROOT_ID', roots[0].id);
+  var cat = Drive.Files.get(CFG.KNOWN_COPY, { fields: 'parents' }).parents[0];
+  p.setProperty('PORTFOLIO_ID', Drive.Files.get(cat, { fields: 'parents' }).parents[0]);
+  var missing = CATS.filter(function (c) { return !catFolders()[c]; });
+  if (missing.length) throw new Error('Missing category folders: ' + missing.join(', '));
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('daily').timeBased().atHour(14).nearMinute(0).everyDays(1).inTimezone(CFG.TZ).create();
+  ScriptApp.newTrigger('tick').timeBased().everyMinutes(10).create();
+  p.setProperty('BACKFILL', 'on');
+  Logger.log('READY. DRIVE_SYNC_SECRET (paste in Vercel) = ' + p.getProperty('SECRET'));
+}
+
+/** 2 PM every day. */
+function daily() {
+  locked(function () { startRun('daily'); }, 30000);
+  props().setProperty('BACKFILL', 'on');
+  tick();
+}
+
+/** Every 10 min: finish a run nobody is watching, else fill in search data. The lock is let go between parts so the admin page keeps moving. */
+function tick() {
+  var p = props(), end = Date.now() + CFG.TICK_MS;
+  while (p.getProperty('RUNNING') === '1' && Date.now() < end) {
+    var r = locked(function () { return step(20000); }, 5000);
+    if (r === null) Utilities.sleep(3000);
+  }
+  if (p.getProperty('RUNNING') === '1' || p.getProperty('BACKFILL') !== 'on') return;
+  var day = today(), used = (p.getProperty('BACKFILL_USED') || '').split('|');
+  var ms = used[0] === day ? Number(used[1]) : 0;
+  while (Date.now() < end && ms < CFG.BACKFILL_MIN_PER_DAY * 60000 && p.getProperty('RUNNING') !== '1') {
+    var t = Date.now();
+    var left = locked(backfill, 5000);
+    ms += Date.now() - t;
+    p.setProperty('BACKFILL_USED', day + '|' + ms);
+    if (left === null) return;
+    if (left === 0) { p.setProperty('BACKFILL', 'off'); return; }
+  }
+}
+
+/** Called only by the website's server. */
+function doPost(e) {
+  var out;
+  try {
+    var b = JSON.parse(e.postData.contents);
+    var secret = props().getProperty('SECRET');
+    if (!secret || b.secret !== secret) out = { error: 'denied' };
+    else out = route(b);
+  } catch (err) {
+    out = { error: String((err && err.message) || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function route(b) {
+  if (b.action === 'public') return publicList(load('state'));
+  if (b.action === 'search') return searchList();
+  if (b.action === 'status') return adminView(load('state'));
+  var done = locked(function () {
+    if (b.action === 'start') return startRun('button');
+    if (b.action === 'step') return step(CFG.STEP_MS);
+    if (b.action === 'set') return setItem(b);
+    throw new Error('unknown action');
+  }, b.action === 'set' ? 25000 : 1500);
+  if (done !== null) return done;
+  if (b.action === 'set') throw new Error('Sync is busy. Try again in a few seconds.');
+  var v = adminView(load('state')); // somebody else (2 PM run, another phone) is on it: just show how far it is
+  v.busy = true;
+  return v;
+}
+
+/* ---------- a run ---------- */
+
+function startRun(by) {
+  var s = load('state');
+  if (!s.run || !s.run.active) {
+    s.run = { active: true, phase: 'scan', by: by, startedAt: Date.now(), total: 0, done: 0, added: 0, check: 0, skipped: 0, held: 0, failed: 0, now: '', error: '' };
+    s.scan = null;
+    s.queue = [];
+    s.fails = 0;
+    save('state', s);
+    props().setProperty('RUNNING', '1');
+  }
+  return adminView(s);
+}
+
+function step(ms) {
+  var end = Date.now() + ms, s = load('state');
+  if (!s.run || !s.run.active) { props().deleteProperty('RUNNING'); return adminView(s); }
+  var meta = null;
+  try {
+    if (s.run.phase === 'scan') scan(s, end);
+    while (s.run.phase === 'copy' && s.queue.length && Date.now() < end) {
+      meta = meta || load('search');
+      var f = s.queue[0];
+      s.run.now = f.name;
+      var status = one(s, meta, f, false);
+      s.queue.shift();
+      s.run.done++;
+      var key = { live: 'added', check: 'check', skip: 'skipped', hold: 'held', error: 'failed' }[status];
+      s.run[key]++;
+      s.fails = status === 'error' ? s.fails + 1 : 0;
+      if (s.fails >= 3) throw new Error(s.items[f.id].why); // e.g. AI limit reached: stop, the rest is picked up next time
+    }
+    if (s.run.phase === 'copy' && !s.queue.length) finish(s, '');
+  } catch (err) {
+    finish(s, String((err && err.message) || err));
+  }
+  if (meta) save('search', meta);
+  save('state', s);
+  return adminView(s);
+}
+
+function finish(s, error) {
+  s.run.active = false;
+  s.run.error = error;
+  s.run.now = '';
+  s.run.endedAt = Date.now();
+  s.queue = [];
+  props().deleteProperty('RUNNING');
+}
+
+/** Part 1: which videos are new? Works in parts, because the first scan opens many folders. */
+function scan(s, end) {
+  if (!s.scan) {
+    if (!s.oldMd5) s.oldMd5 = existingMd5();
+    var since = new Date(Math.max(Date.parse(CFG.START), Date.now() - CFG.LOOKBACK_DAYS * 864e5)).toISOString();
+    var found = listAll("mimeType contains 'video/' and trashed = false and createdTime > '" + since + "'", 'id,name,createdTime,size,md5Checksum,parents,videoMediaMetadata(durationMillis)');
+    s.scan = found.filter(function (f) { return wanted(s.items[f.id]); }).map(function (f) {
+      return { id: f.id, name: f.name, created: f.createdTime, size: Number(f.size || 0), md5: String(f.md5Checksum || '').slice(0, 16), parent: (f.parents || [])[0] || '', dur: f.videoMediaMetadata && f.videoMediaMetadata.durationMillis ? Math.round(f.videoMediaMetadata.durationMillis / 100) / 10 : null };
+    });
+    // waiting items can be older than the look-back
+    Object.keys(s.items).forEach(function (id) {
+      var it = s.items[id];
+      if ((it.status === 'hold' || it.status === 'error') && wanted(it) && !s.scan.some(function (f) { return f.id === id; })) s.scan.push(it.file);
+    });
+  }
+  while (s.scan.length && Date.now() < end) {
+    var f = s.scan.shift();
+    if (underRoot(s, f.parent, 0)) s.queue.push(f);
+  }
+  if (!s.scan.length) {
+    s.queue.sort(function (a, b) { return a.created < b.created ? -1 : 1; });
+    s.run.total = s.queue.length;
+    s.run.phase = 'copy';
+    s.lastScan = Date.now();
+    s.scan = null;
+  }
+}
+
+/** New file, a held one whose day has come, or a failed one with tries left. */
+function wanted(it) {
+  if (!it) return true;
+  if (it.status === 'hold') return it.holdUntil <= today();
+  return it.status === 'error' && it.tries < CFG.MAX_TRIES;
+}
+
+function underRoot(s, id, depth) {
+  if (!id || depth > 12) return false;
+  if (id === props().getProperty('ROOT_ID')) return true;
+  s.folders = s.folders || {};
+  if (s.folders[id] === undefined) {
+    var parent = null;
+    try { parent = (Drive.Files.get(id, { fields: 'parents' }).parents || [])[0]; } catch (err) { if (!/not found/i.test(String(err))) throw err; }
+    s.folders[id] = underRoot(s, parent, depth + 1) ? 1 : 0;
+  }
+  return !!s.folders[id];
+}
+
+/** Part 2: one video. `force` = the admin pressed Show. Returns the new status. */
+function one(s, meta, f, force) {
+  var old = s.items[f.id] || {};
+  var it = s.items[f.id] = { file: f, status: 'error', tries: (old.tries || 0) + 1, at: Date.now(), why: '', category: old.category || '', text: old.text || '' };
+  try {
+    if (!force) {
+      var due = dateInName(f.name, f.created);
+      if (due && due > today()) { it.status = 'hold'; it.holdUntil = due; it.why = due; it.tries = 0; return it.status; }
+      if (f.md5 && (s.oldMd5[f.md5] || sameMd5(s, f))) { it.status = 'skip'; it.why = 'duplicate'; return it.status; }
+    }
+    var info = force && old.info ? old.info : look(f.id, f.name);
+    if (!info) { // Google has not made the picture yet
+      if (it.tries < CFG.MAX_TRIES) throw new Error('No picture yet');
+      it.status = 'check'; it.why = 'no picture'; return it.status;
+    }
+    it.info = info;
+    it.category = (force && old.category) || info.category;
+    it.text = info.summary;
+    if (!force) {
+      if (info.kind === 'personal') { it.status = 'skip'; it.why = 'personal'; return it.status; }
+      if (info.kind !== 'business_ad' || !info.sure || CATS.indexOf(info.category) < 0) { it.status = 'check'; it.why = 'not sure'; return it.status; }
+    }
+    if (CATS.indexOf(it.category) < 0) throw new Error('Choose a business type first');
+    it.copy = copyFor(f, it.category, info.business);
+    meta.v[it.copy] = entry(it.category, info);
+    it.status = 'live';
+  } catch (err) {
+    it.why = String((err && err.message) || err).slice(0, 300);
+  }
+  return it.status;
+}
+
+function sameMd5(s, f) {
+  return Object.keys(s.items).some(function (id) { return id !== f.id && s.items[id].file.md5 === f.md5 && s.items[id].status === 'live'; });
+}
+
+/** View-only copy owned by DTS. The copy carries the source id, so a run cut off half way never copies twice. */
+function copyFor(f, category, business) {
+  var q = "appProperties has { key='src' and value='" + f.id + "' } and trashed = false";
+  var had = (Drive.Files.list({ q: q, fields: 'files(id)' }).files || [])[0];
+  var id = had ? had.id : Drive.Files.copy({ name: business || category + ' ad', parents: [catFolders()[category]], appProperties: { src: f.id }, copyRequiresWriterPermission: false }, f.id, { fields: 'id' }).id;
+  Drive.Permissions.create({ role: 'reader', type: 'anyone' }, id);
+  return id;
+}
+
+/** "Dec 31", "3 Jan 2027", "28 Dec.mp4" -> yyyy-mm-dd when the name is only a date. */
+function dateInName(name, created) {
+  var M = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  var n = String(name).toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').replace(/[\s,._-]+/g, ' ').trim();
+  var m = /^(\d{1,2})(?:st|nd|rd|th)? ([a-z]{3,9})(?: (\d{4}))?(?: \(?\d\)?)?$/.exec(n), d, mon, y;
+  if (m) { d = m[1]; mon = m[2]; y = m[3]; } else {
+    m = /^([a-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?(?: (\d{4}))?(?: \(?\d\)?)?$/.exec(n);
+    if (!m) return null;
+    d = m[2]; mon = m[1]; y = m[3];
+  }
+  var mi = M.indexOf(mon.slice(0, 3));
+  if (mi < 0 || +d < 1 || +d > 31) return null;
+  var c = new Date(created), pad = function (x) { return ('0' + x).slice(-2); };
+  if (!y) {
+    y = c.getUTCFullYear();
+    if (Date.UTC(y, mi, +d) < c.getTime() - 120 * 864e5) y++; // "Jan 3" uploaded in December
+  }
+  return y + '-' + pad(mi + 1) + '-' + pad(+d);
+}
+
+/* ---------- admin changes ---------- */
+
+function setItem(b) {
+  var s = load('state'), meta;
+  if (b.what === 'hide') s.hidden[b.id] = 1; // id = the public copy (works for the older 2,096 too)
+  else if (b.what === 'unhide') delete s.hidden[b.id];
+  else if (b.what === 'show' || b.what === 'category' || b.what === 'skip') {
+    var it = s.items[b.src];
+    if (!it) throw new Error('Video not found');
+    if (b.what === 'skip') { it.status = 'skip'; it.why = 'by admin'; }
+    if (b.category) {
+      if (CATS.indexOf(b.category) < 0) throw new Error('Unknown business type');
+      it.category = b.category;
+    }
+    if (b.what === 'category' && it.copy) {
+      var from = Drive.Files.get(it.copy, { fields: 'parents' }).parents[0], to = catFolders()[b.category];
+      if (from !== to) Drive.Files.update({}, it.copy, null, { addParents: to, removeParents: from });
+      meta = load('search');
+      meta.v[it.copy] = entry(b.category, it.info);
+      save('search', meta);
+    }
+    if (b.what === 'show') {
+      meta = load('search');
+      if (one(s, meta, it.file, true) !== 'live') { var why = s.items[b.src].why; s.items[b.src] = it; throw new Error(why); }
+      save('search', meta);
+    }
+  } else throw new Error('unknown change');
+  save('state', s);
+  return adminView(s);
+}
+
+/* ---------- what the website gets ---------- */
+
+/** Never put `src` ids in here: team files can be edited by anyone who has the link. */
+function publicList(s) {
+  var out = [];
+  Object.keys(s.items).forEach(function (id) {
+    var it = s.items[id];
+    if (it.status !== 'live' || s.hidden[it.copy]) return;
+    out.push({ id: it.copy, category: it.category, date: istDay(it.file.created), at: it.file.created, duration: it.file.dur, sizeMB: Math.round(it.file.size / 1e5) / 10, desc: it.text });
+  });
+  out.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+  return { videos: out, hidden: Object.keys(s.hidden) };
+}
+
+function searchList() {
+  var hidden = load('state').hidden, v = load('search').v, out = [];
+  Object.keys(v).forEach(function (id) { if (!hidden[id] && v[id].e) out.push([id, v[id].t, v[id].e]); });
+  return { model: CFG.EMBED, dims: CFG.DIMS, rows: out };
+}
+
+function adminView(s) {
+  var all = Object.keys(s.items).map(function (id) {
+    var it = s.items[id];
+    return { src: id, id: it.copy || '', name: it.file.name, status: it.status, why: it.why, category: it.category, text: it.text, date: istDay(it.file.created), at: it.file.created, hidden: !!(it.copy && s.hidden[it.copy]) };
+  }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+  var pick = function (st, n) { return all.filter(function (x) { return x.status === st; }).slice(0, n); };
+  return { run: s.run || null, lastScan: s.lastScan || 0, live: all.filter(function (x) { return x.status === 'live'; }).length, check: pick('check', 100), held: pick('hold', 50), failed: pick('error', 30), recent: pick('live', 60), categories: CATS, searchReady: Number(props().getProperty('SEARCH_COUNT') || 0), searchLeft: Number(props().getProperty('SEARCH_LEFT') || 0) };
+}
+
+/* ---------- AI ---------- */
+
+var PROMPT = 'This is one frame of a video made by Dream Team Services, an ad agency in Andhra Pradesh, India. File name: "%s".\n' +
+  'kind: "business_ad" = an ad, offer or festival greeting from a business, shop, school, hospital, temple or brand. "personal" = a birthday, wedding, anniversary or family video for private people. "other" = anything else, or you cannot tell.\n' +
+  'sure: true only when the picture really shows what it is.\n' +
+  'category: the best one of the list. "DTS Own Promos" only for Dream Team Services itself.\n' +
+  'business: the business name as written on screen, or "". city: town as written, or "".\n' +
+  'summary: one plain English sentence (max 25 words) on what the ad is for. keywords: 8-14 words or short phrases a customer would search for, in English, Telugu script, and Telugu in English letters.\n' +
+  'Only say what you can see. Never write phone numbers, addresses or names of people.';
+
+function lookRequest(id, name) {
+  var link = Drive.Files.get(id, { fields: 'thumbnailLink' }).thumbnailLink;
+  if (!link) return null;
+  var r = UrlFetchApp.fetch(link.replace(/=s\d+$/, '=s1000'), { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  var S = { type: 'STRING' };
+  return gemini(CFG.VISION + ':generateContent', {
+    contents: [{ role: 'user', parts: [{ text: PROMPT.replace('%s', String(name).replace(/["\n]/g, ' ').slice(0, 120)) }, { inlineData: { mimeType: r.getBlob().getContentType() || 'image/jpeg', data: Utilities.base64Encode(r.getContent()) } }] }],
+    generationConfig: { temperature: 0.1, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: ['kind', 'sure', 'category', 'business', 'city', 'summary', 'keywords'], properties: { kind: { type: 'STRING', enum: ['business_ad', 'personal', 'other'] }, sure: { type: 'BOOLEAN' }, category: { type: 'STRING', enum: CATS }, business: S, city: S, summary: S, keywords: { type: 'ARRAY', items: S } } } },
+  });
+}
+
+function look(id, name) {
+  var q = lookRequest(id, name);
+  return q ? readLook(UrlFetchApp.fetchAll([q])[0]) : null;
+}
+
+function readLook(r) {
+  var j = reply(r), parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  var o = JSON.parse(parts.map(function (p) { return p.thought ? '' : p.text || ''; }).join('') || 'null');
+  if (!o) throw new Error('AI gave no answer');
+  return { kind: o.kind, sure: o.sure === true, category: o.category, business: clean(o.business, 80), city: clean(o.city, 40), summary: clean(o.summary, 240), keywords: (o.keywords || []).map(function (k) { return clean(k, 40); }).filter(String).slice(0, 14) };
+}
+
+/** Phone numbers never leave this script, even if the AI writes one. */
+function clean(t, n) {
+  return String(t || '').replace(/\+?\d[\d\s().-]{7,}\d/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+}
+
+function textOf(category, info) {
+  return [category, info.business, info.city, info.summary, info.keywords.join(', ')].filter(String).join('. ');
+}
+
+function embedRequest(texts) {
+  return gemini(CFG.EMBED + ':batchEmbedContents', { requests: texts.map(function (t) { return { model: 'models/' + CFG.EMBED, content: { parts: [{ text: 'title: none | text: ' + t }] }, outputDimensionality: CFG.DIMS }; }) });
+}
+
+function embed(texts) {
+  return reply(UrlFetchApp.fetchAll([embedRequest(texts)])[0]).embeddings.map(function (e) { return pack(e.values); });
+}
+
+/** Unit vector as base64 int8: 256 numbers in 344 letters. */
+function pack(v) {
+  var len = Math.sqrt(v.reduce(function (a, x) { return a + x * x; }, 0)) || 1;
+  return Utilities.base64Encode(v.map(function (x) { return Math.max(-127, Math.min(127, Math.round((x / len) * 127 * 4))); })); // x4: values of a 256-long unit vector are small
+}
+
+function entry(category, info) {
+  var t = textOf(category, info);
+  return { t: t, e: embed([t])[0] };
+}
+
+function gemini(path, body) {
+  return { url: 'https://generativelanguage.googleapis.com/v1beta/models/' + path, method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': props().getProperty('GEMINI_API_KEY') }, payload: JSON.stringify(body), muteHttpExceptions: true };
+}
+
+function reply(r) {
+  var code = r.getResponseCode(), j = {};
+  try { j = JSON.parse(r.getContentText()); } catch (err) { /* reported below */ }
+  if (code !== 200) throw new Error('AI ' + code + ': ' + String((j.error && j.error.message) || '').slice(0, 160));
+  return j;
+}
+
+/* ---------- search data for the videos that were on the site before ---------- */
+
+/** Ten at a time. Returns how many are left. */
+function backfill() {
+  var meta = load('search'), s = load('state');
+  var old = JSON.parse(UrlFetchApp.fetch(CFG.SITE + '/data/videos.json').getContentText());
+  var todo = old.filter(function (v) { return !meta.v[v.id] && !(meta.bad[v.id] >= CFG.MAX_TRIES); });
+  var part = todo.slice(0, 10), reqs = [], who = [];
+  part.forEach(function (v) {
+    var q = null;
+    try { q = lookRequest(v.id, v.category + ' ad'); } catch (err) { /* deleted from Drive */ }
+    if (q) { reqs.push(q); who.push(v); } else meta.bad[v.id] = (meta.bad[v.id] || 0) + 1;
+  });
+  if (reqs.length) {
+    var good = [], texts = [], limit = '';
+    UrlFetchApp.fetchAll(reqs).forEach(function (r, i) {
+      try { texts.push(textOf(who[i].category, readLook(r))); good.push(who[i].id); } catch (err) {
+        if (/^AI (429|5\d\d|401|403)/.test(err.message)) limit = err.message; else meta.bad[who[i].id] = (meta.bad[who[i].id] || 0) + 1;
+      }
+    });
+    if (texts.length) embed(texts).forEach(function (e, i) { meta.v[good[i]] = { t: texts[i], e: e }; });
+    if (limit && !texts.length) { Logger.log(limit); return null; } // AI limit: try again at the next tick
+  }
+  save('search', meta);
+  var left = todo.length - part.length;
+  props().setProperties({ SEARCH_COUNT: String(Object.keys(meta.v).length), SEARCH_LEFT: String(left) });
+  return s && left;
+}
+
+/* ---------- small helpers ---------- */
+
+function props() { return PropertiesService.getScriptProperties(); }
+function istDay(iso) { return Utilities.formatDate(new Date(iso), CFG.TZ, 'yyyy-MM-dd'); }
+function today() { return istDay(new Date().toISOString()); }
+
+function locked(fn, wait) {
+  var l = LockService.getScriptLock();
+  if (!l.tryLock(wait)) return null;
+  try { return fn(); } finally { l.releaseLock(); }
+}
+
+function listAll(q, fields) {
+  var out = [], token;
+  do {
+    var r = Drive.Files.list({ q: q, fields: 'nextPageToken,files(' + fields + ')', pageSize: 1000, pageToken: token });
+    out = out.concat(r.files || []);
+    token = r.nextPageToken;
+  } while (token);
+  return out;
+}
+
+var folderCache = null;
+function catFolders() {
+  if (!folderCache) {
+    folderCache = {};
+    listAll("'" + props().getProperty('PORTFOLIO_ID') + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name').forEach(function (f) { folderCache[f.name.trim()] = f.id; });
+  }
+  return folderCache;
+}
+
+function existingMd5() {
+  var f = catFolders(), out = {};
+  var q = '(' + CATS.map(function (c) { return "'" + f[c] + "' in parents"; }).join(' or ') + ") and mimeType contains 'video/' and trashed = false";
+  listAll(q, 'md5Checksum').forEach(function (x) { if (x.md5Checksum) out[x.md5Checksum.slice(0, 16)] = 1; });
+  return out;
+}
+
+var EMPTY = { state: function () { return { items: {}, hidden: {}, queue: [], run: null }; }, search: function () { return { v: {}, bad: {} }; } };
+
+/** Private JSON files in the DTS account's My Drive. */
+function load(name) {
+  var id = props().getProperty('FILE_' + name);
+  return id ? JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString()) : EMPTY[name]();
+}
+function save(name, data) {
+  var p = props(), id = p.getProperty('FILE_' + name), text = JSON.stringify(data);
+  if (id) DriveApp.getFileById(id).setContent(text);
+  else p.setProperty('FILE_' + name, DriveApp.createFile('dts-portfolio-' + name + '.json (website, do not delete)', text, 'application/json').getId());
+}

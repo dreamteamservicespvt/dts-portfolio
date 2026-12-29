@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Database, Eye, EyeOff, ImagePlus, Loader2, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Logo } from '../components/Media'
+import { VideoSync } from '../components/admin/VideoSync'
 import { bundled } from '../data/content'
 import { adminEmails, col, COLLECTIONS, firebaseEnabled, getAuthMod, getDb, type CollectionName } from '../lib/firebase'
 import { img } from '../lib/img'
@@ -276,7 +277,7 @@ function Gate() {
 }
 
 function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
-  const [tab, setTab] = useState<CollectionName>('websites')
+  const [tab, setTab] = useState<CollectionName | 'videos'>('videos')
   const [tick, setTick] = useState(0)
   return (
     <Shell>
@@ -286,20 +287,20 @@ function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
           <p className="text-[15px] text-ink-3">{user.email}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ImportAll onDone={() => setTick((n) => n + 1)} />
+          {tab !== 'videos' && <ImportAll onDone={() => setTick((n) => n + 1)} />}
           <button type="button" onClick={onSignOut} className="btn-ghost min-h-[44px] text-[15px]" data-testid="admin-signout">
             <LogOut size={18} /> Sign out
           </button>
         </div>
       </div>
       <div className="no-scrollbar -mx-5 mt-6 flex gap-2 overflow-x-auto px-5" role="tablist">
-        {TABS.map((k) => (
+        {(['videos', ...TABS] as const).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`chip shrink-0 ${tab === k ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 hairline'}`}>
-            {SCHEMAS[k]!.title}
+            {k === 'videos' ? 'Videos' : SCHEMAS[k]!.title}
           </button>
         ))}
       </div>
-      <Collection key={`${tab}-${tick}`} name={tab} schema={SCHEMAS[tab]!} />
+      {tab === 'videos' ? <VideoSync /> : <Collection key={`${tab}-${tick}`} name={tab} schema={SCHEMAS[tab]!} />}
     </Shell>
   )
 }

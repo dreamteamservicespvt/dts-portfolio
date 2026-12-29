@@ -38,6 +38,8 @@ export interface AdVideo {
   thumbnail: string
   embed: string
   duration?: number | null
+  /** one line on what the ad is for (videos added by the sync) */
+  desc?: string
 }
 export interface VideoCat {
   category: string
@@ -50,22 +52,57 @@ export const VIDEO_CATS = cats as { total: number; categories: VideoCat[] }
 export const catBySlug = (slug: string) => VIDEO_CATS.categories.find((c) => c.slug === slug)
 export const catByName = (name: string) => VIDEO_CATS.categories.find((c) => c.category === name)
 
+type Synced = { videos: (Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'sizeMB' | 'desc'>)[]; hidden: string[] }
+
+/** Added by the "Sync videos" button since the bundled list was made. Late or failing: the bundled list shows alone. */
+async function loadSynced(): Promise<Synced> {
+  try {
+    const r = await fetch('/api/videos', { signal: AbortSignal.timeout(5000) })
+    const j = (await r.json()) as Synced
+    if (r.ok && Array.isArray(j.videos) && Array.isArray(j.hidden)) return j
+  } catch {
+    /* shown without the newest ones */
+  }
+  return { videos: [], hidden: [] }
+}
+
+export const mergeVideos = (list: AdVideo[], s: Synced): AdVideo[] => {
+  const hidden = new Set(s.hidden)
+  const fresh = s.videos.map((v) => ({ ...v, title: `${v.category} ad`, thumbnail: `https://drive.google.com/thumbnail?id=${v.id}&sz=w480`, embed: `https://drive.google.com/file/d/${v.id}/preview` }))
+  // newest first everywhere (founder rule); stable for equal dates
+  return [...fresh, ...list]
+    .filter((v) => !hidden.has(v.id))
+    .map((v, i) => [v, i] as const)
+    .sort((a, b) => (b[0].date ?? '').localeCompare(a[0].date ?? '') || a[1] - b[1])
+    .map(([v]) => v)
+}
+
 let cache: Promise<AdVideo[]> | null = null
 export function loadVideos(): Promise<AdVideo[]> {
   if (!cache) {
-    cache = fetch('/data/videos.json', { cache: 'force-cache' })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`)
-        return r.json() as Promise<AdVideo[]>
-      })
-      // newest first everywhere (founder rule); stable for equal dates
-      .then((list) => list.map((v, i) => [v, i] as const).sort((a, b) => (b[0].date ?? '').localeCompare(a[0].date ?? '') || a[1] - b[1]).map(([v]) => v))
+    const bundled = fetch('/data/videos.json', { cache: 'force-cache' }).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      return r.json() as Promise<AdVideo[]>
+    })
+    cache = Promise.all([bundled, loadSynced()])
+      .then(([list, s]) => mergeVideos(list, s))
       .catch((e) => {
         cache = null
         throw e
       })
   }
   return cache
+}
+
+/** Search by meaning ("wedding hall ad in Kakinada"): video ids, best first. null = search is not available. */
+export async function searchVideos(q: string, signal: AbortSignal): Promise<string[] | null> {
+  try {
+    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal })
+    const j = (await r.json()) as { ids?: string[] }
+    return r.ok && Array.isArray(j.ids) ? j.ids : null
+  } catch {
+    return null
+  }
 }
 
 const ICONS: Record<string, LucideIcon> = {
