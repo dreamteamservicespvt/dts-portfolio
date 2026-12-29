@@ -69,6 +69,7 @@ Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.
 - Also: `node tests/hero-fold.mjs [--shots]`, `node tests/admin-e2e.mjs` (emulators), `node scripts/screenshots.mjs`.
 
 ## Gotchas
+- Local /admin stuck on its spinner with 'Component auth has not been registered yet' (29 Dec; live was fine): the dev server had Firebase in two copies. Fixed in `vite.config.ts` (`optimizeDeps`, own cache for the emulator server). If it comes back: stop the dev server and start it with `--force`.
 - `npm run build` fails with 'No matching HTML proxy module' when the shell's folder starts with a small `c:`: cd to `C:/...` first.
 - Deck fragment shaders need highp; deck destroy() must NOT call loseContext() (StrictMode remount reuses the canvas).
 - Canvas card text uses STATIC @fontsource/outfit (WebKit draws variable fonts thin on canvas); same for Oswald in CSS heads.

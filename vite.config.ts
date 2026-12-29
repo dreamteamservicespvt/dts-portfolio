@@ -55,6 +55,11 @@ export default defineConfig(({ mode, isSsrBuild }) => {
     // The server part (/api) runs only on Vercel: the local page asks the live one, so /admin > Sync works here too. Not in the emulator or preview tests.
     server: env.VITE_USE_EMULATOR === '1' ? {} : { proxy: { '/api': { target: 'https://www.thedreamteamservices.com', changeOrigin: true } } },
     preview: { proxy: {} },
+    // Dev only. Firebase is loaded late (dynamic imports): prepared together from the start, or auth and app can end up as two
+    // copies ("Component auth has not been registered yet", /admin stays on its spinner). The emulator test server keeps its
+    // own cache, so it cannot replace files under the founder's preview on 5173.
+    optimizeDeps: { include: ['firebase/app', 'firebase/auth', 'firebase/firestore/lite'] },
+    cacheDir: env.VITE_USE_EMULATOR === '1' ? 'node_modules/.vite-emulator' : 'node_modules/.vite',
     build: {
       target: 'es2020',
       cssCodeSplit: true,
