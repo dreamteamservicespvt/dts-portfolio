@@ -54,7 +54,7 @@ export const catByName = (name: string) => VIDEO_CATS.categories.find((c) => c.c
 
 type Synced = { videos: (Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'sizeMB' | 'desc'>)[]; hidden: string[] }
 
-/** Added by the "Sync videos" button since the bundled list was made. Late or failing: the bundled list shows alone. */
+/** Added by the daily 2 PM sync since the bundled list was made. Late or failing: the bundled list shows alone. */
 async function loadSynced(): Promise<Synced> {
   try {
     const r = await fetch('/api/videos', { signal: AbortSignal.timeout(5000) })

@@ -9,8 +9,8 @@ const engine = process.env.ENGINE === 'webkit' ? webkit : chromium
 const name = engine.name()
 const cats = ['Jewellery', 'Travel', 'Gym & Fitness']
 const item = (i, status, o = {}) => ({ src: `s${i}`, id: status === 'live' ? `copy${i}` : '', name: `video-${i}.mp4`, status, why: '', category: 'Jewellery', text: 'Gold ornaments festival offer for a jewellery shop', date: '2026-12-28', hidden: false, ...o })
-let run = null, live = [], check = [item(90, 'check', { category: 'Travel' })], calls = [], drop = 0, setup = false
-const view = () => ({ run, live: live.length, check, held: [item(91, 'hold', { name: 'Jan 3', why: '2027-01-03' })], failed: [], recent: live, categories: cats, searchReady: 640, searchLeft: 1456 })
+let run = null, live = [], check = [item(90, 'check', { category: '', why: 'no picture' })], calls = [], drop = 0, setup = false
+const view = () => ({ run, live: live.length, check, held: [item(91, 'hold', { name: 'Jan 3', why: '2027-01-03' })], failed: [item(92, 'error', { name: 'sonalika.mp4', why: 'AI 503: high demand' })], days: [{ date: '2026-12-28', live: live.filter((x) => x.date === '2026-12-28').length, skipped: 2 }, { date: '2026-12-27', live: live.filter((x) => x.date === '2026-12-27').length, skipped: 0 }], categories: cats, searchReady: 640, searchLeft: 1456 })
 
 const browser = await engine.launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
@@ -23,14 +23,14 @@ const fakeGoogle = async () => {
     assert.match(r.request().headers().authorization, /^Bearer .+/)
     if (setup) return r.fulfill({ status: 503, json: { error: 'setup' } })
     if (drop > 0) { drop--; return r.fulfill({ status: 502, json: { error: 'network' } }) }
-    if (b.action === 'start') { live = []; run = { active: true, phase: 'scan', total: 0, done: 0, added: 0, check: 0, skipped: 0, held: 0, failed: 0, now: '', error: '' } }
-    else if (b.action === 'step') {
+    if (b.action === 'day') return r.fulfill({ json: { day: b.day, items: live.filter((x) => x.date === b.day) } })
+    if (b.action === 'step' && !(run.pausedUntil > Date.now())) {
       await new Promise((x) => setTimeout(x, 900))
       if (run.phase === 'scan') run = { ...run, phase: 'copy', total: 12, now: 'up.mp4' }
-      else { for (let i = 0; i < 4; i++) live.push(item(live.length, 'live')); run = { ...run, done: run.done + 4, added: run.added + 4, now: 'cab.mp4' }; if (run.done === 12) run = { ...run, active: false, now: '', skipped: 2, held: 1, check: 1, endedAt: Date.now() } }
+      else { for (let i = 0; i < 4; i++) live.push(item(live.length, 'live', { date: live.length % 3 ? '2026-12-28' : '2026-12-27' })); run = { ...run, done: run.done + 4, added: run.added + 4, now: 'cab.mp4' }; if (run.done === 12) run = { ...run, active: false, now: '', skipped: 2, held: 1, check: 1, endedAt: Date.now() } }
     } else if (b.action === 'set') {
       if (b.what === 'hide') live = live.map((x) => (x.id === b.id ? { ...x, hidden: true } : x))
-      if (b.what === 'skip') check = []
+      if (b.what === 'show') { assert.equal(b.category, 'Travel'); check = [] }
     }
     return r.fulfill({ json: view() })
   })
@@ -58,24 +58,37 @@ try {
   await page.getByTestId('admin-id').fill(ID)
   await page.getByTestId('admin-password').fill(PW)
   await page.getByTestId('admin-submit').click()
-  const btn = page.getByTestId('sync-button'), text = page.getByTestId('sync-text')
-  await btn.waitFor({ timeout: 20000 })
+  const title = page.getByTestId('sync-title'), text = page.getByTestId('sync-text')
+  await title.waitFor({ timeout: 20000 })
   await fakeGoogle()
   await page.reload()
-  await btn.waitFor({ timeout: 20000 })
-  await page.waitForFunction(() => !document.querySelector('[data-testid=sync-button]').disabled)
-  console.log('PASS Videos is the first thing after sign-in, one button')
+  await page.getByText('Business type cheppandi').waitFor({ timeout: 20000 })
+  assert.equal(await page.getByRole('button', { name: /sync/i }).count(), 0)
+  assert.match(await title.innerText(), /^Next sync: (ee roju|repu) 2 PM$/)
+  assert.ok(calls.every((c) => ['status', 'day'].includes(c.action)), 'opening the page starts nothing')
+  assert.equal(await page.getByText('AI 503').count(), 0)
+  console.log('PASS Videos is the first thing after sign-in, no sync button, nothing starts by itself')
 
-  await btn.click()
+  run = { active: true, phase: 'scan', total: 0, done: 0, added: 0, check: 0, skipped: 0, held: 0, failed: 0, now: '', error: '' } // 2 PM
+  await page.reload()
   await text.filter({ hasText: 'vethukuthundi' }).waitFor()
   await text.filter({ hasText: '4 / 12 ayyayi · inka 8 · 33%' }).waitFor()
   assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'), '33')
-  assert.ok(await btn.isDisabled())
   drop = 2 // two failed answers in the middle must not stop it
   await shot('running')
   await text.filter({ hasText: '12 kotha videos website lo add ayyayi' }).waitFor({ timeout: 30000 })
-  assert.equal(calls.filter((c) => c.action === 'start').length, 1)
   console.log('PASS progress: searching, 4 / 12 · 33%, survives 2 network drops, 12 added')
+
+  const days = page.getByTestId('sync-day'), rows = (i) => days.nth(i).getByTestId('sync-row')
+  await rows(0).nth(7).waitFor()
+  assert.equal(await rows(0).count(), 8)
+  assert.equal(await days.getByRole('alert').count(), 0, 'a network drop shows no error in a folder')
+  assert.match(await days.nth(0).innerText(), /28 Dec,? 2026[\s\S]*2 website lo levu[\s\S]*8 videos/)
+  assert.equal(await rows(1).count(), 0, 'older days start closed')
+  await days.nth(1).getByRole('button', { expanded: false }).click()
+  await rows(1).nth(3).waitFor()
+  assert.equal(await rows(1).count(), 4)
+  console.log('PASS a folder per day: newest open, older ones open on tap, each with its own videos')
 
   for (const w of [360, 390, 412, 430, 1440]) {
     await page.setViewportSize({ width: w, height: 844 })
@@ -85,16 +98,27 @@ try {
   }
   await shot('done')
   await page.getByTestId('sync-hide').first().click()
-  await page.getByTestId('sync-row').filter({ hasText: 'video-0.mp4' }).getByRole('button', { name: 'Show' }).waitFor()
-  assert.deepEqual([calls.at(-1).what, calls.at(-1).id], ['hide', 'copy0'])
-  await page.getByRole('button', { name: 'Vaddu' }).click()
-  await page.getByText('Check cheyyandi').waitFor({ state: 'detached' })
-  console.log('PASS no sideways scroll 360-1440, hide, check list')
+  await rows(0).filter({ hasText: 'video-1.mp4' }).getByRole('button', { name: 'Unhide' }).waitFor()
+  const hid = calls.filter((c) => c.action === 'set').at(-1)
+  assert.deepEqual([hid.what, hid.id], ['hide', 'copy1'])
+  await page.getByTestId('sync-row').filter({ hasText: 'video-90.mp4' }).getByLabel('Business type').selectOption('Travel')
+  await page.getByText('Business type cheppandi').waitFor({ state: 'detached' })
+  console.log('PASS no sideways scroll 360-1440, hide, type for one without a picture')
 
   run = { ...run, active: true, phase: 'copy', total: 12, done: 8 }; live = live.slice(0, 8)
   await page.reload()
   await text.filter({ hasText: 'kotha videos website lo add ayyayi' }).waitFor({ timeout: 20000 })
   console.log('PASS page reopened during a run: it carries on')
+  run = { ...run, active: true, phase: 'copy', total: 12, done: 8, error: 'AI 503: high demand', pausedUntil: Date.now() + 480000 }
+  await page.reload()
+  await text.filter({ hasText: '8 / 12 ayyayi · konchem sepu aagindi' }).waitFor({ timeout: 20000 })
+  await page.waitForTimeout(1500)
+  const n = calls.length
+  await page.waitForTimeout(2500)
+  assert.equal(calls.length, n, 'no hammering while it waits')
+  assert.ok(await page.getByTestId('sync-hide').first().isEnabled())
+  await shot('waiting')
+  console.log('PASS AI busy: says so, waits quietly, the list still works')
   setup = true
   await page.reload()
   await page.getByTestId('sync-setup').waitFor({ timeout: 15000 })

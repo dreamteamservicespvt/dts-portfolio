@@ -1,6 +1,6 @@
 # Drive sync: okkasaari setup (sumaaru 10 nimishalu)
 
-Idhi okkasaari chesthe chaalu. Tharvatha `/admin` > Videos > **Sync videos** okkate.
+Idhi okkasaari chesthe chaalu. Tharvatha roju 2 PM ki kotha videos automatic ga website lo vasthayi. `/admin` > Videos lo roju folders chudochu.
 
 **Mundhu:** Chrome lo DTS Google account (portfolio Drive unna account) tho login ayyi undali.
 

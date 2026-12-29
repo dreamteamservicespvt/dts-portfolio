@@ -11,7 +11,7 @@ const DAY = 864e5
 const iso = (d) => new Date(Date.now() - d * DAY).toISOString()
 
 function world() {
-  const w = { now: Date.now(), files: {}, stored: {}, props: { GEMINI_API_KEY: 'k' }, public: [], sharing: {}, ai: {}, aiFail: 0, copies: 0, lockBusy: false, triggers: [] }
+  const w = { now: Date.now(), files: {}, stored: {}, props: { GEMINI_API_KEY: 'k' }, public: [], sharing: {}, ai: {}, aiFail: 0, aiCode: 429, clock: 0, copies: 0, lockBusy: false, triggers: [] }
   const cats = vm.runInNewContext(src + ';CATS')
   const F = 'application/vnd.google-apps.folder'
   const add = (id, o) => (w.files[id] = { id, trashed: false, mine: false, ...o })
@@ -22,7 +22,8 @@ function world() {
   add('member', { name: 'Bhanu', mimeType: F, parents: ['ROOT'] })
   add('day', { name: '28-12-2026', mimeType: F, parents: ['member'] })
   add('client', { name: 'Client folder', mimeType: F, parents: ['elsewhere'] })
-  w.video = (id, o = {}) => add(id, { name: id + '.mp4', mimeType: 'video/mp4', md5Checksum: 'md5-' + id + '-0000000000000', parents: ['day'], createdTime: iso(1), size: '30000000', videoMediaMetadata: { durationMillis: '30500' }, thumbnailLink: 'https://t/' + id + '=s220', ...o })
+  let len = 30000 // every test video gets its own length: same client + same length = the same ad
+  w.video = (id, o = {}) => add(id, { name: id + '.mp4', mimeType: 'video/mp4', md5Checksum: 'md5-' + id + '-0000000000000', parents: ['day'], createdTime: iso(1), size: '30000000', videoMediaMetadata: { durationMillis: String((len += 500)) }, thumbnailLink: 'https://t/' + id + '=s220', ...o })
   const list = ({ q }) => {
     let out = Object.values(w.files).filter((f) => !f.trashed)
     if (q.includes("mimeType = '" + F)) out = out.filter((f) => f.mimeType === F)
@@ -40,14 +41,16 @@ function world() {
   }
   const res = (code, o) => ({ getResponseCode: () => code, getContentText: () => (typeof o === 'string' ? o : JSON.stringify(o)), getContent: () => [1], getBlob: () => ({ getContentType: () => 'image/jpeg' }) })
   const answer = (r) => {
-    if (w.aiFail > 0) { w.aiFail--; return res(429, { error: { message: 'quota' } }) }
+    if (w.aiFail > 0) { w.aiFail--; return res(w.aiCode, { error: { message: 'quota' } }) }
     const b = JSON.parse(r.payload)
     if (r.url.includes('batchEmbed')) return res(200, { embeddings: b.requests.map(() => ({ values: Array.from({ length: 256 }, (_, i) => Math.sin(i)) })) })
     const name = /File name: "([^"]*)"/.exec(b.contents[0].parts[0].text)[1].replace('.mp4', '')
     return res(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ kind: 'business_ad', sure: true, category: 'Jewellery', business: 'Sri Devi', city: 'Bhimavaram', summary: 'Gold offer. Call 99599 35203 now', keywords: ['gold', 'నగలు'], ...w.ai[name] }) }] } }] })
   }
   const g = {
-    console, JSON, Math, Date, String, Number, Object, Error,
+    console, JSON, Math, String,
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : [Date.now() + w.clock])) } static now() { return Date.now() + w.clock } },
+    Number, Object, Error,
     Drive: {
       Files: {
         list,
@@ -71,7 +74,8 @@ function world() {
   g.setup()
   w.g = g
   w.post = (b) => JSON.parse(g.doPost({ postData: { contents: JSON.stringify({ secret: w.props.SECRET, ...b }) } }))
-  w.sync = () => { let v = w.post({ action: 'start' }); for (let i = 0; v.run.active && i < 50; i++) v = w.post({ action: 'step' }); assert.equal(v.run.active, false); return v }
+  w.start = () => g.startRun('daily')
+  w.sync = () => { let v = w.start(); for (let i = 0; v.run.active && i < 50; i++) v = w.post({ action: 'step' }); assert.equal(v.run.active, false); return v }
   return w
 }
 
@@ -92,7 +96,7 @@ test('a run adds new team videos as view-only copies, once', () => {
   assert.equal(w.copies, 2)
 })
 
-test('personal, unsure, duplicate and future-dated videos stay off the site', () => {
+test('personal, duplicate and future-dated videos stay off the site; unsure ones go on without asking', () => {
   const w = world()
   w.ai.bday = { kind: 'personal' }; w.ai.blur = { sure: false }; w.ai.odd = { kind: 'other' }
   w.video('bday'); w.video('blur'); w.video('odd')
@@ -101,13 +105,51 @@ test('personal, unsure, duplicate and future-dated videos stay off the site', ()
   const M = new Date(Date.now() + 3 * DAY)
   w.video('later', { name: `${M.toLocaleString('en', { month: 'short', timeZone: 'UTC' })} ${M.getUTCDate()}` })
   const v = w.sync()
-  assert.deepEqual([v.run.added, v.run.check, v.run.skipped, v.run.held], [1, 2, 3, 1])
-  assert.equal(w.post({ action: 'public' }).videos.length, 1)
-  const shown = w.post({ action: 'set', what: 'show', src: 'blur' })
-  assert.equal(shown.check.length, 1)
-  assert.equal(w.post({ action: 'public' }).videos.length, 2)
-  w.post({ action: 'set', what: 'skip', src: 'odd' })
-  assert.equal(w.post({ action: 'status' }).check.length, 0)
+  assert.deepEqual([v.run.added, v.run.check, v.run.skipped, v.run.held], [3, 0, 3, 1])
+  assert.deepEqual(w.post({ action: 'public' }).videos.map((x) => x.id).sort(), ['copy-a1', 'copy-blur', 'copy-odd'])
+})
+
+test('the same ad exported again is not added twice; another ad of that client is', () => {
+  const w = world(), ms = (n) => ({ durationMillis: String(n) })
+  w.ai.Jemini_Flying_Food_v9 = { business: '' } // a dark first picture: only the file name tells
+  w.video('a', { name: 'Jemini Tiffins - Flying Food Video.mp4', createdTime: iso(4), videoMediaMetadata: ms(37700) })
+  w.video('b', { name: 'Jemini_Flying_Food_v9.mp4', createdTime: iso(3), videoMediaMetadata: ms(37800) })
+  w.video('c', { name: 'up.mp4', createdTime: iso(2.5), videoMediaMetadata: ms(37740) }) // same client by the AI
+  w.video('d', { name: 'Jemini Flying Food part two.mp4', createdTime: iso(2), videoMediaMetadata: ms(41000) })
+  w.ai.other = { business: 'Vanitha' }
+  w.video('e', { name: 'other.mp4', createdTime: iso(1), videoMediaMetadata: ms(37700) })
+  w.g.daily()
+  const items = JSON.parse(w.stored[w.props.FILE_state]).items
+  assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map((k) => items[k].status + items[k].why), ['live', 'skipduplicate', 'skipduplicate', 'live', 'live'])
+  assert.equal(w.copies, 3)
+})
+
+test('one that waited for a yes under the old rule goes on the site at the next run', () => {
+  const w = world()
+  w.video('blur'); w.sync()
+  const s = JSON.parse(w.stored[w.props.FILE_state])
+  Object.assign(s.items.blur, { status: 'check', why: 'not sure', copy: undefined })
+  w.stored[w.props.FILE_state] = JSON.stringify(s)
+  assert.equal(w.post({ action: 'status' }).check.length, 1)
+  const v = w.sync()
+  assert.deepEqual([v.check.length, v.live, w.copies], [0, 1, 1])
+})
+
+test('no picture after 3 tries: the admin picks the type', () => {
+  const w = world()
+  w.video('dark', { thumbnailLink: undefined })
+  w.sync(); w.sync()
+  assert.equal(w.sync().check.length, 1)
+})
+
+test('a folder per day (IST) with only that day in it', () => {
+  const w = world()
+  w.video('late', { createdTime: '2026-12-27T19:00:00Z' }) // 28 Dec, 00:30 in India
+  w.video('noon', { createdTime: '2026-12-28T06:00:00Z' }); w.video('wish', { createdTime: '2026-12-28T07:00:00Z' })
+  w.video('old', { createdTime: '2026-12-26T06:00:00Z' })
+  w.ai.wish = { kind: 'personal' }
+  assert.deepEqual(w.sync().days, [{ date: '2026-12-28', live: 2, skipped: 1 }, { date: '2026-12-26', live: 1, skipped: 0 }])
+  assert.deepEqual(w.post({ action: 'day', day: '2026-12-28' }).items.map((x) => x.src), ['noon', 'late'])
 })
 
 test('hide, unhide and change of business type', () => {
@@ -129,22 +171,67 @@ test('hide, unhide and change of business type', () => {
   assert.ok(w.post({ action: 'set', what: 'category', src: 'up', category: 'Nope' }).error)
 })
 
-test('AI limit stops the run with a reason; the next sync finishes it without a second copy', () => {
+test('AI busy or at its limit: the run waits and goes on by itself at a later tick, nothing lost or doubled', () => {
+  for (const code of [429, 503, 403]) {
+    const w = world()
+    for (const n of ['a', 'b', 'c', 'd']) w.video(n)
+    w.start(); w.aiFail = 99; w.aiCode = code
+    w.g.tick()
+    let v = w.post({ action: 'status' })
+    assert.deepEqual([v.run.active, v.run.done, v.run.total, v.failed.length, v.run.error.slice(0, 6)], [true, 0, 4, 0, 'AI ' + code])
+    const left = w.aiFail
+    w.g.tick(); w.post({ action: 'step' })
+    assert.equal(w.aiFail, left, 'no question while it waits')
+    w.aiFail = 0; w.clock = 10 * 60e3
+    w.g.tick()
+    v = w.post({ action: 'status' })
+    assert.deepEqual([v.run.active, v.run.added, w.copies, v.run.error], [false, 4, 4, ''])
+  }
+})
+
+test('a short AI hiccup is not even noticed; a Drive hiccup is picked up at the next tick', () => {
   const w = world()
-  for (const n of ['a', 'b', 'c', 'd']) w.video(n)
-  w.aiFail = 3
-  const v = w.sync()
-  assert.match(v.run.error, /AI 429/)
-  assert.equal(v.run.added, 0)
-  assert.equal(w.sync().run.added, 4)
-  assert.equal(w.copies, 4)
+  w.video('a'); w.aiFail = 2; w.aiCode = 503
+  assert.equal(w.sync().run.added, 1)
+  w.video('b')
+  const list = w.g.Drive.Files.list
+  w.g.Drive.Files.list = () => { throw new Error('Drive is away') }
+  w.start(); w.g.tick()
+  let v = w.post({ action: 'status' })
+  assert.deepEqual([v.run.active, v.run.error], [true, 'Drive is away'])
+  w.g.Drive.Files.list = list; w.clock = 10 * 60e3
+  w.g.tick()
+  v = w.post({ action: 'status' })
+  assert.deepEqual([v.run.active, v.run.added], [false, 1])
+})
+
+test('a video that failed is tried again after an hour without anybody, 3 times at most', () => {
+  const w = world()
+  w.video('new', { thumbnailLink: undefined }) // Google has not made the picture yet
+  w.g.daily()
+  assert.equal(w.post({ action: 'status' }).failed.length, 1)
+  w.files.new.thumbnailLink = 'https://t/new=s220'
+  w.clock = 30 * 60e3; w.g.tick()
+  assert.equal(w.post({ action: 'status' }).live, 0, 'not before the hour')
+  w.clock = 61 * 60e3; w.g.tick()
+  assert.deepEqual([w.post({ action: 'status' }).live, w.props.RETRY_AT], [1, undefined])
+})
+
+test('a run still waiting the next day starts afresh and takes the new videos too', () => {
+  const w = world()
+  w.video('a'); w.start(); w.aiFail = 9; w.g.tick()
+  w.aiFail = 0; w.clock = 24 * 36e5
+  w.video('b'); w.g.daily()
+  const v = w.post({ action: 'status' })
+  assert.deepEqual([v.run.active, v.live, w.copies], [false, 2, 2])
 })
 
 test('wrong secret, busy lock, and the tick finishing a run after the page closed', () => {
   const w = world()
   assert.deepEqual(w.post({ action: 'public', secret: 'x' }), { error: 'denied' })
   w.video('up')
-  w.post({ action: 'start' })
+  assert.deepEqual(w.post({ action: 'start' }), { error: 'unknown action' }, 'only the 2 PM trigger starts a run')
+  w.start()
   w.lockBusy = true
   assert.equal(w.post({ action: 'step' }).busy, true)
   w.lockBusy = false

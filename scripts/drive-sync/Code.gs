@@ -17,6 +17,8 @@ var CFG = {
   TICK_MS: 270000, // Google stops a run at 6 min
   BACKFILL_MIN_PER_DAY: 55, // Google allows 90 min of timed runs a day
   MAX_TRIES: 3,
+  PAUSE_MS: 480000, // whatever stops a run (AI busy or at its limit, Drive hiccup): go on at the next tick, nobody has to press anything
+  RETRY_MS: 3600000, // videos that failed by themselves are tried again after an hour
 };
 var CATS = ['Food & Restaurant', 'Education', 'Real Estate & Construction', 'Home, Interiors & Hardware', 'Clothing & Textiles', 'Automobile', 'Hospital & Health', 'Solar, Water & Industrial', 'Events & Catering', 'Retail, Gifts & Crackers', 'Agriculture, Dairy & Aqua', 'Electronics & Mobiles', 'Software & Business Services', 'Travel', 'Jewellery', 'Beauty & Salon', 'Insurance & Finance', 'Temple & Devotional', 'Gym & Fitness', 'Home Services & Cleaning', 'DTS Own Promos', 'Hostel', 'Marriage & Matrimony'];
 
@@ -51,9 +53,11 @@ function daily() {
 /** Every 10 min: finish a run nobody is watching, else fill in search data. The lock is let go between parts so the admin page keeps moving. */
 function tick() {
   var p = props(), end = Date.now() + CFG.TICK_MS;
+  if (p.getProperty('RUNNING') !== '1' && Number(p.getProperty('RETRY_AT') || Infinity) <= Date.now()) locked(function () { startRun('retry'); }, 5000);
   while (p.getProperty('RUNNING') === '1' && Date.now() < end) {
     var r = locked(function () { return step(20000); }, 5000);
     if (r === null) Utilities.sleep(3000);
+    else if (r.run && r.run.pausedUntil > Date.now()) return;
   }
   if (p.getProperty('RUNNING') === '1' || p.getProperty('BACKFILL') !== 'on') return;
   var day = today(), used = (p.getProperty('BACKFILL_USED') || '').split('|');
@@ -86,8 +90,8 @@ function route(b) {
   if (b.action === 'public') return publicList(load('state'));
   if (b.action === 'search') return searchList();
   if (b.action === 'status') return adminView(load('state'));
+  if (b.action === 'day') return dayView(load('state'), String(b.day));
   var done = locked(function () {
-    if (b.action === 'start') return startRun('button');
     if (b.action === 'step') return step(CFG.STEP_MS);
     if (b.action === 'set') return setItem(b);
     throw new Error('unknown action');
@@ -101,14 +105,15 @@ function route(b) {
 
 /* ---------- a run ---------- */
 
+/** A run still waiting from yesterday starts afresh: the scan finds its videos again, plus the new ones. */
 function startRun(by) {
   var s = load('state');
-  if (!s.run || !s.run.active) {
-    s.run = { active: true, phase: 'scan', by: by, startedAt: Date.now(), total: 0, done: 0, added: 0, check: 0, skipped: 0, held: 0, failed: 0, now: '', error: '' };
+  if (!s.run || !s.run.active || Date.now() - s.run.startedAt > 20 * 36e5) {
+    s.run = { active: true, phase: 'scan', by: by, startedAt: Date.now(), total: 0, done: 0, added: 0, check: 0, skipped: 0, held: 0, failed: 0, now: '', error: '', pausedUntil: 0 };
     s.scan = null;
     s.queue = [];
-    s.fails = 0;
     save('state', s);
+    props().deleteProperty('RETRY_AT');
     props().setProperty('RUNNING', '1');
   }
   return adminView(s);
@@ -117,6 +122,9 @@ function startRun(by) {
 function step(ms) {
   var end = Date.now() + ms, s = load('state');
   if (!s.run || !s.run.active) { props().deleteProperty('RUNNING'); return adminView(s); }
+  if (s.run.pausedUntil > Date.now()) return adminView(s);
+  s.run.pausedUntil = 0;
+  s.run.error = '';
   var meta = null;
   try {
     if (s.run.phase === 'scan') scan(s, end);
@@ -125,29 +133,36 @@ function step(ms) {
       var f = s.queue[0];
       s.run.now = f.name;
       var status = one(s, meta, f, false);
+      if (status === 'later') { pause(s, s.later); break; }
       s.queue.shift();
       s.run.done++;
       var key = { live: 'added', check: 'check', skip: 'skipped', hold: 'held', error: 'failed' }[status];
       s.run[key]++;
-      s.fails = status === 'error' ? s.fails + 1 : 0;
-      if (s.fails >= 3) throw new Error(s.items[f.id].why); // e.g. AI limit reached: stop, the rest is picked up next time
     }
-    if (s.run.phase === 'copy' && !s.queue.length) finish(s, '');
+    if (s.run.phase === 'copy' && !s.queue.length) finish(s);
   } catch (err) {
-    finish(s, String((err && err.message) || err));
+    pause(s, String((err && err.message) || err));
   }
   if (meta) save('search', meta);
   save('state', s);
   return adminView(s);
 }
 
-function finish(s, error) {
+/** The run stays open and goes on where it was at the next tick. */
+function pause(s, why) {
+  s.run.pausedUntil = Date.now() + CFG.PAUSE_MS;
+  s.run.error = why.slice(0, 300);
+  s.run.now = '';
+}
+
+function finish(s) {
   s.run.active = false;
-  s.run.error = error;
+  s.run.error = '';
   s.run.now = '';
   s.run.endedAt = Date.now();
   s.queue = [];
   props().deleteProperty('RUNNING');
+  if (Object.keys(s.items).some(function (id) { return s.items[id].status === 'error' && wanted(s.items[id]); })) props().setProperty('RETRY_AT', String(Date.now() + CFG.RETRY_MS));
 }
 
 /** Part 1: which videos are new? Works in parts, because the first scan opens many folders. */
@@ -162,7 +177,7 @@ function scan(s, end) {
     // waiting items can be older than the look-back
     Object.keys(s.items).forEach(function (id) {
       var it = s.items[id];
-      if ((it.status === 'hold' || it.status === 'error') && wanted(it) && !s.scan.some(function (f) { return f.id === id; })) s.scan.push(it.file);
+      if ((it.status === 'hold' || it.status === 'error' || it.status === 'check') && wanted(it) && !s.scan.some(function (f) { return f.id === id; })) s.scan.push(it.file);
     });
   }
   while (s.scan.length && Date.now() < end) {
@@ -181,6 +196,7 @@ function scan(s, end) {
 /** New file, a held one whose day has come, or a failed one with tries left. */
 function wanted(it) {
   if (!it) return true;
+  if (it.status === 'check') return !!it.info; // from before 29 Dec evening, when unsure ones waited for the admin
   if (it.status === 'hold') return it.holdUntil <= today();
   return it.status === 'error' && it.tries < CFG.MAX_TRIES;
 }
@@ -197,7 +213,7 @@ function underRoot(s, id, depth) {
   return !!s.folders[id];
 }
 
-/** Part 2: one video. `force` = the admin pressed Show. Returns the new status. */
+/** Part 2: one video. `force` = the admin pressed Show. Returns the new status, or "later" (nothing noted) while the AI is busy. */
 function one(s, meta, f, force) {
   var old = s.items[f.id] || {};
   var it = s.items[f.id] = { file: f, status: 'error', tries: (old.tries || 0) + 1, at: Date.now(), why: '', category: old.category || '', text: old.text || '' };
@@ -205,7 +221,7 @@ function one(s, meta, f, force) {
     if (!force) {
       var due = dateInName(f.name, f.created);
       if (due && due > today()) { it.status = 'hold'; it.holdUntil = due; it.why = due; it.tries = 0; return it.status; }
-      if (f.md5 && (s.oldMd5[f.md5] || sameMd5(s, f))) { it.status = 'skip'; it.why = 'duplicate'; return it.status; }
+      if (f.md5 && (s.oldMd5[f.md5] || sameMd5(s, f)) || sameAd(s, f)) { it.status = 'skip'; it.why = 'duplicate'; return it.status; }
     }
     var info = force && old.info ? old.info : look(f.id, f.name);
     if (!info) { // Google has not made the picture yet
@@ -217,7 +233,8 @@ function one(s, meta, f, force) {
     it.text = info.summary;
     if (!force) {
       if (info.kind === 'personal') { it.status = 'skip'; it.why = 'personal'; return it.status; }
-      if (info.kind !== 'business_ad' || !info.sure || CATS.indexOf(info.category) < 0) { it.status = 'check'; it.why = 'not sure'; return it.status; }
+      if (sameAd(s, f, info.business)) { it.status = 'skip'; it.why = 'duplicate'; return it.status; }
+      // Not sure what it is: it still goes on the site (founder, 29 Dec: no approval step). /admin can hide it or change its type.
     }
     if (CATS.indexOf(it.category) < 0) throw new Error('Choose a business type first');
     it.copy = copyFor(f, it.category, info.business);
@@ -225,12 +242,34 @@ function one(s, meta, f, force) {
     it.status = 'live';
   } catch (err) {
     it.why = String((err && err.message) || err).slice(0, 300);
+    if (!force && aiDown(it.why)) {
+      s.later = it.why;
+      if (old.file) s.items[f.id] = old; else delete s.items[f.id];
+      return 'later';
+    }
   }
   return it.status;
 }
 
 function sameMd5(s, f) {
   return Object.keys(s.items).some(function (id) { return id !== f.id && s.items[id].file.md5 === f.md5 && s.items[id].status === 'live'; });
+}
+
+/** The same ad exported again: other bytes, but the same length and the same client (AI) or two telling words in the file name. */
+function sameAd(s, f, business) {
+  if (!f.dur) return false;
+  var words = nameWords(f.name), who = String(business || '').toLowerCase();
+  return Object.keys(s.items).some(function (id) {
+    var o = s.items[id];
+    if (id === f.id || o.status !== 'live' || !o.file.dur || Math.abs(o.file.dur - f.dur) > 0.15) return false;
+    if (who && o.info && String(o.info.business || '').toLowerCase() === who) return true;
+    var theirs = nameWords(o.file.name);
+    return words.filter(function (w) { return theirs.indexOf(w) >= 0; }).length >= 2;
+  });
+}
+var COMMON_WORDS = ['final', 'video', 'whatsapp', 'share', 'phone', 'full', 'promo', 'copy', 'christmas', 'year', 'wishes', 'cinematic', 'poster', 'motu', 'patlu'];
+function nameWords(name) {
+  return String(name).toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').split(/[^a-z]+/).filter(function (w, i, a) { return w.length > 3 && COMMON_WORDS.indexOf(w) < 0 && a.indexOf(w) === i; });
 }
 
 /** View-only copy owned by DTS. The copy carries the source id, so a run cut off half way never copies twice. */
@@ -320,13 +359,27 @@ function searchList() {
   return { model: CFG.EMBED, dims: CFG.DIMS, rows: out };
 }
 
-function adminView(s) {
-  var all = Object.keys(s.items).map(function (id) {
+function adminItems(s) {
+  return Object.keys(s.items).map(function (id) {
     var it = s.items[id];
     return { src: id, id: it.copy || '', name: it.file.name, status: it.status, why: it.why, category: it.category, text: it.text, date: istDay(it.file.created), at: it.file.created, hidden: !!(it.copy && s.hidden[it.copy]) };
   }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+}
+
+/** The videos the team put in Drive on one day (IST) that are on the site. */
+function dayView(s, day) {
+  return { day: day, items: adminItems(s).filter(function (x) { return x.date === day && x.status === 'live'; }) };
+}
+
+function adminView(s) {
+  var days = {}, all = adminItems(s);
+  all.forEach(function (x) {
+    if (x.status !== 'live' && x.status !== 'skip') return;
+    var d = days[x.date] = days[x.date] || { date: x.date, live: 0, skipped: 0 };
+    d[x.status === 'live' ? 'live' : 'skipped']++;
+  });
   var pick = function (st, n) { return all.filter(function (x) { return x.status === st; }).slice(0, n); };
-  return { run: s.run || null, lastScan: s.lastScan || 0, live: all.filter(function (x) { return x.status === 'live'; }).length, check: pick('check', 100), held: pick('hold', 50), failed: pick('error', 30), recent: pick('live', 60), categories: CATS, searchReady: Number(props().getProperty('SEARCH_COUNT') || 0), searchLeft: Number(props().getProperty('SEARCH_LEFT') || 0) };
+  return { run: s.run || null, lastScan: s.lastScan || 0, live: all.filter(function (x) { return x.status === 'live'; }).length, check: pick('check', 100), held: pick('hold', 50), failed: pick('error', 30), days: Object.keys(days).sort().reverse().map(function (d) { return days[d]; }), categories: CATS, searchReady: Number(props().getProperty('SEARCH_COUNT') || 0), searchLeft: Number(props().getProperty('SEARCH_LEFT') || 0) };
 }
 
 /* ---------- AI ---------- */
@@ -353,11 +406,11 @@ function lookRequest(id, name) {
 
 function look(id, name) {
   var q = lookRequest(id, name);
-  return q ? readLook(UrlFetchApp.fetchAll([q])[0]) : null;
+  return q ? readLook(ask(q)) : null;
 }
 
-function readLook(r) {
-  var j = reply(r), parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+function readLook(j) {
+  var parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
   var o = JSON.parse(parts.map(function (p) { return p.thought ? '' : p.text || ''; }).join('') || 'null');
   if (!o) throw new Error('AI gave no answer');
   return { kind: o.kind, sure: o.sure === true, category: o.category, business: clean(o.business, 80), city: clean(o.city, 40), summary: clean(o.summary, 240), keywords: (o.keywords || []).map(function (k) { return clean(k, 40); }).filter(String).slice(0, 14) };
@@ -377,7 +430,7 @@ function embedRequest(texts) {
 }
 
 function embed(texts) {
-  return reply(UrlFetchApp.fetchAll([embedRequest(texts)])[0]).embeddings.map(function (e) { return pack(e.values); });
+  return ask(embedRequest(texts)).embeddings.map(function (e) { return pack(e.values); });
 }
 
 /** Unit vector as base64 int8: 256 numbers in 344 letters. */
@@ -393,6 +446,19 @@ function entry(category, info) {
 
 function gemini(path, body) {
   return { url: 'https://generativelanguage.googleapis.com/v1beta/models/' + path, method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': props().getProperty('GEMINI_API_KEY') }, payload: JSON.stringify(body), muteHttpExceptions: true };
+}
+
+/** Not this video's fault: 429 = limit reached, 5xx = busy, 401/403 = the key. */
+function aiDown(msg) { return /^AI (429|5\d\d|40[13])/.test(msg); }
+
+/** One question; a short "busy" is tried again at once. */
+function ask(q) {
+  for (var i = 1; ; i++) {
+    try { return reply(UrlFetchApp.fetchAll([q])[0]); } catch (err) {
+      if (i > 2 || !/^AI 5/.test(err.message)) throw err;
+      Utilities.sleep(2000 * i);
+    }
+  }
 }
 
 function reply(r) {
@@ -418,8 +484,8 @@ function backfill() {
   if (reqs.length) {
     var good = [], texts = [], limit = '';
     UrlFetchApp.fetchAll(reqs).forEach(function (r, i) {
-      try { texts.push(textOf(who[i].category, readLook(r))); good.push(who[i].id); } catch (err) {
-        if (/^AI (429|5\d\d|401|403)/.test(err.message)) limit = err.message; else meta.bad[who[i].id] = (meta.bad[who[i].id] || 0) + 1;
+      try { texts.push(textOf(who[i].category, readLook(reply(r)))); good.push(who[i].id); } catch (err) {
+        if (aiDown(err.message)) limit = err.message; else meta.bad[who[i].id] = (meta.bad[who[i].id] || 0) + 1;
       }
     });
     if (texts.length) embed(texts).forEach(function (e, i) { meta.v[good[i]] = { t: texts[i], e: e }; });
