@@ -24,6 +24,9 @@ export default defineConfig(({ mode, isSsrBuild }) => {
   const site = (env.VITE_SITE_URL || 'https://dts-portfolio.vercel.app').replace(/\/+$/, '')
   return {
     plugins: [react(), seoHtml(site)],
+    // The server part (/api) runs only on Vercel: the local page asks the live one, so /admin > Sync works here too. Not in the emulator or preview tests.
+    server: env.VITE_USE_EMULATOR === '1' ? {} : { proxy: { '/api': { target: 'https://www.thedreamteamservices.com', changeOrigin: true } } },
+    preview: { proxy: {} },
     build: {
       target: 'es2020',
       cssCodeSplit: true,
