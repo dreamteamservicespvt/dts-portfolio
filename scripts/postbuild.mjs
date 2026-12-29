@@ -70,8 +70,8 @@ function page(r) {
     h = h.replace(/(<meta property="og:image:width" content=")[^"]*(")/, (_m, a, b) => a + og.w + b).replace(/(<meta property="og:image:height" content=")[^"]*(")/, (_m, a, b) => a + og.h + b)
     h = h.replace(/(<meta name="twitter:image" content=")[^"]*(")/, `$1${image}$2`)
   }
-  // installed from the videos page, the app opens on the videos
-  if (r.path.startsWith('/ads/videos')) h = h.replace('href="/manifest.webmanifest"', 'href="/videos.webmanifest"')
+  // the browser's Install takes the page the visitor is on (src/lib/install.ts)
+  if (r.path.startsWith('/ads/videos')) h = h.replace('href="/manifest.webmanifest"', `href="/app/${r.path.split('/')[3] || 'videos'}.webmanifest"`)
   if (r.path !== '/') h = h.replace('</head>', () => `${crumbs(r)}</head>`)
   return h
 }

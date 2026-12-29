@@ -1,5 +1,5 @@
 import '@fontsource-variable/oswald'
-import { ChevronDown, ChevronLeft, ChevronRight, Play, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Play, X } from 'lucide-react'
 import { type CSSProperties, type SyntheticEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clipsJson from '../../data/video-gallery.json'
 import idsJson from '../../data/video-worlds.json'
@@ -8,8 +8,6 @@ import { img } from '../../lib/img'
 import { absUrl } from '../../lib/site'
 import { catShort } from '../../lib/videoLook'
 import { VIDEO_CATS, monthLabel } from '../../lib/videos'
-import { InstallButton } from '../InstallApp'
-import { ShareButton, type ShareItem } from '../Share'
 import { WaButton } from '../ui'
 import './adgallery.css'
 
@@ -139,16 +137,17 @@ interface Props {
   /** live numbers (the bundled ones until the list has loaded) */
   total: number
   countOf: (c: { category: string; count: number }) => number
-  shareItem: (slug: string | null) => ShareItem
   /** phones: nobody touched the hero for a while, move on to the list */
   onIdle: () => void
+  /** the list has loaded: the wait for onIdle starts only then */
+  ready: boolean
 }
 
-/** phones: the page moves on to the list by itself after this long without a touch, once per visit */
-const IDLE_MS = 7000
-const IDLE_KEY = 'dts.videosMoved'
+/** phones: the page moves on to the list by itself after this long without a touch, once per page load */
+const IDLE_MS = 5000
+let moved = false
 
-export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen, total: totalN, countOf, shareItem, onIdle }: Props) {
+export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen, total: totalN, countOf, onIdle, ready }: Props) {
   const { t, lang } = useLang()
   const stageRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
@@ -437,42 +436,28 @@ export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen, tot
     })
   }, [])
 
-  // founder 29 Dec: a visitor who just stays on the hero is taken to the videos. Gentle: the "All videos" button fills up first,
-  // any touch starts the wait again, it happens once per visit, and never after the visitor has scrolled by himself.
-  const downRef = useRef<HTMLButtonElement>(null)
+  // founder 29 Dec: a visitor who just stays on the hero is taken to the videos. Gentle: any touch starts the wait again, it happens once per page load, and never after the visitor has scrolled by himself.
   const idleRef = useRef(onIdle)
   idleRef.current = onIdle
+  const readyRef = useRef(ready)
+  readyRef.current = ready
   useEffect(() => {
-    const seen = () => {
-      try {
-        return sessionStorage.getItem(IDLE_KEY) === '1'
-      } catch {
-        return true
-      }
-    }
-    if (!window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches || seen()) return
+    if (!window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches || moved) return
     let idle = 0
-    const show = () => downRef.current?.style.setProperty('--go', String(Math.max(0, Math.min(1, (idle - 1500) / (IDLE_MS - 1500)))))
     const reset = () => {
       idle = 0
-      show()
     }
     const end = () => {
       window.clearInterval(timer)
       reset()
-      try {
-        sessionStorage.setItem(IDLE_KEY, '1')
-      } catch {
-        /* private window */
-      }
+      moved = true
     }
     const timer = window.setInterval(() => {
       if (window.scrollY > 200) return end()
       const root = document.documentElement
-      const busy = pausedRef.current || hold.current || document.hidden || window.scrollY > 8 || 'menu' in root.dataset || root.style.overflow === 'hidden' || document.body.style.overflow === 'hidden' || !!document.querySelector('[data-testid="intro"]')
+      const busy = !readyRef.current || pausedRef.current || hold.current || document.hidden || window.scrollY > 8 || 'menu' in root.dataset || root.style.overflow === 'hidden' || document.body.style.overflow === 'hidden' || !!document.querySelector('[data-testid="intro"]')
       if (busy) return reset()
       idle += 200
-      show()
       if (idle >= IDLE_MS) {
         end()
         idleRef.current()
@@ -533,35 +518,23 @@ export function AdGallery({ title, sub, activeSlug, catName, paused, onOpen, tot
           {t('gallery.watch')}
         </span>
 
-        <div className="ag-ui ag-top">
-          <InstallButton className="ag-install" testId="gallery-install" />
-          <button type="button" className="ag-all" onClick={() => onOpen(null)} data-testid="gallery-all">
-            {t('videos.allVideos')} · {total} <span aria-hidden>↓</span>
-          </button>
-        </div>
+        <button type="button" className="ag-ui ag-all" onClick={() => onOpen(null)} data-testid="gallery-all">
+          {t('videos.allVideos')} · {total} <span aria-hidden>↓</span>
+        </button>
 
         <div className="ag-now" aria-live="polite">
           <small>{t('gallery.walking')}</small>
           <strong key={fc.slug} lang={lang}>
             {catName(fc.category)}
           </strong>
-          <div className="ag-ui ag-row">
-            <button type="button" className="ag-watch" onClick={() => onOpen(fc.slug)} data-testid="gallery-open">
-              {t('videos.watchCat').replace('{cat}', catShort(fc.slug, lang, fc.category))} · {countOf(fc).toLocaleString('en-IN')} <span aria-hidden>→</span>
-            </button>
-            <ShareButton item={shareItem(fc.slug)} variant="icon" className="ag-share" />
-          </div>
+          <button type="button" className="ag-ui ag-watch" onClick={() => onOpen(fc.slug)} data-testid="gallery-open">
+            {t('videos.watchCat').replace('{cat}', catShort(fc.slug, lang, fc.category))} · {countOf(fc).toLocaleString('en-IN')} <span aria-hidden>→</span>
+          </button>
         </div>
 
         <div className="ag-ui ag-arrows">
           <button type="button" onClick={() => step(-1)} aria-label={t('gallery.prev')} data-testid="gallery-prev">
             <ChevronLeft size={18} />
-          </button>
-          <button ref={downRef} type="button" className="ag-down" onClick={() => onOpen(null)} data-testid="gallery-down">
-            <span>
-              {t('videos.allVideos')} · {total}
-            </span>
-            <ChevronDown size={17} aria-hidden />
           </button>
           <button type="button" onClick={() => step(1)} aria-label={t('gallery.next')} data-testid="gallery-next">
             <ChevronRight size={18} />

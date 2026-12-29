@@ -6,7 +6,6 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AdGallery } from '../components/adgallery/AdGallery'
 import { CatArt } from '../components/VideoArt'
 import { VideoLoader } from '../components/VideoLoader'
-import { InstallButton } from '../components/InstallApp'
 import { ShareButton, type ShareItem } from '../components/Share'
 import { WaButton } from '../components/ui'
 import { useVideosApp } from '../lib/install'
@@ -38,7 +37,7 @@ function docTop(el: HTMLElement) {
   for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop
   return y
 }
-/** A calm 1.2 s move down the page; a finger or the wheel stops it at once. */
+/** A slow, smooth 2.4 s move down the page (founder 29 Dec); a finger or the wheel stops it at once. */
 function glideTo(to: number) {
   const from = window.scrollY
   const t0 = performance.now()
@@ -52,8 +51,8 @@ function glideTo(to: number) {
   window.addEventListener('wheel', stop, { passive: true })
   const step = (now: number) => {
     if (!on) return
-    const p = Math.min(1, Math.max(0, (now - t0) / 1200))
-    const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2
+    const p = Math.min(1, Math.max(0, (now - t0) / 2400))
+    const e = (1 - Math.cos(Math.PI * p)) / 2
     window.scrollTo({ top: from + (to - from) * e, behavior: 'instant' })
     if (p < 1) requestAnimationFrame(step)
     else stop()
@@ -63,13 +62,13 @@ function glideTo(to: number) {
 
 export default function AdVideos() {
   useSeo()
-  useVideosApp()
   const { t, lang } = useLang()
   const catName = useCatName()
   const { cat } = useParams()
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
   const active = cat ? catBySlug(cat) : undefined
+  useVideosApp(active?.slug)
   const [all, setAll] = useState<AdVideo[] | null>(null)
   const [err, setErr] = useState(false)
   const [q, setQ] = useState('')
@@ -228,7 +227,7 @@ export default function AdVideos() {
   const shown = list.slice(0, limit)
   return (
     <>
-      <AdGallery title={t('videos.title')} sub={t('videos.sub')} activeSlug={active?.slug} catName={catName} paused={!!current || sheet} onOpen={openCat} total={total} countOf={countOf} shareItem={shareItem} onIdle={() => glideTo(listTop())} />
+      <AdGallery title={t('videos.title')} sub={t('videos.sub')} activeSlug={active?.slug} catName={catName} paused={!!current || sheet} onOpen={openCat} total={total} countOf={countOf} ready={!!all} onIdle={() => glideTo(listTop())} />
 
       <div ref={barRef} className={`video-bar relative z-30 transition-opacity duration-300 ${stuck ? 'pointer-events-none opacity-0' : ''}`} data-testid="video-bar">
         <div className="container-x flex flex-col gap-2 py-2.5 lg:flex-row lg:items-center lg:gap-4">
@@ -295,7 +294,6 @@ export default function AdVideos() {
           {active ? catName(active.category) : t('videos.allVideos')} <span className="font-semibold tabular-nums text-ink-3">· {(active ? countOf(active) : total).toLocaleString('en-IN')}</span>
         </p>
         <ShareButton item={nowShared} variant="chip" label={active ? t('videos.shareCat').replace('{cat}', catShort(active.slug, lang, active.category)) : t('videos.shareAll')} className="video-act" />
-        <InstallButton className="press chip video-act bg-surface-2 text-ink hover:bg-[rgb(var(--line)/0.09)]" />
       </div>
 
       <section className="container-x pt-4" aria-live="polite">
