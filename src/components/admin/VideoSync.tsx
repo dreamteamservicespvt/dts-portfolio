@@ -1,6 +1,8 @@
-import { ChevronDown, ExternalLink, Eye, EyeOff, Folder, Loader2 } from 'lucide-react'
+import { ChevronDown, Loader2, Search } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { call } from './api'
+import { EyeButton, Fan, Fold, Poster, Toast } from './parts'
 import { VideoLibrary } from './VideoLibrary'
 
 // /admin > Videos. No button (founder, 29 Dec): the Google script syncs by itself every day at 2 PM (scripts/drive-sync/Code.gs).
@@ -57,6 +59,10 @@ const dayName = (iso: string) => new Date(`${iso}T12:00:00+05:30`).toLocaleDateS
 function nextSync() {
   const ist = new Date(Date.now() + 5.5 * 3_600_000)
   return `${ist.getUTCHours() < 14 ? 'ee roju' : 'repu'} 2 PM`
+}
+const msToSync = () => {
+  const t = (Date.now() + 5.5 * 3_600_000) % 86_400_000
+  return (14 * 3_600_000 - t + 86_400_000) % 86_400_000
 }
 const reason = (why: string) =>
   /^AI (429|5\d\d)/.test(why) ? 'Google AI ippudu busy ga undi.' : /^AI 40[13]/.test(why) ? 'AI key panicheyyatledu, developer ki cheppandi.' : why === 'No picture yet' ? 'Google inka video picture ready cheyyaledu.' : why
@@ -144,43 +150,53 @@ export function VideoSync() {
   const pct = !run ? 0 : !run.active ? 100 : run.phase === 'scan' || !run.total ? 0 : Math.round((run.done / run.total) * 100)
   const scanning = active && (!run?.active || run.phase === 'scan')
   return (
-    <section className="mt-6 grid gap-5">
-      <div className="card p-6 text-center sm:p-9">
-        <h2 className="text-[22px] font-bold" data-testid="sync-title">
-          Next sync: {nextSync()}
-        </h2>
-        <p className="mt-1 text-[15px] text-ink-2">Roju 2 PM ki team Drive lo kotha videos website lo automatic ga vasthayi. Meeru emi nokkakkarledu.</p>
-        {(active || run) && (
-          <div className="mx-auto mt-6 max-w-[560px]" aria-live="polite">
-            <div className="h-3.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scanning ? undefined : pct} aria-label="Sync progress">
-              <div className={`bg-grad h-full rounded-full transition-[width] duration-700 ${scanning ? 'w-full animate-pulse opacity-60' : ''}`} style={scanning ? undefined : { width: `${pct}%` }} />
-            </div>
-            <p className="mt-3 text-[18px] font-bold tabular-nums" data-testid="sync-text">
-              {waiting && run
-                ? `${run.done} / ${run.total} ayyayi · konchem sepu aagindi`
-                : scanning
-                ? 'Drive lo kotha videos vethukuthundi…'
-                : active && run
-                  ? `${run.done} / ${run.total} ayyayi · inka ${run.total - run.done} · ${pct}%`
-                    : run?.added
-                      ? `${run.added} kotha videos website lo add ayyayi`
-                      : 'Anni up to date. Kotha videos levu'}
-            </p>
-            {waiting && <p className="mt-1 text-[14px] text-ink-3">{reason(run?.error ?? '')} 10 nimishallo adhe malli continue avuthundi, meeru emi cheyyakkarledu.</p>}
-            {active && run?.now && !scanning && <p className="mt-1 truncate text-[14px] text-ink-3">{run.now}</p>}
-            {active && !scanning && <p className="mt-1 text-[14px] text-ink-3">Page close chesina parledu, adhe poorthi chesthundi.</p>}
-            {!active && !waiting && run && (
-              <p className="mt-1 text-[14px] text-ink-3">
-                {[run.endedAt && new Date(run.endedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), run.check && `${run.check} business type cheppali`, run.skipped && `${run.skipped} skip (personal / duplicate)`, run.held && `${run.held} date kosam waiting`, run.failed && `${run.failed} malli try avuthayi`].filter(Boolean).join(' · ')}
+    <section className="grid gap-10">
+      <div className="card relative overflow-hidden p-5 sm:p-8">
+        <div className="grid items-center gap-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-10">
+          <Ring pct={pct} live={active} spin={scanning}>
+            {active && !scanning ? (
+              <span className="adm-count text-[40px] font-semibold tracking-[-0.05em]">{pct}%</span>
+            ) : scanning ? (
+              <Search size={38} className="animate-pulse text-accent-ink" />
+            ) : (
+              <Clock />
+            )}
+          </Ring>
+          <div className="min-w-0 text-center sm:text-left">
+            <h2 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]" data-testid="sync-title">
+              Next sync: {nextSync()}
+            </h2>
+            <p className="mt-1.5 text-[16px] text-ink-2">Team Drive lo kotha videos roju automatic ga website lo vasthayi.</p>
+            {(active || run) && (
+              <div className="mt-5" aria-live="polite">
+                <p className="text-[18px] font-semibold tabular-nums" data-testid="sync-text">
+                  {waiting && run
+                    ? `${run.done} / ${run.total} ayyayi · konchem sepu aagindi`
+                    : scanning
+                      ? 'Drive lo kotha videos vethukuthundi…'
+                      : active && run
+                        ? `${run.done} / ${run.total} ayyayi · inka ${run.total - run.done} · ${pct}%`
+                        : run?.added
+                          ? `${run.added} kotha videos website lo add ayyayi`
+                          : 'Anni up to date. Kotha videos levu'}
+                </p>
+                {waiting && <p className="mt-1 text-[14px] text-ink-3">{reason(run?.error ?? '')} 10 nimishallo adhe malli continue avuthundi, meeru emi cheyyakkarledu.</p>}
+                {active && run?.now && !scanning && <p className="mt-1 truncate text-[14px] text-ink-3">{run.now}</p>}
+                {active && !scanning && <p className="mt-1 text-[14px] text-ink-3">Page close chesina parledu, adhe poorthi chesthundi.</p>}
+                {!active && !waiting && run && (
+                  <p className="mt-1 text-[14px] text-ink-3">
+                    {[run.endedAt && new Date(run.endedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), run.check && `${run.check} business type cheppali`, run.skipped && `${run.skipped} skip (personal / duplicate)`, run.held && `${run.held} date kosam waiting`, run.failed && `${run.failed} malli try avuthayi`].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
+            {err && (
+              <p className="mt-3 rounded-2xl bg-red-500/10 px-4 py-3 text-[15px] text-[#ffb4ae]" role="alert" data-testid="sync-error">
+                {err}
               </p>
             )}
           </div>
-        )}
-        {err && (
-          <p className="mt-3 rounded-2xl bg-red-500/10 px-4 py-3 text-[15px] text-red-600" role="alert" data-testid="sync-error">
-            {err}
-          </p>
-        )}
+        </div>
       </div>
 
       {!v && !err && (
@@ -190,11 +206,11 @@ export function VideoSync() {
       )}
       {v?.days && v.days.length > 0 && (
         <div>
-          <h2 className="text-[20px] font-bold">
-            Roju videos <span className="text-ink-3">({v.live})</span>
+          <h2 className="flex items-baseline gap-3 text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]">
+            Roju videos <span className="adm-count text-[17px] text-ink-3">{v.live}</span>
           </h2>
-          <p className="text-[14px] text-ink-3">Team Drive lo pettina roju prakaram. Hide chesthe 1-2 nimishallo website nunchi pothundi.</p>
-          <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
+          <p className="text-[15px] text-ink-3">Hide chesthe 1-2 nimishallo website nunchi pothundi.</p>
+          <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3">
             {v.days.map((d, i) => (
               <Day key={d.date} d={d} first={i === 0} cats={v.categories} lock={active} />
             ))}
@@ -202,10 +218,10 @@ export function VideoSync() {
         </div>
       )}
       {v && v.check.length > 0 && (
-        <List title="Business type cheppandi" n={v.check.length} hint="Veetiki Google picture ivvaledu, anduke AI ki type teliyaledu.">
-          {v.check.map((x) => (
-            <Row key={x.src} x={x} cats={v.categories} busy={saving === x.src} lock={!!saving || active} onCat={(category) => change(x.src, { what: 'show', src: x.src, category })}>
-              {null}
+        <List title="Business type cheppandi" n={v.check.length} hint="AI ki veeti business type teliyaledu. Type select chesthe website lo vasthundi." posters>
+          {v.check.map((x, i) => (
+            <Row key={x.src} x={x} i={i} cats={v.categories} lock={!!saving || active} onCat={(category) => change(x.src, { what: 'show', src: x.src, category })}>
+              {saving === x.src && <Loader2 className="absolute right-4 top-4 animate-spin" />}
             </Row>
           ))}
         </List>
@@ -276,78 +292,91 @@ function Day({ d, first, cats, lock }: { d: DayInfo; first: boolean; cats: strin
     }
   }
   return (
-    <li className="card overflow-hidden" data-testid="sync-day">
-      <button type="button" className="flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Folder size={22} className="shrink-0 text-ink-3" />
+    <li className="card overflow-hidden !rounded-[26px]" data-testid="sync-day">
+      <button type="button" className="flex min-h-[88px] w-full items-center gap-4 px-4 py-2 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Fan ids={items?.slice(0, 3).map((x) => x.id) ?? []} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[17px] font-bold">{dayName(d.date)}</span>
+          <span className="block text-[17px] font-semibold tracking-[-0.02em] sm:text-[19px]">{dayName(d.date)}</span>
+          <span className="block text-[14px] text-ink-3">
+            {d.live} {d.live === 1 ? 'video' : 'videos'}
+          </span>
           {d.skipped > 0 && <span className="block text-[13px] text-ink-3">+ {d.skipped} website lo levu (personal / duplicate)</span>}
         </span>
-        <span className="shrink-0 text-[15px] font-semibold tabular-nums text-ink-2">
-          {d.live} {d.live === 1 ? 'video' : 'videos'}
-        </span>
-        <ChevronDown size={20} className={`shrink-0 text-ink-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={22} className={`shrink-0 text-ink-3 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && (
-        <div className="px-2 pb-2">
-          {err && (
-            <p className="px-3 pb-3 text-[14px] text-red-600" role="alert">
-              {err}
-            </p>
-          )}
-          {!items && !err && d.live > 0 && <Loader2 className="mx-auto my-5 animate-spin" />}
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-            {items?.map((x) => (
-              <Row key={x.src} x={x} cats={cats} busy={saving === x.src} lock={!!saving || lock} onCat={(category) => change(x.src, { what: 'category', src: x.src, category })}>
-                <button type="button" className="btn-ghost min-h-[44px] px-4 text-[15px]" disabled={!!saving || lock} onClick={() => change(x.src, { what: x.hidden ? 'unhide' : 'hide', id: x.id })} data-testid="sync-hide">
-                  {x.hidden ? <Eye size={17} /> : <EyeOff size={17} />} {x.hidden ? 'Unhide' : 'Hide'}
-                </button>
-              </Row>
-            ))}
-          </ul>
-        </div>
-      )}
+      <Toast text={err} bad />
+      <Fold open={open}>
+        {!items && d.live > 0 && <Loader2 className="mx-auto my-8 animate-spin" />}
+        <ul className="adm-posters px-3 pb-4 pt-1">
+          {items?.map((x, i) => (
+            <Row key={x.src} x={x} i={i} cats={cats} lock={!!saving || lock} onCat={(category) => change(x.src, { what: 'category', src: x.src, category })}>
+              <EyeButton hidden={x.hidden} busy={saving === x.src} lock={!!saving || lock} showLabel="Unhide" onFlip={(hide) => change(x.src, { what: hide ? 'hide' : 'unhide', id: x.id })} data-testid="sync-hide" />
+            </Row>
+          ))}
+        </ul>
+      </Fold>
     </li>
   )
 }
 
-function List({ title, n, hint, children }: { title: string; n: number; hint: string; children: React.ReactNode }) {
+/** The way to the next 2 PM as a ring; while a sync runs, how far it is. */
+function Ring({ pct, live, spin, children }: { pct: number; live: boolean; spin: boolean; children: React.ReactNode }) {
+  const C = 2 * Math.PI * 88
+  const day = 1 - msToSync() / 86_400_000
+  const at = spin ? 0.22 : live ? pct / 100 : day
   return (
-    <div>
-      <h2 className="text-[20px] font-bold">
-        {title} <span className="text-ink-3">({n})</span>
-      </h2>
-      <p className="text-[14px] text-ink-3">{hint}</p>
-      <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">{children}</ul>
+    <div className="relative mx-auto grid h-[196px] w-[196px] place-items-center" role={live ? 'progressbar' : undefined} aria-valuemin={live ? 0 : undefined} aria-valuemax={live ? 100 : undefined} aria-valuenow={live && !spin ? pct : undefined} aria-label={live ? 'Sync progress' : undefined}>
+      <svg viewBox="0 0 196 196" className={`absolute inset-0 -rotate-90 ${spin ? 'animate-[spin_1.6s_linear_infinite]' : ''}`} aria-hidden>
+        <circle cx="98" cy="98" r="88" fill="none" stroke="rgb(255 255 255 / .08)" strokeWidth="9" />
+        <motion.circle cx="98" cy="98" r="88" fill="none" stroke="#8587e3" strokeWidth="9" strokeLinecap="round" strokeDasharray={C} initial={{ strokeDashoffset: C }} animate={{ strokeDashoffset: C * (1 - Math.max(0.01, at)) }} transition={{ duration: 1.1, ease: [0.23, 1, 0.32, 1] }} />
+      </svg>
+      <div className="relative text-center">{children}</div>
     </div>
   )
 }
 
-function Row({ x, cats, busy, lock, onCat, children }: { x: Item; cats: string[]; busy: boolean; lock: boolean; onCat: (c: string) => void; children: React.ReactNode }) {
+/** Counts down to the next sync. */
+function Clock() {
+  const [left, setLeft] = useState(msToSync)
+  useEffect(() => {
+    const t = window.setInterval(() => setLeft(msToSync()), 1000)
+    return () => window.clearInterval(t)
+  }, [])
+  const s = Math.floor(left / 1000)
+  const two = (x: number) => String(x).padStart(2, '0')
+  return (
+    <span aria-hidden>
+      <span className="adm-count block text-[27px] font-semibold tracking-[-0.05em]">
+        {two(Math.floor(s / 3600))}:{two(Math.floor(s / 60) % 60)}:{two(s % 60)}
+      </span>
+      <span className="text-[13px] text-ink-3">inka undi</span>
+    </span>
+  )
+}
+
+function List({ title, n, hint, posters = false, children }: { title: string; n: number; hint: string; posters?: boolean; children: React.ReactNode }) {
+  return (
+    <div>
+      <h2 className="flex items-baseline gap-3 text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]">
+        {title} <span className="adm-count text-[17px] text-ink-3">{n}</span>
+      </h2>
+      <p className="text-[15px] text-ink-3">{hint}</p>
+      <ul className={`mt-5 ${posters ? 'adm-posters' : 'grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2'}`}>{children}</ul>
+    </div>
+  )
+}
+
+function Row({ x, i, cats, lock, onCat, children }: { x: Item; i: number; cats: string[]; lock: boolean; onCat: (c: string) => void; children: React.ReactNode }) {
   const file = x.id || x.src // the team's own file is only ever linked here, behind the sign-in
   return (
-    <li className={`card flex flex-wrap items-center gap-3 p-3 ${x.hidden ? 'opacity-60' : ''}`} data-testid="sync-row">
-      <a href={`https://drive.google.com/file/d/${file}/view`} target="_blank" rel="noreferrer" className="relative block h-[84px] w-[60px] shrink-0 overflow-hidden rounded-[12px] bg-surface-2" aria-label={`Open ${x.name}`}>
-        <img src={`https://drive.google.com/thumbnail?id=${file}&sz=w200`} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} className="h-full w-full object-cover" />
-        <ExternalLink size={13} className="absolute bottom-1 right-1 rounded bg-black/60 p-0.5 text-white" aria-hidden />
-      </a>
-      <div className="min-w-0 flex-1 basis-[190px]">
-        <p className="truncate text-[16px] font-semibold">{x.name}</p>
-        <p className="line-clamp-2 text-[13px] text-ink-3">
-          {x.date}
-          {x.text && ` · ${x.text}`}
-        </p>
-        <select className="mt-1.5 h-10 max-w-full rounded-[12px] bg-surface-2 px-2 text-[16px]" value={x.category} disabled={lock} onChange={(e) => onCat(e.target.value)} aria-label="Business type">
-          {!x.category && <option value="">Business type?</option>}
-          {cats.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </div>
-      <div className="ml-auto flex items-center gap-2">
-        {busy && <Loader2 size={18} className="animate-spin" />}
-        {children}
-      </div>
-    </li>
+    <Poster v={{ id: file, name: x.name, note: [x.date, x.text].filter(Boolean).join(' · '), pic: `https://drive.google.com/thumbnail?id=${file}&sz=w400`, link: `https://drive.google.com/file/d/${file}/view` }} i={i} off={x.hidden} data-testid="sync-row">
+      {children}
+      <select className="mt-2 h-11 w-full rounded-full bg-surface-2 px-4 text-[16px] ring-1 ring-[rgb(var(--line)/0.1)]" value={x.category} disabled={lock} onChange={(e) => onCat(e.target.value)} aria-label="Business type">
+        {!x.category && <option value="">Business type?</option>}
+        {cats.map((c) => (
+          <option key={c}>{c}</option>
+        ))}
+      </select>
+    </Poster>
   )
 }

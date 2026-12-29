@@ -42,6 +42,7 @@ try {
   await page.getByTestId('admin-denied').waitFor({ timeout: 15000 })
   ok('account outside the team list sees "Not allowed"')
   await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByTestId('admin-signin').waitFor() // signing out takes a moment; a reload before that keeps the session
   await signIn('stranger@gmail.com', 'wrong-one')
   await page.getByTestId('admin-error').filter({ hasText: 'thappu' }).waitFor()
   assert.equal(await page.getByText('Google').count(), 0)

@@ -1,12 +1,20 @@
-import { ArrowDown, ArrowUp, Database, Eye, EyeOff, ImagePlus, Loader2, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Logo } from '../components/Media'
+import { ArrowDown, ArrowUp, ArrowUpRight, Building2, Clapperboard, Database, Eye, EyeOff, GalleryHorizontalEnd, Gift, Globe, ImagePlus, IndianRupee, LayoutDashboard, LayoutGrid, Loader2, LogOut, Palette, Pencil, Play, Plus, Share2, Sparkles, Trash2, Users, X, type LucideIcon } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ClientLogo, Logo } from '../components/Media'
+import '../components/admin/admin.css'
 import { errText } from '../components/admin/api'
 import { PageVideos } from '../components/admin/PageVideos'
+import { Count, Toast } from '../components/admin/parts'
 import { VideoSync } from '../components/admin/VideoSync'
+import { Wall } from '../components/admin/Wall'
+import reel from '../data/ad-carousel.json'
+import films from '../data/cinematic.json'
 import { bundled } from '../data/content'
 import { adminEmails, col, firebaseEnabled, getAuthMod, getDb, type CollectionName } from '../lib/firebase'
-import { img } from '../lib/img'
+import { hasAsset, img, logoPath, shotPath } from '../lib/img'
+import { portal } from '../lib/portal'
+import { preferredTheme } from '../lib/theme'
 
 type FieldType = 'text' | 'textarea' | 'number' | 'bool' | 'select' | 'image' | 'list' | 'url' | 'multiselect' | 'social' | 'testimonials'
 interface Field {
@@ -195,18 +203,38 @@ export default function Admin() {
     m.content = 'noindex, nofollow'
     return () => m?.setAttribute('content', 'index, follow')
   }, [])
+  useSpaceLook()
   if (!firebaseEnabled) return <NotConnected />
   return <Gate />
 }
 
+/** The home page's dark look (fonts, lavender light) for the whole admin. */
+function useSpaceLook() {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.classList.add('space', 'dark')
+    return () => {
+      root.classList.remove('space')
+      if (preferredTheme() !== 'dark') root.classList.remove('dark')
+    }
+  }, [])
+}
+
+const POSTERS = reel.map((a) => a.poster)
+/** Outside the dashboard: the wall fills the screen behind one card. */
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="container-x max-w-[1100px] py-8 pb-32">{children}</div>
+  return (
+    <div className="adm adm-door">
+      <Wall pics={POSTERS} big />
+      <div className="relative z-[1] w-full">{children}</div>
+    </div>
+  )
 }
 
 function NotConnected() {
   return (
     <Shell>
-      <div className="card mx-auto max-w-[620px] p-8 text-center sm:p-10" data-testid="admin-not-connected">
+      <div className="card mx-auto max-w-[620px] !bg-[#101019] p-8 text-center sm:p-10" data-testid="admin-not-connected">
         <span className="bg-grad mx-auto grid h-16 w-16 place-items-center rounded-[20px] text-white">
           <Database size={30} />
         </span>
@@ -260,7 +288,7 @@ function Gate() {
   if (!adminEmails.includes(user.email))
     return (
       <Shell>
-        <div className="card mx-auto max-w-[460px] p-8 text-center" data-testid="admin-denied">
+        <div className="card mx-auto max-w-[460px] !bg-[#101019] p-8 text-center" data-testid="admin-denied">
           <h1 className="text-[26px] font-bold">Not allowed</h1>
           <p className="mt-2 text-ink-2">{user.email} is not on the team list.</p>
           <button type="button" onClick={signOut} className="btn-ghost mt-6">
@@ -336,9 +364,9 @@ function SignIn({ quiet, onUser }: { quiet: React.MutableRefObject<boolean>; onU
   }
   return (
     <Shell>
-      <form onSubmit={signIn} noValidate className="card mx-auto max-w-[460px] p-8 text-center sm:p-10" data-testid="admin-signin">
+      <form onSubmit={signIn} noValidate className="card mx-auto max-w-[440px] !bg-[#101019] p-7 text-center sm:p-10" data-testid="admin-signin">
         <Logo variant="mark" className="mx-auto h-10 w-auto" />
-        <h1 className="mt-6 text-[28px] font-bold tracking-[-0.02em]">Team sign in</h1>
+        <h1 className="mt-6 text-[34px] font-semibold tracking-[-0.04em]">Team sign in</h1>
         <p className="mt-2 text-ink-2">Only Dream Team Services staff can edit.</p>
         <label className="mt-7 block text-left text-[14px] font-semibold text-ink-2">
           ID
@@ -376,32 +404,121 @@ function signInError(e: unknown) {
   return (e as Error).message
 }
 
+type Tab = (typeof ALL_TABS)[number]
+const NAV: { head: string; tabs: [Tab, LucideIcon][] }[] = [
+  { head: 'Videos', tabs: [['videos', Clapperboard], ['pageVideos', GalleryHorizontalEnd], ['adSamples', Play]] },
+  { head: 'Mana work', tabs: [['websites', Globe], ['software', LayoutDashboard], ['clients', Users]] },
+  { head: 'Prices', tabs: [['services', Sparkles], ['adPackages', IndianRupee], ['socialPackages', Share2], ['designItems', Palette], ['combos', Gift]] },
+  { head: 'DTS', tabs: [['company', Building2]] },
+]
+const DOCK: [Tab, string][] = [['videos', 'Videos'], ['pageVideos', 'Pages'], ['websites', 'Websites'], ['clients', 'Clients']]
+const ICON = Object.fromEntries(NAV.flatMap((g) => g.tabs)) as Record<Tab, LucideIcon>
+const titleOf = (k: Tab) => (k === 'videos' ? 'Videos' : k === 'pageVideos' ? 'Page videos' : k === 'company' ? 'Company' : SCHEMAS[k]!.title)
+
+const SITE_SHOTS = bundled.websites.map((w) => w.shotDesktop || shotPath(w.slug, 'desktop')).filter(hasAsset).map((s) => img(s, 480))
+const LOGOS = bundled.clients.map((c) => c.logoUrl || logoPath(c.logo)).filter(hasAsset).map((s) => img(s, 240))
+const FILMS = films.map((f) => `https://i.ytimg.com/vi/${f.id}/hqdefault.jpg`)
+/** what hangs on the wall in each tab */
+const wallOf = (k: Tab) => (k === 'websites' || k === 'software' ? { pics: SITE_SHOTS, wide: true } : k === 'clients' ? { pics: LOGOS, logo: true } : k === 'pageVideos' ? { pics: FILMS, wide: true } : { pics: POSTERS })
+
 function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
-  const [tab, setTab] = useState<(typeof ALL_TABS)[number]>('videos')
+  const [tab, setTab] = useState<Tab>('videos')
+  const [more, setMore] = useState(false)
+  const pick = (k: Tab) => {
+    setMore(false)
+    if (k === tab) return
+    setTab(k)
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    if (!more) return
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false)
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [more])
+  const inDock = DOCK.some(([k]) => k === tab)
   return (
-    <Shell>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[32px] font-bold tracking-[-0.02em]">Content admin</h1>
-          <p className="text-[15px] text-ink-3">{user.email}</p>
+    <div className="adm adm-frame">
+      <nav className="adm-rail no-scrollbar" aria-label="Admin">
+        <Logo variant="mark" className="ml-3 h-8 w-auto self-start" />
+        <div role="tablist" aria-orientation="vertical">
+          {NAV.map((g) => (
+            <div key={g.head} role="presentation">
+              <p className="adm-rail-head">{g.head}</p>
+              {g.tabs.map(([k, Icon]) => (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => pick(k)}>
+                  {tab === k && <motion.span layoutId="adm-rail" className="adm-pill" transition={PILL} />}
+                  <Icon size={18} />
+                  <span>{titleOf(k)}</span>
+                </button>
+              ))}
+            </div>
+          ))}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onSignOut} className="btn-ghost min-h-[44px] text-[15px]" data-testid="admin-signout">
-            <LogOut size={18} /> Sign out
+        <div className="mt-auto pt-6">
+          <a className="adm-rail-link" href="/" target="_blank" rel="noreferrer">
+            <ArrowUpRight size={18} /> Website chudandi
+          </a>
+          <button type="button" onClick={onSignOut} data-testid="admin-signout">
+            <LogOut size={18} /> <span>Sign out</span>
           </button>
+          <p className="truncate px-[14px] pt-2 text-[12.5px] text-ink-3">{user.email}</p>
         </div>
+      </nav>
+
+      <div className="adm-main">
+        <Wall {...wallOf(tab)} title={titleOf(tab)} />
+        <motion.div key={tab} className="mx-auto mt-6 max-w-[1320px] sm:mt-8" initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1], opacity: { duration: 0.18 } }}>
+          {tab === 'videos' ? <VideoSync /> : tab === 'pageVideos' ? <PageVideos /> : tab === 'company' ? <CompanyInfo /> : <Collection name={tab} schema={SCHEMAS[tab]!} />}
+        </motion.div>
       </div>
-      <div className="no-scrollbar -mx-5 mt-6 flex gap-2 overflow-x-auto px-5 md:flex-wrap" role="tablist">
-        {ALL_TABS.map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`chip shrink-0 ${tab === k ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 hairline'}`}>
-            {k === 'videos' ? 'Videos' : k === 'pageVideos' ? 'Page videos' : k === 'company' ? 'Company' : SCHEMAS[k]!.title}
-          </button>
-        ))}
+
+      <div className="adm-dock" role="tablist" aria-label="Admin">
+        {DOCK.map(([k, label]) => {
+          const Icon = ICON[k]
+          return (
+            <button key={k} type="button" role="tab" aria-selected={tab === k && !more} onClick={() => pick(k)}>
+              {tab === k && !more && <motion.span layoutId="adm-dock" className="adm-pill" transition={PILL} />}
+              <Icon size={21} />
+              <span>{label}</span>
+            </button>
+          )
+        })}
+        <button type="button" data-on={more || !inDock} aria-expanded={more} onClick={() => setMore(!more)}>
+          {(more || !inDock) && <motion.span layoutId="adm-dock" className="adm-pill" transition={PILL} />}
+          <LayoutGrid size={21} />
+          <span>Anni</span>
+        </button>
       </div>
-      {tab === 'videos' ? <VideoSync /> : tab === 'pageVideos' ? <PageVideos /> : tab === 'company' ? <CompanyInfo /> : <Collection key={tab} name={tab} schema={SCHEMAS[tab]!} />}
-    </Shell>
+      {portal(
+        <AnimatePresence>
+          {more && (
+            <motion.div key="veil" className="fixed inset-0 z-[59] bg-black/70 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={() => setMore(false)} />
+          )}
+          {more && (
+            <motion.div key="sheet" className="adm-sheet lg:hidden" role="dialog" aria-modal="true" aria-label="Anni sections" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 340, damping: 38 }} drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_, i) => (i.offset.y > 90 || i.velocity.y > 500) && setMore(false)}>
+              <span className="mx-auto mb-4 block h-1.5 w-11 rounded-full bg-white/25" aria-hidden />
+              <div className="adm-sheet-grid">
+                {NAV.flatMap((g) => g.tabs).map(([k, Icon]) => (
+                  <button key={k} type="button" data-on={tab === k} onClick={() => pick(k)}>
+                    <Icon size={19} className="shrink-0" /> {titleOf(k)}
+                  </button>
+                ))}
+                <a href="/" target="_blank" rel="noreferrer">
+                  <ArrowUpRight size={19} className="shrink-0" /> Website chudandi
+                </a>
+                <button type="button" onClick={onSignOut}>
+                  <LogOut size={19} className="shrink-0" /> Sign out
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+      )}
+    </div>
   )
 }
+const PILL = { type: 'spring', stiffness: 420, damping: 36 } as const
 
 /** One document (pf_settings/company): name, phone, city, links. Fields left out here keep their built-in value. */
 const COMPANY: Schema = {
@@ -460,20 +577,20 @@ function CompanyInfo() {
     }
   }
   return (
-    <section className="mt-6">
+    <section>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[22px] font-bold">Company</h2>
-        <button type="button" className="btn-primary min-h-[44px] text-[15px]" disabled={!c} onClick={() => setEdit(true)} data-testid="company-edit">
+        <p className="text-[16px] text-ink-2">Website motham lo ee details ye kanipisthayi.</p>
+        <button type="button" className="btn-primary min-h-[48px] shrink-0 text-[16px]" disabled={!c} onClick={() => setEdit(true)} data-testid="company-edit">
           <Pencil size={18} /> Edit
         </button>
       </div>
       <Msg msg={msg} />
-      <dl className="card mt-4 grid gap-4 p-5 sm:grid-cols-2">
+      <dl className="card mt-5 grid gap-x-10 gap-y-6 !rounded-[28px] p-6 sm:grid-cols-2 sm:p-9">
         {c &&
           COMPANY.fields.map((f) => (
             <div key={f.key} className="min-w-0">
-              <dt className="text-[13px] text-ink-3">{f.label.replace(/ \((?!English|Telugu).*\)/, '').replace(', one per line', '')}</dt>
-              <dd className="break-words text-[16px] font-semibold">{(Array.isArray(c[f.key]) ? (c[f.key] as string[]).join(' · ') : String(c[f.key] ?? '')) || '–'}</dd>
+              <dt className="text-[14px] text-ink-3">{f.label.replace(/ \((?!English|Telugu).*\)/, '').replace(', one per line', '')}</dt>
+              <dd className="mt-0.5 break-words text-[18px] font-semibold tracking-[-0.02em]">{(Array.isArray(c[f.key]) ? (c[f.key] as string[]).join(' · ') : String(c[f.key] ?? '')) || '–'}</dd>
             </div>
           ))}
       </dl>
@@ -483,10 +600,35 @@ function CompanyInfo() {
 }
 
 function Msg({ msg }: { msg: string }) {
-  if (!msg) return null
+  return <Toast text={msg} bad={msg.startsWith('Error')} data-testid="admin-msg" />
+}
+
+/** The picture or number that tells what a card is. */
+function Face({ name, r }: { name: CollectionName; r: Row }) {
+  const s = (k: string) => String(r[k] ?? '')
+  const rs = (k: string) => `₹${Number(r[k] ?? 0).toLocaleString('en-IN')}`
+  if (name === 'websites' || name === 'software') {
+    const src = name === 'websites' ? s('shotDesktop') || shotPath(s('slug'), 'desktop') : s('shotUrl') || shotPath(`software-${s('slug')}`, 'desktop')
+    return <div className="adm-card-shot">{hasAsset(src) ? <img src={img(src, 640)} alt="" loading="lazy" decoding="async" /> : <span className="grid h-full place-items-center text-ink-3">Screenshot ledu</span>}</div>
+  }
+  if (name === 'clients') return <ClientLogo site={r as never} size={72} className="!rounded-[20px]" />
+  if (name === 'adPackages')
+    return (
+      <div className="grid grid-cols-2 gap-3">
+        {(['promotional', 'cinematic'] as const).map((k) => (
+          <div key={k} className="min-w-0">
+            <p className="adm-count text-[27px] font-semibold tracking-[-0.06em]">{rs(k)}</p>
+            <p className="text-[13.5px] capitalize text-ink-3">{k}</p>
+          </div>
+        ))}
+      </div>
+    )
+  const price = name === 'combos' ? 'now' : name === 'services' ? 'fromPrice' : 'price'
+  if (name === 'adSamples') return null
   return (
-    <p className={`mt-3 rounded-2xl px-4 py-3 text-[15px] ${msg.startsWith('Error') ? 'bg-red-500/10 text-red-600' : 'bg-[rgb(11_128_69/0.1)] text-[#0b7a43]'}`} role="status" data-testid="admin-msg">
-      {msg}
+    <p className="adm-count text-[32px] font-semibold tracking-[-0.06em]">
+      {r[price] == null ? <span className="font-sans text-[20px] tracking-[-0.02em]">On request</span> : rs(price)}
+      {name === 'combos' && <s className="ml-3 text-[17px] tracking-[-0.04em] text-ink-3">{rs('was')}</s>}
     </p>
   )
 }
@@ -549,51 +691,58 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
     })
 
   return (
-    <section className="mt-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[22px] font-bold">
-          {schema.title} <span className="text-ink-3">{rows ? `(${rows.length})` : ''}</span>
-        </h2>
-        <div className="flex gap-2">
-          <button type="button" className="btn-primary min-h-[44px] text-[15px]" onClick={() => setEdit({ active: true, order: (rows?.at(-1)?.order ?? -1) + 1 })} data-testid="admin-add">
-            <Plus size={18} /> Add
-          </button>
-        </div>
+    <section>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[16px] text-ink-2">
+          {rows && (
+            <>
+              <Count value={rows.filter((r) => r.active).length} className="text-[30px] font-semibold tracking-[-0.04em] text-ink sm:text-[38px]" />{' '}
+              <span className="ml-1.5">website lo unnayi</span>
+              {rows.some((r) => !r.active) && ` · ${rows.filter((r) => !r.active).length} hide`}
+            </>
+          )}
+        </p>
+        <button type="button" className="btn-primary min-h-[48px] shrink-0 text-[16px]" onClick={() => setEdit({ active: true, order: (rows?.at(-1)?.order ?? -1) + 1 })} data-testid="admin-add">
+          <Plus size={18} /> Add
+        </button>
       </div>
       <Msg msg={msg} />
-      <ul className="mt-4 grid gap-2">
-        {!rows && <li className="card h-20 animate-pulse" />}
+      {rows?.length === 0 && <p className="card mt-5 p-10 text-center text-[17px] text-ink-2">Ikkada inka emi ledu. <b className="text-ink">Add</b> tho modatidi pettandi.</p>}
+      <ul className="adm-cards mt-5">
+        {!rows && [0, 1, 2].map((i) => <li key={i} className="card h-56 animate-pulse" />)}
         {rows?.map((r, i) => (
-          <li key={r._id} className={`card flex items-center gap-3 p-3 pl-5 ${r.active ? '' : 'opacity-60'}`} data-testid="admin-row">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[17px] font-semibold">{String(r[schema.titleKey] ?? r._id)}</p>
-              <p className="truncate text-[13px] text-ink-3">
-                {r._id}
-                {typeof r.price === 'number' ? ` · ₹${r.price}` : ''}
-              </p>
+          <motion.li key={r._id} layout="position" transition={{ type: 'spring', stiffness: 380, damping: 38 }} className="adm-poster min-w-0" style={{ '--i': i } as React.CSSProperties} data-testid="admin-row">
+            <div className={`card adm-card flex h-full flex-col gap-4 !rounded-[26px] p-4 transition-opacity duration-300 ${r.active ? '' : 'opacity-55'}`}>
+              <Face name={name} r={r} />
+              <div className="min-w-0 px-1">
+                <p className="truncate text-[18px] font-semibold tracking-[-0.02em]">{String(r[schema.titleKey] ?? r._id)}</p>
+                <p className="truncate text-[14px] text-ink-3">{[r.kind, r.city, r.short, r.unit].filter(Boolean).join(' · ') || r._id}</p>
+              </div>
+              <div className="mt-auto flex items-center gap-1.5">
+                <button type="button" className="btn-ghost min-h-[44px] flex-1 px-3 text-[15px]" disabled={busy} aria-label={r.active ? 'Hide' : 'Show'} onClick={() => run(() => write([r._id, { ...r, active: !r.active }]))}>
+                  {r.active ? <EyeOff size={17} /> : <Eye size={17} />} {r.active ? 'Hide' : 'Show'}
+                </button>
+                <IconBtn label="Edit" onClick={() => setEdit(r)}>
+                  <Pencil size={17} />
+                </IconBtn>
+                <IconBtn label="Move up" onClick={() => move(i, -1)} disabled={busy || i === 0}>
+                  <ArrowUp size={17} />
+                </IconBtn>
+                <IconBtn label="Move down" onClick={() => move(i, 1)} disabled={busy || i === rows.length - 1}>
+                  <ArrowDown size={17} />
+                </IconBtn>
+                <IconBtn
+                  label="Delete"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm(`Delete "${String(r[schema.titleKey] ?? r._id)}"?`)) run(() => write([r._id, null]), 'Deleted')
+                  }}
+                >
+                  <Trash2 size={17} />
+                </IconBtn>
+              </div>
             </div>
-            <IconBtn label={r.active ? 'Hide' : 'Show'} onClick={() => run(() => write([r._id, { ...r, active: !r.active }]))}>
-              {r.active ? <Eye size={18} /> : <EyeOff size={18} />}
-            </IconBtn>
-            <IconBtn label="Move up" onClick={() => move(i, -1)} disabled={i === 0}>
-              <ArrowUp size={18} />
-            </IconBtn>
-            <IconBtn label="Move down" onClick={() => move(i, 1)} disabled={i === rows.length - 1}>
-              <ArrowDown size={18} />
-            </IconBtn>
-            <IconBtn label="Edit" onClick={() => setEdit(r)}>
-              <Pencil size={18} />
-            </IconBtn>
-            <IconBtn
-              label="Delete"
-              onClick={() => {
-                if (window.confirm(`Delete "${String(r[schema.titleKey] ?? r._id)}"?`))
-                  run(() => write([r._id, null]), 'Deleted')
-              }}
-            >
-              <Trash2 size={18} />
-            </IconBtn>
-          </li>
+          </motion.li>
         ))}
       </ul>
       {edit && (
@@ -628,10 +777,23 @@ function Editor({ schema, initial, busy, onClose, onSave }: { schema: Schema; in
   const [v, setV] = useState<Record<string, unknown>>(() => ({ ...initial }))
   const set = (k: string, val: unknown) => setV((p) => ({ ...p, [k]: val }))
   const missing = useMemo(() => schema.fields.filter((f) => f.required && (v[f.key] === undefined || v[f.key] === '')).map((f) => f.label), [schema, v])
-  return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true">
-      <form
-        className="max-h-[92vh] w-full max-w-[640px] overflow-y-auto rounded-t-[30px] bg-surface p-6 shadow-lift sm:rounded-[30px] sm:p-8"
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', key)
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', key)
+      document.documentElement.style.overflow = ''
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return portal(
+    <motion.div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/75 sm:items-stretch sm:justify-end" role="dialog" aria-modal="true" aria-label={schema.title} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+      <motion.form
+        initial={{ y: 60 }}
+        animate={{ y: 0 }}
+        transition={{ type: 'spring', stiffness: 340, damping: 36 }}
+        className="max-h-[92svh] w-full max-w-[600px] overflow-y-auto overscroll-contain rounded-t-[30px] bg-[#12121b] p-6 shadow-lift sm:max-h-none sm:rounded-l-[34px] sm:rounded-tr-none sm:p-9"
         onSubmit={(e) => {
           e.preventDefault()
           if (missing.length) return
@@ -648,7 +810,7 @@ function Editor({ schema, initial, busy, onClose, onSave }: { schema: Schema; in
         data-testid="admin-editor"
       >
         <div className="flex items-center justify-between">
-          <h3 className="text-[22px] font-bold">{initial._id ? 'Edit' : 'Add'} – {schema.title}</h3>
+          <h3 className="text-[28px] font-semibold tracking-[-0.03em]">{initial._id ? 'Edit' : 'Add'} – {schema.title}</h3>
           <button type="button" onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label="Close">
             <X size={20} />
           </button>
@@ -667,8 +829,8 @@ function Editor({ schema, initial, busy, onClose, onSave }: { schema: Schema; in
         <button type="submit" className="btn-primary mt-6 w-full" disabled={busy || missing.length > 0} data-testid="admin-save">
           {busy ? <Loader2 className="animate-spin" size={18} /> : null} Save
         </button>
-      </form>
-    </div>
+      </motion.form>
+    </motion.div>,
   )
 }
 
