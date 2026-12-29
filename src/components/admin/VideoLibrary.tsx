@@ -1,8 +1,9 @@
-import { ChevronDown, Folder, Loader2, Search } from 'lucide-react'
+import { ChevronDown, Loader2, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { VIDEO_CATS, type AdVideo } from '../../lib/videos'
 import { call, errText, setPageVideo } from './api'
-import { PAGE_VIDEO_IDS, VideoCard } from './PageVideos'
+import { PAGE_VIDEO_IDS } from './PageVideos'
+import { Count, Fan, Fold, Toast, VideoCard } from './parts'
 
 // Every video of /ads/videos since the first upload (the bundled list + what the sync added), in day folders, each with Hide / Show.
 type Lib = Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'desc'>
@@ -108,26 +109,33 @@ export function VideoLibrary({ off, skipDays, lock }: { off: Lib[]; skipDays: st
       setSaving('')
     }
   }
-  const card = (v: Lib) => (
-    <VideoCard key={v.id} id={v.id} name={v.category} note={[v.date && dayName(v.date), v.duration && `${Math.round(v.duration)} sec`, v.desc].filter(Boolean).join(' · ')} pic={`https://drive.google.com/thumbnail?id=${v.id}&sz=w200`} link={`https://drive.google.com/file/d/${v.id}/view`} hidden={isOff(v.id)} busy={saving === v.id} lock={!hidden || !!saving || lock} onFlip={(h) => flip(v.id, h)} />
+  const card = (v: Lib, i: number) => (
+    <VideoCard key={v.id} i={i % PAGE} id={v.id} name={v.category} note={[v.date && dayName(v.date), v.duration && `${Math.round(v.duration)} sec`, v.desc].filter(Boolean).join(' · ')} pic={`https://drive.google.com/thumbnail?id=${v.id}&sz=w400`} link={`https://drive.google.com/file/d/${v.id}/view`} hidden={isOff(v.id)} busy={saving === v.id} lock={!hidden || !!saving || lock} onFlip={(h) => flip(v.id, h)} />
   )
   const offCount = all.filter((v) => isOff(v.id)).length
-  const input = 'h-12 min-w-0 rounded-[14px] bg-surface px-4 text-[16px] ring-1 ring-[rgb(var(--line)/0.12)]'
+  const input = 'h-[52px] min-w-0 rounded-full bg-surface-2 px-5 text-[16px] ring-1 ring-[rgb(var(--line)/0.1)] outline-none transition-shadow focus:ring-2 focus:ring-[rgb(var(--accent))]'
 
   return (
     <div data-testid="library">
-      <h2 className="text-[20px] font-bold">
-        Anni videos <span className="text-ink-3">{base ? `(${n(all.length)})` : ''}</span>
-      </h2>
-      {base && hidden && (
-        <p className="text-[14px] text-ink-3" data-testid="library-count">
-          Modati nunchi unnavi. Website lo: {n(all.length - offCount)} · Hide chesinavi: {n(offCount)}
-        </p>
-      )}
-      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <h2 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]">Anni videos</h2>
+        {base && hidden && (
+          <dl className="flex gap-8">
+            <div>
+              <dd><Count value={all.length - offCount} data-testid="library-on" className="text-[30px] font-semibold tracking-[-0.04em] sm:text-[38px]" /></dd>
+              <dt className="text-[14px] text-ink-3">Website lo unnavi</dt>
+            </div>
+            <div>
+              <dd><Count value={offCount} data-testid="library-off" className="text-[30px] font-semibold tracking-[-0.04em] text-accent-ink sm:text-[38px]" /></dd>
+              <dt className="text-[14px] text-ink-3">Hide chesinavi</dt>
+            </div>
+          </dl>
+        )}
+      </div>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <label className="relative block">
-          <Search size={18} className="absolute left-4 top-[15px] text-ink-3" aria-hidden />
-          <input className={`${input} w-full pl-11`} type="search" placeholder="Vethakandi: gold shop, school…" value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} aria-label="Search videos" />
+          <Search size={18} className="absolute left-5 top-[17px] text-ink-3" aria-hidden />
+          <input className={`${input} w-full !pl-12`} type="search" placeholder="Vethakandi: gold shop, school…" value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} aria-label="Search videos" />
         </label>
         <select className={input} value={cat} onChange={(e) => (setCat(e.target.value), setMore(PAGE))} aria-label="Business type filter">
           <option value="">Anni business types</option>
@@ -141,26 +149,22 @@ export function VideoLibrary({ off, skipDays, lock }: { off: Lib[]; skipDays: st
           <option value="off">Hide chesinavi</option>
         </select>
       </div>
-      {err && (
-        <p className="sticky top-3 z-10 mt-3 rounded-2xl bg-red-600 px-4 py-3 text-[15px] text-white" role="alert">
-          {err}
-        </p>
-      )}
+      <Toast text={err} bad />
       {!base && !err && <Loader2 className="mx-auto my-8 animate-spin" />}
       {base && filtering && (
         <>
           <p className="mt-4 text-[15px] font-semibold" data-testid="library-found">
             {n(list.length)} videos {words.length > 2 && !found && <Loader2 size={15} className="inline animate-spin" />}
           </p>
-          <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">{list.slice(0, more).map(card)}</ul>
+          <ul className="adm-posters mt-4">{list.slice(0, more).map(card)}</ul>
           {list.length > more && <More onClick={() => setMore(more + PAGE)} left={list.length - more} />}
         </>
       )}
       {base && !filtering && (
         <>
-          <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
+          <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3">
             {folders.slice(0, days).map(([d, vs]) => (
-              <OldDay key={d} day={d} n={vs.length} off={vs.filter((v) => isOff(v.id)).length}>
+              <OldDay key={d} day={d} vs={vs} off={vs.filter((v) => isOff(v.id)).length}>
                 {() => vs.map(card)}
               </OldDay>
             ))}
@@ -180,22 +184,24 @@ function More({ onClick, left, what = 'videos' }: { onClick: () => void; left: n
   )
 }
 
-function OldDay({ day, n: count, off, children }: { day: string; n: number; off: number; children: () => React.ReactNode }) {
+function OldDay({ day, vs, off, children }: { day: string; vs: Lib[]; off: number; children: () => React.ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
-    <li className="card overflow-hidden" data-testid="library-day">
-      <button type="button" className="flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Folder size={22} className="shrink-0 text-ink-3" />
+    <li className="card overflow-hidden !rounded-[26px]" data-testid="library-day">
+      <button type="button" className="flex min-h-[88px] w-full items-center gap-4 px-4 py-2 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Fan ids={vs.slice(0, 3).map((v) => v.id)} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[17px] font-bold">{dayName(day)}</span>
-          {off > 0 && <span className="block text-[13px] text-ink-3">{off} hide lo unnayi</span>}
+          <span className="block text-[17px] font-semibold tracking-[-0.02em] sm:text-[19px]">{dayName(day)}</span>
+          <span className="block text-[14px] text-ink-3">
+            {vs.length} {vs.length === 1 ? 'video' : 'videos'}
+          </span>
+          {off > 0 && <span className="block text-[13px] text-[#ffb4ae]">{off} hide lo unnayi</span>}
         </span>
-        <span className="shrink-0 text-[15px] font-semibold tabular-nums text-ink-2">
-          {count} {count === 1 ? 'video' : 'videos'}
-        </span>
-        <ChevronDown size={20} className={`shrink-0 text-ink-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={22} className={`shrink-0 text-ink-3 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 px-2 pb-2 md:grid-cols-2">{children()}</ul>}
+      <Fold open={open}>
+        <ul className="adm-posters px-3 pb-4 pt-1">{children()}</ul>
+      </Fold>
     </li>
   )
 }
