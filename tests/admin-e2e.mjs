@@ -51,6 +51,20 @@ try {
   assert.equal((await mails()).length, 0)
   ok('wrong password refused, no Google button, no mail for an ID outside the list')
 
+  // 1b. a stranger made an account with the owner's email first: it never gets in and never causes a "verify" mail
+  const deleteAll = () => fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-dts/accounts', { method: 'DELETE' })
+  await account('owner@dts.test')
+  await signIn('owner')
+  await page.getByTestId('admin-note').waitFor()
+  const [planted, ...more] = await mails()
+  assert.equal(planted.requestType, 'PASSWORD_RESET')
+  assert.equal(more.length, 0)
+  await fetch(`${AUTH}:resetPassword?key=demo-key`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ oobCode: planted.oobCode, newPassword: 'the-real-owner-1' }) })
+  await signIn('owner')
+  await page.getByTestId('admin-error').filter({ hasText: 'thappu' }).waitFor()
+  await deleteAll()
+  ok('planted account: only a reset mail, the planted password stops working')
+
   // 2. first time: no account yet -> mail link sets the password -> short ID signs in
   await page.getByTestId('admin-id').fill('owner')
   await page.getByTestId('admin-forgot').click()

@@ -286,8 +286,10 @@ function SignIn({ quiet, onUser }: { quiet: React.MutableRefObject<boolean>; onU
       quiet.current = true
       const { user: u } = await a.signInWithEmailAndPassword(auth, email(), pw)
       if (!u.emailVerified && adminEmails.includes(email())) {
-        await a.sendEmailVerification(u).finally(() => a.signOut(auth))
-        return setNote('Mee email ki oka link pampamu. Adhi open chesi, malli ikkada sign in cheyyandi.')
+        // Never a "verify" mail here: a stranger may have made this account, and verifying it would let THEIR password in. A reset replaces it.
+        await a.signOut(auth)
+        await a.sendPasswordResetEmail(auth, email())
+        return setNote('Mee email ki password link pampamu. Kotha password petti, malli ikkada sign in cheyyandi.')
       }
       onUser(toU(u))
     })
