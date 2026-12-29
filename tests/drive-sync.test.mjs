@@ -11,7 +11,7 @@ const DAY = 864e5
 const iso = (d) => new Date(Date.now() - d * DAY).toISOString()
 
 function world() {
-  const w = { now: Date.now(), files: {}, stored: {}, props: { GEMINI_API_KEY: 'k' }, public: [], ai: {}, aiFail: 0, copies: 0, lockBusy: false, triggers: [] }
+  const w = { now: Date.now(), files: {}, stored: {}, props: { GEMINI_API_KEY: 'k' }, public: [], sharing: {}, ai: {}, aiFail: 0, copies: 0, lockBusy: false, triggers: [] }
   const cats = vm.runInNewContext(src + ';CATS')
   const F = 'application/vnd.google-apps.folder'
   const add = (id, o) => (w.files[id] = { id, trashed: false, mine: false, ...o })
@@ -57,7 +57,7 @@ function world() {
       },
       Permissions: { create: (p, id) => w.public.push([id, p.role, p.type]) },
     },
-    DriveApp: { getFileById: (id) => ({ getBlob: () => ({ getDataAsString: () => w.stored[id] }), setContent: (t) => (w.stored[id] = t) }), createFile: (n, t) => { w.stored[n] = t; return { getId: () => n } } },
+    DriveApp: { Access: { PRIVATE: 'private', ANYONE_WITH_LINK: 'link' }, Permission: { NONE: 'none', VIEW: 'view' }, getFileById: (id) => ({ setSharing: (a, r) => { if (!w.files[id]) throw new Error('No item with the given ID'); w.sharing[id] = `${a}/${r}` }, getBlob: () => ({ getDataAsString: () => w.stored[id] }), setContent: (t) => (w.stored[id] = t) }), createFile: (n, t) => { w.stored[n] = t; return { getId: () => n } } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => w.props[k] ?? null, setProperty: (k, v) => (w.props[k] = v), setProperties: (o) => Object.assign(w.props, o), deleteProperty: (k) => delete w.props[k] }) },
     LockService: { getScriptLock: () => ({ tryLock: () => !w.lockBusy, releaseLock() {} }) },
     UrlFetchApp: { fetch: (u) => (u.includes('/data/videos.json') ? res(200, w.site ?? []) : res(200, 'img')), fetchAll: (rs) => rs.map(answer) },
@@ -118,10 +118,14 @@ test('hide, unhide and change of business type', () => {
   assert.equal(w.files['copy-up'].parents[0], 'cat13')
   assert.match(w.post({ action: 'search' }).rows[0][1], /^Travel/)
   w.post({ action: 'set', what: 'hide', id: 'copy-up' })
-  assert.deepEqual(w.post({ action: 'public' }), { videos: [], hidden: ['copy-up'] })
+  assert.deepEqual(w.post({ action: 'public' }), { videos: [], hidden: [] }, 'a hidden new video is not even named')
+  assert.equal(w.sharing['copy-up'], 'private/none', 'its Drive link is closed too')
   assert.equal(w.post({ action: 'search' }).rows.length, 0)
   w.post({ action: 'set', what: 'unhide', id: 'copy-up' })
   assert.equal(w.post({ action: 'public' }).videos.length, 1)
+  assert.equal(w.sharing['copy-up'], 'link/view')
+  w.post({ action: 'set', what: 'hide', id: '17c9SEyP4bq7jSvGEoFdZmlU0X9zTtNFr' })
+  assert.deepEqual(w.post({ action: 'public' }).hidden, ['17c9SEyP4bq7jSvGEoFdZmlU0X9zTtNFr'], 'one of the older 2,096')
   assert.ok(w.post({ action: 'set', what: 'category', src: 'up', category: 'Nope' }).error)
 })
 

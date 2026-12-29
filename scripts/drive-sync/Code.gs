@@ -266,8 +266,14 @@ function dateInName(name, created) {
 
 function setItem(b) {
   var s = load('state'), meta;
-  if (b.what === 'hide') s.hidden[b.id] = 1; // id = the public copy (works for the older 2,096 too)
-  else if (b.what === 'unhide') delete s.hidden[b.id];
+  if (b.what === 'hide' || b.what === 'unhide') { // id = the public copy (works for the older 2,096 too)
+    if (!/^[\w-]{5,100}$/.test(b.id || '')) throw new Error('Video not found');
+    if (b.what === 'hide') s.hidden[b.id] = 1; else delete s.hidden[b.id];
+    save('state', s); // off the site first, then the Drive link itself
+    var file = DriveApp.getFileById(b.id);
+    if (b.what === 'hide') file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+    else file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  }
   else if (b.what === 'show' || b.what === 'category' || b.what === 'skip') {
     var it = s.items[b.src];
     if (!it) throw new Error('Video not found');
@@ -297,14 +303,15 @@ function setItem(b) {
 
 /** Never put `src` ids in here: team files can be edited by anyone who has the link. */
 function publicList(s) {
-  var out = [];
+  var out = [], synced = {};
   Object.keys(s.items).forEach(function (id) {
     var it = s.items[id];
+    if (it.copy) synced[it.copy] = 1;
     if (it.status !== 'live' || s.hidden[it.copy]) return;
     out.push({ id: it.copy, category: it.category, date: istDay(it.file.created), at: it.file.created, duration: it.file.dur, sizeMB: Math.round(it.file.size / 1e5) / 10, desc: it.text });
   });
   out.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
-  return { videos: out, hidden: Object.keys(s.hidden) };
+  return { videos: out, hidden: Object.keys(s.hidden).filter(function (id) { return !synced[id]; }) }; // only ids from the older list, which the site must leave out itself
 }
 
 function searchList() {
