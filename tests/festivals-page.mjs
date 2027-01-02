@@ -20,7 +20,10 @@ for (const [w, h] of sizes) {
     assert.equal(await page.getAttribute('[data-testid="video-chip-festivals"]', 'aria-pressed'), 'true')
     await page.waitForTimeout(1500)
     if (shots) await page.screenshot({ path: `${shots}/fest-${w}-${scheme}-${process.env.ENGINE || 'chromium'}.png` })
-    if (w === 390 && scheme === 'dark') {
+    if (w === 390 || w === 1440) {
+      // the filters sit in one dropdown (founder 2 Jan), open while choosing
+      assert.equal(await page.isVisible('[data-testid="fest-price-499"]'), false, 'closed at first')
+      await page.click('[data-testid="fest-menu"]')
       // ₹499 = 16-25 s only
       await page.click('[data-testid="fest-price-499"]')
       await page.waitForFunction(() => new URL(location.href).searchParams.get('price') === '499')
@@ -36,7 +39,7 @@ for (const [w, h] of sizes) {
       await page.waitForFunction(() => new URL(location.href).searchParams.get('type'))
       const m = Number(await page.getAttribute('[data-testid="video-grid"]', 'data-count'))
       assert.ok(m > 0 && m <= d2.length, 'type filter narrows')
-      if (shots) await page.screenshot({ path: `${shots}/fest-390-filtered-${process.env.ENGINE || 'chromium'}.png` })
+      if (shots) await page.screenshot({ path: `${shots}/fest-${w}-filtered-${process.env.ENGINE || 'chromium'}.png` })
       // the old link of a business type no longer holds the festival videos (no double)
       const all = await page.evaluate(async () => (await (await fetch('/api/videos')).json()).videos.length)
       assert.ok(all > 0)

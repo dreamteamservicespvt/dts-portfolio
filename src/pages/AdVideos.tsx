@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { Check, ChevronLeft, ChevronRight, ExternalLink, Play, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Play, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { portal } from '../lib/portal'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -309,19 +309,24 @@ export default function AdVideos() {
           </div>
         </div>
         {inFest && (
-          <div className="container-x grid gap-2 pb-2.5" data-testid="fest-filters">
-            <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.festivals')}>
+          <FestMenu
+            title={fest ? festName(fest.name) : t('videos.festivals')}
+            summary={[price && `₹${price}`, typeCat && catName(typeCat.category)].filter(Boolean).join(' · ')}
+            n={viewCount}
+          >
+          <div className="grid gap-4" data-testid="fest-filters">
+            <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('videos.festivals')}>
               {FESTIVALS.map((f) => (
                 <Chip key={f.slug} on={fest?.slug === f.slug} onClick={() => pick(fest?.slug === f.slug ? FESTIVALS_SLUG : f.slug)} label={festName(f.name)} n={(all ?? []).filter((v) => v.festival === f.name).length || (all ? 0 : festivalSeed.length)} testId={`fest-${f.slug}`} small />
               ))}
-              <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-[rgb(var(--line)/0.15)]" />
+              <span aria-hidden className="mx-1 hidden h-6 w-px shrink-0 bg-[rgb(var(--line)/0.15)] sm:block" />
               <Chip on={!price} onClick={() => setFilter('price', null)} label={t('videos.allPrices')} n={festAll.filter((v) => !typeCat || v.category === typeCat.category).length} testId="fest-price-all" small />
               {priceChips.map((p) => (
                 <Chip key={p.price} on={price === p.price} onClick={() => setFilter('price', price === p.price ? null : String(p.price))} label={`₹${p.price} · ${p.from}-${p.to}s`} n={p.n} testId={`fest-price-${p.price}`} small />
               ))}
             </div>
             {typeChips.length > 1 && (
-              <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.allTypes')}>
+              <div className="flex flex-wrap gap-2 border-t border-[rgb(var(--line)/0.1)] pt-4" role="toolbar" aria-label={t('videos.allTypes')}>
                 <Chip on={!typeCat} onClick={() => setFilter('type', null)} label={t('videos.allTypes')} n={festAll.filter((v) => !price || priceOf(v) === price).length} testId="fest-type-all" small />
                 {typeChips.map(({ c, n }) => (
                   <Chip key={c.slug} on={typeCat?.slug === c.slug} onClick={() => setFilter('type', typeCat?.slug === c.slug ? null : c.slug)} label={catName(c.category)} n={n} testId={`fest-type-${c.slug}`} small />
@@ -329,6 +334,7 @@ export default function AdVideos() {
               </div>
             )}
           </div>
+          </FestMenu>
         )}
       </div>
       <div ref={gridTop} aria-hidden />
@@ -397,6 +403,53 @@ export default function AdVideos() {
       <CatSheet open={sheet} onClose={() => setSheet(false)} active={inFest ? FESTIVALS_SLUG : active?.slug ?? null} fest={showFestChip || inFest ? festTotal : 0} total={total} countOf={countOf} catName={catName} onPick={(slug) => { pick(slug); setSheet(false) }} />
 
       {current && <Lightbox v={current} index={ring.findIndex((x) => x.id === current.id)} total={ring.length} label={[current.festival && festName(current.festival), catName(current.category)].filter(Boolean).join(' · ')} month={monthLabel(current.date, lang)} onClose={close} onStep={go} />}
+    </>
+  )
+}
+
+/**
+ * Festival filters (founder 2 Jan: a dropdown, on laptops and phones): one "New Year ▾" button; its panel holds the price and
+ * business chips, wrapped, and stays open while choosing (outside tap or Esc closes it).
+ */
+function FestMenu({ title, summary, n, children }: { title: string; summary: string; n: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const out = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', out)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', out)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open])
+  return (
+    <>
+      <div ref={box} className="container-x relative pb-2.5">
+        <button type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)} className={`chip min-h-[44px] max-w-full gap-2 ${open ? 'bg-ink text-canvas' : 'bg-surface text-ink shadow-card hairline'}`} data-testid="fest-menu">
+          <span className="shrink-0 font-semibold">{title}</span>
+          {summary && <span className={`min-w-0 truncate ${open ? 'opacity-70' : 'text-ink-2'}`}>· {summary}</span>}
+          <span className={`tabular-nums ${open ? 'opacity-70' : 'text-ink-3'}`}>{n.toLocaleString('en-IN')}</span>
+          <ChevronDown size={16} aria-hidden className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
+        </button>
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              role="dialog"
+              aria-label={title}
+              className="absolute inset-x-5 top-full z-40 mt-1 max-h-[min(70vh,520px)] overflow-y-auto overscroll-contain rounded-[24px] bg-surface p-4 sm:p-5 lg:right-auto lg:w-[760px] shadow-lift ring-1 ring-[rgb(var(--line)/0.1)]"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
+              transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+            >
+              {children}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </>
   )
 }
