@@ -313,28 +313,32 @@ export default function AdVideos() {
             title={fest ? festName(fest.name) : t('videos.festivals')}
             summary={[price && `₹${price}`, typeCat && catName(typeCat.category)].filter(Boolean).join(' · ')}
             n={viewCount}
-          >
-          <div className="grid gap-4" data-testid="fest-filters">
-            <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('videos.festivals')}>
-              {FESTIVALS.map((f) => (
-                <Chip key={f.slug} on={fest?.slug === f.slug} onClick={() => pick(fest?.slug === f.slug ? FESTIVALS_SLUG : f.slug)} label={festName(f.name)} n={(all ?? []).filter((v) => v.festival === f.name).length || (all ? 0 : festivalSeed.length)} testId={`fest-${f.slug}`} small />
-              ))}
-              <span aria-hidden className="mx-1 hidden h-6 w-px shrink-0 bg-[rgb(var(--line)/0.15)] sm:block" />
-              <Chip on={!price} onClick={() => setFilter('price', null)} label={t('videos.allPrices')} n={festAll.filter((v) => !typeCat || v.category === typeCat.category).length} testId="fest-price-all" small />
-              {priceChips.map((p) => (
-                <Chip key={p.price} on={price === p.price} onClick={() => setFilter('price', price === p.price ? null : String(p.price))} label={`₹${p.price} · ${p.from}-${p.to}s`} n={p.n} testId={`fest-price-${p.price}`} small />
-              ))}
-            </div>
-            {typeChips.length > 1 && (
-              <div className="flex flex-wrap gap-2 border-t border-[rgb(var(--line)/0.1)] pt-4" role="toolbar" aria-label={t('videos.allTypes')}>
-                <Chip on={!typeCat} onClick={() => setFilter('type', null)} label={t('videos.allTypes')} n={festAll.filter((v) => !price || priceOf(v) === price).length} testId="fest-type-all" small />
-                {typeChips.map(({ c, n }) => (
-                  <Chip key={c.slug} on={typeCat?.slug === c.slug} onClick={() => setFilter('type', typeCat?.slug === c.slug ? null : c.slug)} label={catName(c.category)} n={n} testId={`fest-type-${c.slug}`} small />
-                ))}
-              </div>
-            )}
-          </div>
-          </FestMenu>
+            showLabel={`${t('videos.show')} · ${viewCount.toLocaleString('en-IN')}`}
+            groups={[
+              {
+                label: t('videos.festivals'),
+                items: FESTIVALS.map((f) => ({ key: `fest-${f.slug}`, label: festName(f.name), n: (all ?? []).filter((v) => v.festival === f.name).length || (all ? 0 : festivalSeed.length), on: fest?.slug === f.slug, pick: () => pick(fest?.slug === f.slug ? FESTIVALS_SLUG : f.slug) })),
+              },
+              {
+                label: t('videos.price'),
+                items: [
+                  { key: 'fest-price-all', label: t('videos.allPrices'), n: festAll.filter((v) => !typeCat || v.category === typeCat.category).length, on: !price, pick: () => setFilter('price', null) },
+                  ...priceChips.map((p) => ({ key: `fest-price-${p.price}`, label: `₹${p.price}`, note: `${p.from}-${p.to} sec`, n: p.n, on: price === p.price, pick: () => setFilter('price', price === p.price ? null : String(p.price)) })),
+                ],
+              },
+              ...(typeChips.length > 1
+                ? [
+                    {
+                      label: t('videos.business'),
+                      items: [
+                        { key: 'fest-type-all', label: t('videos.allTypes'), n: festAll.filter((v) => !price || priceOf(v) === price).length, on: !typeCat, pick: () => setFilter('type', null) },
+                        ...typeChips.map(({ c, n }) => ({ key: `fest-type-${c.slug}`, label: catName(c.category), n, on: typeCat?.slug === c.slug, pick: () => setFilter('type', typeCat?.slug === c.slug ? null : c.slug) })),
+                      ],
+                    },
+                  ]
+                : []),
+            ]}
+          />
         )}
       </div>
       <div ref={gridTop} aria-hidden />
@@ -407,50 +411,135 @@ export default function AdVideos() {
   )
 }
 
+interface FestItem {
+  key: string
+  label: string
+  note?: string
+  n: number
+  on: boolean
+  pick: () => void
+}
+const wide = () => window.matchMedia('(min-width: 1024px)').matches
+
 /**
- * Festival filters (founder 2 Jan: a dropdown, on laptops and phones): one "New Year ▾" button; its panel holds the price and
- * business chips, wrapped, and stays open while choosing (outside tap or Esc closes it).
+ * Festival filters (founder 2 Jan): one "New Year ▾" button. Laptops: a dropdown of chips. Phones: a side sheet like the
+ * Filter one, with a row per choice. Both stay open while choosing; a tap outside, Esc or the close button ends it.
  */
-function FestMenu({ title, summary, n, children }: { title: string; summary: string; n: number; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
+function FestMenu({ title, summary, n, showLabel, groups }: { title: string; summary: string; n: number; showLabel: string; groups: { label: string; items: FestItem[] }[] }) {
+  const { t } = useLang()
+  const reduce = useReducedMotion()
+  const [open, setOpen] = useState<'drop' | 'sheet' | null>(null)
+  const btn = useRef<HTMLButtonElement>(null)
+  const drop = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => setOpen(null), [])
   useEffect(() => {
     if (!open) return
-    const out = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const out = (e: PointerEvent) => open === 'drop' && !drop.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node) && close()
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && close()
     document.addEventListener('pointerdown', out)
     document.addEventListener('keydown', key)
+    let prev = ''
+    if (open === 'sheet') {
+      prev = document.documentElement.style.overflow
+      document.documentElement.style.overflow = 'hidden'
+    }
     return () => {
       document.removeEventListener('pointerdown', out)
       document.removeEventListener('keydown', key)
+      if (open === 'sheet') document.documentElement.style.overflow = prev
     }
-  }, [open])
+  }, [open, close])
+  const ease = [0.32, 0.72, 0, 1] as const
   return (
-    <>
-      <div ref={box} className="container-x relative pb-2.5">
-        <button type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)} className={`chip min-h-[44px] max-w-full gap-2 ${open ? 'bg-ink text-canvas' : 'bg-surface text-ink shadow-card hairline'}`} data-testid="fest-menu">
-          <span className="shrink-0 font-semibold">{title}</span>
-          {summary && <span className={`min-w-0 truncate ${open ? 'opacity-70' : 'text-ink-2'}`}>· {summary}</span>}
-          <span className={`tabular-nums ${open ? 'opacity-70' : 'text-ink-3'}`}>{n.toLocaleString('en-IN')}</span>
-          <ChevronDown size={16} aria-hidden className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
-        </button>
+    <div className="container-x relative pb-2.5">
+      <button ref={btn} type="button" aria-expanded={!!open} aria-haspopup="dialog" onClick={() => setOpen(open ? null : wide() ? 'drop' : 'sheet')} className={`chip min-h-[44px] max-w-full gap-2 ${open ? 'bg-ink text-canvas' : 'bg-surface text-ink shadow-card hairline'}`} data-testid="fest-menu">
+        <SlidersHorizontal size={16} aria-hidden className="shrink-0" />
+        <span className="shrink-0 font-semibold">{title}</span>
+        {summary && <span className={`min-w-0 truncate ${open ? 'opacity-70' : 'text-ink-2'}`}>· {summary}</span>}
+        <span className={`tabular-nums ${open ? 'opacity-70' : 'text-ink-3'}`}>{n.toLocaleString('en-IN')}</span>
+        <ChevronDown size={16} aria-hidden className={`shrink-0 transition-transform duration-300 ${open === 'drop' ? 'rotate-180' : ''}`} />
+      </button>
+      <AnimatePresence>
+        {open === 'drop' && (
+          <motion.div
+            ref={drop}
+            role="dialog"
+            aria-label={title}
+            className="absolute left-5 top-full z-40 mt-1 grid w-[760px] max-w-[calc(100%-40px)] gap-4 rounded-[24px] bg-surface p-5 shadow-lift ring-1 ring-[rgb(var(--line)/0.1)]"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
+            transition={{ duration: 0.2, ease }}
+            data-testid="fest-filters"
+          >
+            {groups.map((g, gi) => (
+              <div key={g.label} className={`flex flex-wrap items-center gap-2 ${gi ? 'border-t border-[rgb(var(--line)/0.1)] pt-4' : ''}`} role="toolbar" aria-label={g.label}>
+                {g.items.map((it) => (
+                  <Chip key={it.key} on={it.on} onClick={it.pick} label={it.note ? `${it.label} · ${it.note}` : it.label} n={it.n} testId={it.key} small />
+                ))}
+              </div>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {portal(
         <AnimatePresence>
-          {open && (
-            <motion.div
-              role="dialog"
-              aria-label={title}
-              className="absolute inset-x-5 top-full z-40 mt-1 max-h-[min(70vh,520px)] overflow-y-auto overscroll-contain rounded-[24px] bg-surface p-4 sm:p-5 lg:right-auto lg:w-[760px] shadow-lift ring-1 ring-[rgb(var(--line)/0.1)]"
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
-              transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-            >
-              {children}
-            </motion.div>
+          {open === 'sheet' && (
+            <div className="fixed inset-0 z-[75]">
+              <motion.button type="button" tabIndex={-1} aria-label={t('videos.close')} onClick={close} className="absolute inset-0 bg-black/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} data-testid="fest-backdrop" />
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label={title}
+                className="mm-panel cat-sheet absolute inset-y-0 right-0 flex w-[min(88vw,400px)] flex-col overflow-hidden"
+                style={{ background: 'rgb(var(--canvas, 0 0 0) / 0.95)' }}
+                initial={reduce ? { opacity: 0 } : { x: '104%' }}
+                animate={reduce ? { opacity: 1 } : { x: 0 }}
+                exit={reduce ? { opacity: 0 } : { x: '104%', transition: { duration: 0.35, ease: [0.65, 0, 0.35, 1] } }}
+                transition={{ type: 'spring', stiffness: 260, damping: 30 }}
+                drag={reduce ? false : 'x'}
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={{ left: 0, right: 0.6 }}
+                onDragEnd={(_, i) => (i.offset.x > 90 || i.velocity.x > 500) && close()}
+                data-testid="fest-filters"
+              >
+                <div aria-hidden className="mm-aurora"><i /><i /><i /></div>
+                <div className="relative flex shrink-0 items-center justify-between px-6 pb-2 pt-[calc(env(safe-area-inset-top)+20px)]">
+                  <p className="mm-label text-[13px] font-light uppercase tracking-[0.42em] text-ink-2">{t('videos.filter')}</p>
+                  <button type="button" onClick={close} aria-label={t('videos.close')} className="press mm-call grid h-10 w-10 place-items-center rounded-full text-ink" data-testid="fest-close">
+                    <X size={18} aria-hidden />
+                  </button>
+                </div>
+                <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 [-webkit-overflow-scrolling:touch]">
+                  {groups.map((g) => (
+                    <section key={g.label} role="radiogroup" aria-label={g.label} className="pt-3">
+                      <h3 className="px-3 pb-1 text-[12px] font-semibold uppercase tracking-[0.2em] text-ink-3">{g.label}</h3>
+                      {g.items.map((it) => (
+                        <button key={it.key} type="button" role="radio" aria-checked={it.on} onClick={it.pick} className={`cat-row press flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 py-[10px] text-left ${it.on ? 'is-on' : ''}`} data-testid={it.key}>
+                          <span className="min-w-0 flex-1 truncate text-[17px] font-semibold">
+                            {it.label}
+                            {it.note && <span className="ml-2 text-[13px] font-medium text-ink-3">{it.note}</span>}
+                          </span>
+                          <span className="text-[13px] tabular-nums text-ink-3">{it.n.toLocaleString('en-IN')}</span>
+                          <span className={`cat-tick grid h-6 w-6 shrink-0 place-items-center rounded-full ${it.on ? 'is-on' : ''}`} aria-hidden>
+                            {it.on && <Check size={14} strokeWidth={3} />}
+                          </span>
+                        </button>
+                      ))}
+                    </section>
+                  ))}
+                </div>
+                <div className="relative shrink-0 px-4 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-2">
+                  <button type="button" onClick={close} className="btn-primary w-full !min-h-[50px]" data-testid="fest-done">
+                    {showLabel}
+                  </button>
+                </div>
+              </motion.div>
+            </div>
           )}
-        </AnimatePresence>
-      </div>
-    </>
+        </AnimatePresence>,
+      )}
+    </div>
   )
 }
 

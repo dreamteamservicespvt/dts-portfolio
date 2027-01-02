@@ -349,6 +349,9 @@ const en = {
   'videos.festivals': 'Festivals',
   'videos.allPrices': 'All prices',
   'videos.allTypes': 'All businesses',
+  'videos.price': 'Price',
+  'videos.business': 'Business',
+  'videos.show': 'Show videos',
   'gr.watch': 'Watch ad',
   'gr.videoAd': 'Video ad',
 }
@@ -687,6 +690,9 @@ const te: Record<StringKey, string> = {
   'videos.festivals': 'పండుగలు',
   'videos.allPrices': 'అన్ని ధరలు',
   'videos.allTypes': 'అన్ని బిజినెస్‌లు',
+  'videos.price': 'ధర',
+  'videos.business': 'బిజినెస్',
+  'videos.show': 'వీడియోలు చూడండి',
   'gr.watch': 'యాడ్ చూడండి',
   'gr.videoAd': 'వీడియో యాడ్',
 }
