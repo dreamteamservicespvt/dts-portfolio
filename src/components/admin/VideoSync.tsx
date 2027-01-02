@@ -17,6 +17,8 @@ interface Item {
   festival?: string // '' = not a festival video; missing while the Google script is an older version
   price?: number | null // package: from the file name or the admin (0 = no tag); null = by length
   priceSet?: boolean // the admin chose it
+  language?: string // Telugu, Hindi, Tamil, Kannada or English: file or folder name, the letters on screen, else Telugu
+  languageSet?: boolean
   text: string
   date: string
   hidden: boolean
@@ -51,6 +53,7 @@ interface View {
   found?: number
   fest?: number
   festivals?: string[]
+  languages?: string[]
   check: Item[]
   held: Item[]
   failed: Item[]
@@ -228,7 +231,7 @@ export function VideoSync() {
           <p className="text-[15px] text-ink-3">A hidden video leaves the website within 1-2 minutes.</p>
           <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3">
             {v.days.map((d, i) => (
-              <Day key={d.date} d={d} first={i === 0} cats={v.categories} fests={v.festivals} lock={active} onView={setV} />
+              <Day key={d.date} d={d} first={i === 0} cats={v.categories} fests={v.festivals} langs={v.languages} lock={active} onView={setV} />
             ))}
           </ul>
         </div>
@@ -268,7 +271,7 @@ export function VideoSync() {
 }
 
 /** One day = one folder. Its videos load when it is opened (and again when a sync adds some). */
-function Day({ d, first, cats, fests, lock, onView }: { d: DayInfo; first: boolean; cats: string[]; fests?: string[]; lock: boolean; onView: (v: View) => void }) {
+function Day({ d, first, cats, fests, langs, lock, onView }: { d: DayInfo; first: boolean; cats: string[]; fests?: string[]; langs?: string[]; lock: boolean; onView: (v: View) => void }) {
   const [open, setOpen] = useState(first)
   const [items, setItems] = useState<Item[] | null>(null)
   const [err, setErr] = useState('')
@@ -341,7 +344,15 @@ function Day({ d, first, cats, fests, lock, onView }: { d: DayInfo; first: boole
                   <option value="499">₹499 · 2 clips</option>
                   <option value="999">₹999 · 4 clips</option>
                   <option value="1499">₹1499 · 6 clips</option>
-                  <option value="0">Price tag vaddu</option>
+                  <option value="0">No price tag</option>
+                </select>
+              )}
+              {langs && x.language !== undefined && (
+                <select className="mt-2 h-11 w-full rounded-full bg-surface-2 px-4 text-[16px] ring-1 ring-[rgb(var(--line)/0.1)]" value={x.languageSet ? x.language : ''} disabled={!!saving || lock} onChange={(e) => change(x.src, { what: 'language', src: x.src, language: e.target.value })} aria-label="Language" data-testid="sync-language">
+                  <option value="">Language: automatic ({x.language})</option>
+                  {langs.map((l) => (
+                    <option key={l}>{l}</option>
+                  ))}
                 </select>
               )}
             </Row>

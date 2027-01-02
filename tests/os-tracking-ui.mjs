@@ -36,17 +36,12 @@ const browser = await engine.launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 await ctx.clock.setFixedTime(NOW)
 await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
-let osMode = 'ok', osReads = [], writes = [], pushes = [], pushTo = 1, reads = 0
+let osMode = 'ok', osReads = [], writes = 0, reads = 0
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
-await ctx.route((u) => u.host !== new URL(BASE).host || /^\/(api\/|os-push)/.test(u.pathname), async (r) => {
+await ctx.route((u) => u.host !== new URL(BASE).host || u.pathname.startsWith('/api/'), async (r) => {
   const q = r.request(), url = q.url()
   if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
   const ok = (json, status = 200) => r.fulfill({ status, json, headers: cors })
-  if (url.endsWith('/os-push')) {
-    assert.match(q.headers().authorization, /^Bearer .+/)
-    pushes.push(q.postDataJSON())
-    return ok({ success: true, sent: pushTo })
-  }
   if (url.includes('/api/sync')) {
     const b = q.postDataJSON()
     assert.ok(['status', 'day'].includes(b.action), 'the tracking never changes the video sync')
@@ -64,11 +59,7 @@ await ctx.route((u) => u.host !== new URL(BASE).host || /^\/(api\/|os-push)/.tes
     return ok({ users: [{ localId: c.sub, email: c.email, emailVerified: true, providerUserInfo: [], createdAt: '1', lastLoginAt: '1' }] })
   }
   if (url.includes('firestore') && url.includes('dts-manager')) {
-    if (/:commit/.test(url)) {
-      for (const w of JSON.parse(q.postData()).writes) writes.push({ path: w.update.name.split('/documents/')[1], ...Object.fromEntries(Object.entries(w.update.fields).map(([k, v]) => [k, v.stringValue ?? v.booleanValue])) })
-      return ok({ writeResults: [{ updateTime: at(0).toISOString() }], commitTime: at(0).toISOString() })
-    }
-    assert.match(url, /:runQuery|:batchGet/)
+    if (!/:runQuery|:batchGet/.test(url)) { writes++; return ok({}, 403) }
     if (osMode === 'denied') return ok({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'no' } }, 403)
     if (osMode === 'quota') return ok({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'quota' } }, 429)
     const as = JSON.parse(Buffer.from(q.headers().authorization.split('.')[1], 'base64url')).email
@@ -80,8 +71,8 @@ await ctx.route((u) => u.host !== new URL(BASE).host || /^\/(api\/|os-push)/.tes
     const s = body.structuredQuery, c = s.from[0].collectionId
     const fs = s.where?.compositeFilter ? s.where.compositeFilter.filters.map((x) => x.fieldFilter) : s.where ? [s.where.fieldFilter] : []
     osReads.push([c, ...fs.map((f) => `${f.field.fieldPath} ${f.op}`)].join(' '))
-    const val = (x) => (x.arrayValue ? x.arrayValue.values.map(val) : x.integerValue ? Number(x.integerValue) : x.stringValue)
-    const test = (d, f) => { const v = d[f.field.fieldPath], w = val(f.value); return { IN: () => w.includes(v), LESS_THAN: () => v < w, LESS_THAN_OR_EQUAL: () => v <= w, GREATER_THAN_OR_EQUAL: () => v >= w }[f.op]() }
+    const val = (x) => (x.arrayValue ? x.arrayValue.values.map(val) : x.integerValue ? Number(x.integerValue) : x.timestampValue ? new Date(x.timestampValue) : x.stringValue)
+    const test = (d, f) => { const v = d[f.field.fieldPath], w = val(f.value); return { IN: () => w.includes(v), LESS_THAN: () => v < w, GREATER_THAN: () => v > w, LESS_THAN_OR_EQUAL: () => v <= w, GREATER_THAN_OR_EQUAL: () => v >= w }[f.op]() }
     const rows = Object.entries({ users, orders, work_assignments: jobs }[c]).filter(([, d]) => fs.every((f) => test(d, f)))
     return ok(rows.length ? rows.map(([id, d]) => ({ document: docOf(c, id, d), readTime: at(0).toISOString() })) : [{ readTime: at(0).toISOString() }])
   }
@@ -126,7 +117,9 @@ try {
   assert.equal(await month.innerText(), 'January 2027') // opens on this month
   assert.ok(await page.getByRole('button', { name: 'Next month' }).isDisabled())
   assert.match(await page.getByTestId('os-sales').innerText(), /2 not assigned/)
-  assert.match(await page.getByTestId('os-same').innerText(), /Range 1 Jan – 31 Jan: Verified 1, In Progress 2, Total Videos 6[\s\S]*not counted: 1[\s\S]*outside your team, not counted: 1/)
+  assert.match(await page.getByTestId('os-same').innerText(), /Assigned 6 = 4 for sales of January \+ 1 for sales of other months \+ 1 given without a sale[\s\S]*Range 1 Jan – 31 Jan: Verified 1, In Progress 2\.[\s\S]*not counted: 1[\s\S]*outside your team, not counted: 1/)
+  assert.match(await page.getByTestId('os-done').innerText(), /4 videos/)
+  assert.doesNotMatch(await page.getByTestId('os-board').innerText(), /clip/i)
   osReads = []
   await page.getByRole('button', { name: 'Previous month' }).click()
   await until(['2', '1', '1', '0', '1', '0'])
@@ -157,30 +150,40 @@ try {
 
   const who = page.getByTestId('os-person')
   assert.match(await who.nth(0).innerText(), /^2\s+Ravi Kumar[\s\S]*Sri Sai Silks[\s\S]*Nani Birthday/)
-  await who.nth(0).getByTestId('os-remind').click()
-  await who.nth(0).getByText('Sent', { exact: true }).waitFor()
-  pushTo = 0
-  await who.nth(1).getByTestId('os-remind').click()
-  await who.nth(1).getByText('In the DTS OS bell only').waitFor()
-  await page.getByTestId('os-test').click()
-  await page.getByText('Sent', { exact: true }).nth(2).waitFor()
-  assert.deepEqual(writes.map((w) => [w.path, w.userId, w.type, w.link, w.read]), [
-    ['notifications/drive_remind_m1_2027-01-20_admin', 'm1', 'drive_upload', '/tech/my-work', false],
-    ['notifications/drive_remind_m2_2027-01-20_admin', 'm2', 'drive_upload', '/tech/my-work', false],
-    ['notifications/drive_remind_test_boss_os_test', BOSS, 'drive_upload', '/', false],
-  ])
-  assert.deepEqual(pushes.map((p) => p.userId), ['m1', 'm2', BOSS])
-  assert.match(writes[0].message, /P201 Sri Sai Silks[\s\S]*W050 Nani Birthday[\s\S]*Open My Work/)
+  assert.equal(await page.getByRole('button', { name: /remind|refresh|test/i }).count(), 0, 'nothing to press: the OS reminds by itself')
   assert.equal(await page.locator('a[href*="wa.me"]').count(), 0)
   await who.nth(1).getByRole('button', { expanded: false }).click()
   await who.nth(1).getByText('On the website', { exact: true }).waitFor()
-  console.log('PASS who did not upload, most first, one press sends a DTS OS notification to that person only, the test only to me; a video already on the website is marked')
+  console.log('PASS who did not upload, most first, nothing to press; a video already on the website is marked')
   await shot('pending')
   await page.getByTestId('os-sales').click()
   assert.match(await who.nth(0).innerText(), /Siri[\s\S]*New Shop[\s\S]*Not assigned/)
   await shot('sales')
   await page.getByTestId('os-site').click()
   assert.ok((await page.getByText('Not found on the website').count()) >= 1)
+
+  // By itself: a file uploaded and a new sale made in the OS appear, and only what changed is read.
+  const all = reads, back = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await back()
+  await page.waitForTimeout(300)
+  assert.equal(reads, all, 'asked again within a minute: nothing is read')
+  jobs.j1.driveUploadedAt = at(0)
+  Object.assign(orders, Object.fromEntries([O('o10', 'Brand New', { sold: 0, status: 'unassigned', updatedAt: at(0) })]))
+  await page.clock.setFixedTime(NOW + 60_000)
+  osReads = []
+  await back()
+  await until(['7', '6', '4', '2', '2', '2'])
+  assert.equal(reads - all, 6)
+  assert.ok(osReads.every((q) => / GREATER_THAN$/.test(q)), 'only changes')
+  osMode = 'quota'
+  await page.clock.setFixedTime(NOW + 120_000)
+  await back()
+  await page.waitForTimeout(1200)
+  await until(['7', '6', '4', '2', '2', '2']) // a failed look keeps the numbers
+  osMode = 'ok'
+  delete jobs.j1.driveUploadedAt
+  delete orders.o10
+  console.log('PASS updates by itself, reading only what changed')
 
   const telugu = /\b(ayyayi|ayyindi|avvaledu|ledu|levu|peru|unnayi|undi|cheyyandi|kotha|inka|malli|anni|roju|repu|vasthayi|chudandi|matrame)\b/i
   for (const tab of ['Videos', 'Page videos', 'Websites', 'Clients', 'Services', 'Company', 'DTS OS Sales Tracking']) {
@@ -189,7 +192,7 @@ try {
     const hit = telugu.exec(await page.locator('.adm').innerText())
     assert.equal(hit?.[0], undefined, `${tab} is not in English`)
   }
-  await until(JAN)
+  await page.getByTestId('os-board').waitFor()
   console.log('PASS every admin page speaks English')
 
   await page.getByTestId('os-pending').click()
@@ -205,11 +208,9 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log('PASS 360-1440: no sideways scroll, no cut title, buttons 44 px')
 
+  osMode = 'quota'
   await page.reload()
   await page.getByRole('tab', { name: 'DTS OS Sales Tracking' }).click({ timeout: 20000 })
-  await page.getByTestId('os-board').waitFor()
-  osMode = 'quota'
-  await page.getByTestId('os-refresh').click()
   await page.getByText('free limit for today').waitFor({ timeout: 20000 })
   osMode = 'denied'
   await page.getByRole('button', { name: 'Try again' }).click()
@@ -218,7 +219,7 @@ try {
   await page.getByRole('button', { name: 'Try again' }).click()
   await until(JAN)
   osMode = 'slow' // change the ID while a read is still on its way: the next person must not get its answer
-  await page.getByTestId('os-refresh').click()
+  await page.getByRole('button', { name: 'Previous month' }).click()
   await page.getByTestId('os-signout').click()
   await page.getByTestId('os-email').fill('low@os.test')
   await page.getByTestId('os-password').fill('right')
@@ -243,9 +244,9 @@ try {
   await page.getByTestId('admin-submit').click()
   await page.getByRole('tab', { name: 'DTS OS Sales Tracking' }).click({ timeout: 20000 })
   await page.getByTestId('os-signin').waitFor() // leaving the admin also leaves the OS
-  assert.equal(writes.length, 3, 'only the three notifications were written to the OS')
+  assert.equal(writes, 0, 'nothing may be written to the OS')
   assert.deepEqual(errors, [])
-  console.log('PASS stays signed in after a reload, limit and permission errors explained, other ID, nothing but the notifications written to the OS, no page errors')
+  console.log('PASS stays signed in after a reload, limit and permission errors explained, other ID, no writes to the OS, no page errors')
 } catch (e) {
   await page.screenshot({ path: `shots-review/os-FAIL-${name}.png` }).catch(() => {})
   console.log('errors:', errors)

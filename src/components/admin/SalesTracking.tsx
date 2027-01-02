@@ -1,11 +1,11 @@
-import { Bell, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, Loader2, LogOut, RefreshCw, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, Loader2, LogOut, RefreshCw, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { call, signInError } from './api'
-import { loadTrack, notify, osSignIn, osSignOut, osUser, type Loaded } from './os'
-import { countJobs, daysSince, FIRST_MONTH, istDay, matchSite, monthOf, noon, onDay, stepMonth, uploadReminder, type Ad, type SiteFile } from './osTrack'
+import { loadTrack, osSignIn, osSignOut, osUser, type Loaded } from './os'
+import { countJobs, daysSince, FIRST_MONTH, istDay, matchSite, monthOf, noon, onDay, stepMonth, type Ad, type SiteFile } from './osTrack'
 import { Count, Fold } from './parts'
 
-// /admin > DTS OS Sales Tracking: sale -> assign -> complete -> video upload -> website. Reads the OS; the only thing it sends there is the upload reminder (a DTS OS notification).
+// /admin > DTS OS Sales Tracking: sale -> assign -> complete -> video upload -> website. Only reads the OS. Nothing to press (founder): the page keeps itself up to date, the OS reminds people by itself.
 
 const say = (day: string, o: Intl.DateTimeFormatOptions) => new Date(noon(day)).toLocaleDateString('en-IN', { ...o, timeZone: 'Asia/Kolkata' })
 const dayText = (day: string) => say(day, { day: 'numeric', month: 'short' })
@@ -97,7 +97,7 @@ function useSiteFiles(month: string, round: number) {
   useEffect(() => {
     let off = false
     const go = async () => {
-      setState((s) => ({ ...s, busy: true, failed: false }))
+      setState((s) => ({ ...s, busy: !seen.current.size, failed: false }))
       try {
         const from = istDay(noon(monthOf(month).from) - 2 * 86_400_000)
         const to = istDay(noon(monthOf(month).to) + 4 * 86_400_000)
@@ -131,33 +131,37 @@ function Board({ email, onOut }: { email: string; onOut: () => void }) {
   const [day, setDay] = useState('') // '' = the whole month
   const [tile, setTile] = useState<Tile>('pending')
   const [data, setData] = useState<Loaded | null>(null)
-  const [busy, setBusy] = useState(true)
   const [err, setErr] = useState('')
   const [round, setRound] = useState(0)
   const turn = useRef(0)
   const site = useSiteFiles(month, round)
 
-  const load = useCallback(async (again: boolean) => {
+  const load = useCallback(async () => {
     const me = ++turn.current
-    setBusy(true)
     setErr('')
     try {
-      const d = await loadTrack(month, again)
+      const d = await loadTrack(month)
       if (me === turn.current) setData(d)
     } catch (e) {
       const code = (e as { code?: string }).code ?? ''
       if (me === turn.current) setErr(code === 'permission-denied' ? 'This OS ID cannot see orders. Please connect with another OS admin ID.' : code === 'resource-exhausted' ? 'DTS OS has reached its free limit for today. Please look again tomorrow.' : 'No data came from DTS OS. Please check your internet and try again.')
-    } finally {
-      if (me === turn.current) setBusy(false)
     }
   }, [month])
   useEffect(() => {
     setData(null)
-    load(false)
-    // back on this page after a while: read the OS again by itself (loadTrack keeps what is younger than 5 minutes)
-    const back = () => document.visibilityState === 'visible' && load(false)
-    document.addEventListener('visibilitychange', back)
-    return () => document.removeEventListener('visibilitychange', back)
+    load()
+    // By itself: every minute what changed in the OS, every 10 minutes the website's list. Not while the tab is hidden; coming back asks at once.
+    let n = 0
+    const ask = () => document.visibilityState === 'visible' && load()
+    const tick = setInterval(() => {
+      ask()
+      if (++n % 10 === 0 && document.visibilityState === 'visible') setRound((r) => r + 1)
+    }, 60_000)
+    document.addEventListener('visibilitychange', ask)
+    return () => {
+      clearInterval(tick)
+      document.removeEventListener('visibilitychange', ask)
+    }
   }, [load])
 
   const matched = useMemo(() => (data ? { ...data.track, jobs: matchSite(data.track.jobs, site.files) } : null), [data, site.files])
@@ -170,6 +174,8 @@ function Board({ email, onOut }: { email: string; onOut: () => void }) {
   const onSite = list.site.filter((a) => a.site).length
   const noFile = list.done.length - list.uploaded.length - list.pending.length
   const n = countJobs(list.assigned)
+  const videos = list.done.filter((a) => a.video).length
+  const src = (f: Ad['from']) => list.assigned.filter((a) => a.from === f).length
   const wait = list.sales.filter((a) => a.stage === 'wait').length
   const { from, to } = monthOf(month)
   const go = (by: number) => {
@@ -186,7 +192,7 @@ function Board({ email, onOut }: { email: string; onOut: () => void }) {
     ? [
         ['sales', 'Sales', t.sales.length, wait ? `${wait} not assigned yet` : t.sales.length ? 'All are assigned' : 'No sales'],
         ['assigned', 'Assigned', list.assigned.length, `${n.inProgress} In Progress${n.changes ? ` · ${n.changes} in changes` : ''}`],
-        ['done', 'Completed', list.done.length, `${n.verified} Verified · ${n.toVerify} to verify`],
+        ['done', 'Completed', list.done.length, `${videos} videos${list.done.length > videos ? ` · ${list.done.length - videos} posters and services` : ''}`],
         ['uploaded', 'Uploaded', list.uploaded.length, noFile ? `${noFile} services need no upload` : 'Marked as in Drive'],
         ['pending', 'Not uploaded', list.pending.length, 'Completed, no file yet'],
         ['site', 'On the website', onSite, site.failed ? 'Website list did not load' : site.busy ? 'Looking…' : `of ${list.site.length} completed videos`],
@@ -217,15 +223,12 @@ function Board({ email, onOut }: { email: string; onOut: () => void }) {
             </button>
           )}
         </div>
-        <button type="button" className="grid h-[52px] w-[52px] place-items-center rounded-full bg-surface-2" aria-label="Refresh" disabled={busy} data-testid="os-refresh" onClick={() => { load(true); setRound(round + 1) }}>
-          <RefreshCw size={19} className={busy ? 'animate-spin' : ''} />
-        </button>
-        {data && <span className="text-[14px] text-ink-3">Updated {new Date(data.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</span>}
+        {data && <span className="text-[14px] text-ink-3" data-testid="os-at">Updates by itself · {new Date(data.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</span>}
       </div>
 
-      {err ? (
+      {err && !t ? (
         <div className="mt-6">
-          <Problem text={err} onAgain={() => load(true)} />
+          <Problem text={err} onAgain={load} />
         </div>
       ) : !t ? (
         <Spin />
@@ -241,7 +244,7 @@ function Board({ email, onOut }: { email: string; onOut: () => void }) {
             ))}
           </div>
           <p className="mt-4 max-w-[86ch] text-[14px] leading-relaxed text-ink-3" data-testid="os-same">
-            To compare, open the DTS OS Tech Dashboard and choose {day ? `Day ${dayText(day)}` : `Range ${dayText(from)} – ${dayText(to)}`}: <b className="text-ink-2">Verified {n.verified}</b>, <b className="text-ink-2">In Progress {n.inProgress}</b>, <b className="text-ink-2">Total Videos {n.clips}</b>. There, "Total Videos" counts the clips inside verified ads. Here, one ad counts as one.
+            <b className="text-ink-2">Assigned {list.assigned.length}</b> = {src('sale')} for sales of {say(from, { month: 'long' })} + {src('earlier')} for sales of other months + {src('none')} given without a sale. One sale can also have more than one job, so Assigned can be more than Sales. The DTS OS Tech Dashboard shows the same for {day ? `Day ${dayText(day)}` : `Range ${dayText(from)} – ${dayText(to)}`}: Verified {n.verified}, In Progress {n.inProgress}.
             {t.removed.length > 0 && ` Cancelled or deleted orders, not counted: ${t.removed.length}.`}
             {t.others.length > 0 && ` Jobs of people outside your team, not counted: ${t.others.length}.`}
           </p>
@@ -254,7 +257,6 @@ function Board({ email, onOut }: { email: string; onOut: () => void }) {
         <button type="button" onClick={onOut} className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-ink-2 underline-offset-4 hover:underline" data-testid="os-signout">
           <LogOut size={16} /> Use another ID
         </button>
-        <Send to={null} label="Send me a test notification" text={() => ({ title: 'Test: upload reminder', message: 'This is how the upload reminder looks in DTS OS. Nobody else got this.' })} id="os-test" />
       </div>
     </section>
   )
@@ -265,7 +267,7 @@ const HINT: Record<Tile, string> = {
   assigned: 'How many jobs each person has. Posters and services are included, as in DTS OS.',
   done: 'Finished jobs, and whether the file is uploaded.',
   uploaded: 'Jobs where the person tapped "It\'s uploaded" in DTS OS.',
-  pending: 'The job is finished but the file is not in Drive. Remind sends a DTS OS notification to that person.',
+  pending: 'The job is finished but the file is not in Drive. DTS OS reminds each person by itself at 8:30 am and 6:30 pm, every day until the file is uploaded.',
   site: 'Videos finished since 16 Dec, when the daily sync started, found by their file name. Personal wishes and duplicates are never put on the website, and a file with a different name is not found here.',
 }
 
@@ -302,28 +304,6 @@ function People({ tile, ads, title, siteKnown }: { tile: Tile; ads: Ad[]; title:
   )
 }
 
-/** One press = one DTS OS notification. What happened stays written on the button. */
-function Send({ to, label, aria, text, id }: { to: string | null; label: string; aria?: string; text: () => { title: string; message: string }; id: string }) {
-  const [state, setState] = useState<'' | 'busy' | 'sent' | 'bell' | 'failed'>('')
-  const go = async () => {
-    setState('busy')
-    try {
-      setState((await notify(to, text())) ? 'sent' : 'bell')
-    } catch {
-      setState('failed')
-    }
-  }
-  const done = state === 'sent' || state === 'bell'
-  return (
-    <span className="flex shrink-0 flex-col items-end">
-      <button type="button" onClick={go} disabled={state === 'busy' || done} aria-label={state ? undefined : aria} data-testid={id} className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[15px] font-semibold ${done ? 'bg-[#3ccf83]/15 text-[#8ce8b4]' : 'bg-white text-[#0b0b12]'}`}>
-        {state === 'busy' ? <Loader2 size={18} className="animate-spin" /> : done ? <Check size={18} /> : <Bell size={18} />} {done ? 'Sent' : state === 'failed' ? 'Try again' : label}
-      </button>
-      {(state === 'bell' || state === 'failed') && <span className="mt-1 text-[13px] text-ink-3" role="status">{state === 'bell' ? 'In the DTS OS bell only' : 'Not sent'}</span>}
-    </span>
-  )
-}
-
 function PersonRow({ g, tile, first, siteKnown }: { g: { id: string; name: string; ads: Ad[] }; tile: Tile; first: boolean; siteKnown: boolean }) {
   const [open, setOpen] = useState(first)
   const late = g.ads.filter((a) => a.stage === 'pending').length
@@ -340,9 +320,6 @@ function PersonRow({ g, tile, first, siteKnown }: { g: { id: string; name: strin
           </span>
           <ChevronDown size={22} className={`shrink-0 text-ink-3 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
         </button>
-        {tile === 'pending' && g.id && (
-          <Send to={g.id} label="Remind" aria={`Remind ${g.name} in DTS OS`} text={() => uploadReminder(g.ads)} id="os-remind" />
-        )}
       </div>
       <Fold open={open}>
         <ul className="grid gap-px px-4 pb-4">

@@ -1,7 +1,7 @@
 // The counting rules of /admin > DTS OS Sales Tracking. Run: node --experimental-strip-types --test tests/os-track.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildTrack, countJobs, daysSince, istDay, matchSite, monthOf, onDay, stepMonth, uploadReminder } from '../src/components/admin/osTrack.ts'
+import { buildTrack, countJobs, daysSince, istDay, matchSite, monthOf, onDay, stepMonth } from '../src/components/admin/osTrack.ts'
 
 const now = Date.parse('2027-01-02T12:00:00+05:30'), D = 86_400_000
 const at = (d) => ({ seconds: (now - d * D) / 1000 })
@@ -20,14 +20,14 @@ test('a month is 1st to last day, and the day is the Indian day', () => {
   assert.deepEqual([stepMonth('2026-12', 1), stepMonth('2027-01', -1)], ['2027-01', '2026-12'])
   assert.equal(daysSince(Date.parse('2027-01-01T23:50:00+05:30'), now), 1)
 })
-test('Verified, In Progress and Total Videos are counted as on the OS dashboard', () => {
+test('Verified and In Progress are counted as on the OS dashboard', () => {
   const t = build([], [
     job('a', { status: 'verified', clipCount: 4 }), job('b', { status: 'verified', clipCount: 6 }), job('p', { status: 'verified', category: 'poster', clipCount: 0 }),
     job('c', { status: 'completed', clipCount: 9 }), job('d'), job('e', { status: 'in_progress' }), job('f', { status: 'editing' }), job('soon', { date: '2027-01-08' }),
     job('old', { date: '2026-12-31', status: 'verified' }), job('next', { date: '2027-02-01' }),
     ...['left', 'other', 'out', 'lead'].map((w) => job(w, { assignedTo: w, status: 'verified' })),
   ])
-  assert.deepEqual(countJobs(t.jobs), { verified: 3, toVerify: 1, changes: 1, inProgress: 3, clips: 10 })
+  assert.deepEqual(countJobs(t.jobs), { verified: 3, toVerify: 1, changes: 1, inProgress: 3 })
   assert.deepEqual([t.others.length, t.jobs.length], [4, 8])
 })
 test('a main admin sees every team', () => {
@@ -73,8 +73,7 @@ test('website match: job id is sure, a telling name is a guess, plain words alon
   assert.deepEqual(go([done('a', '', 'Jemini Foods'), done('b', '', 'Jemini Tiffins')], [f('1', 'jemini tiffins.mp4')]), { a: '', b: '1' }, 'one file, one ad')
   assert.deepEqual(go([done('a', 'PS10', 'Jemini', { video: false })], [f('1', 'PS10.mp4')]), { a: '' }, 'a poster is never a video')
 })
-test('reminder: the jobs by name, three at most, in English', () => {
-  const ad = (n) => ({ code: `P10${n}`, business: `Shop ${n}` })
-  assert.deepEqual(uploadReminder([ad(1)]), { title: 'Upload your video to Drive', message: 'P101 Shop 1. Open My Work, upload and tap "It\'s uploaded".' })
-  assert.deepEqual(uploadReminder([1, 2, 3, 4, 5].map(ad)), { title: '5 files are not in Drive yet', message: 'P101 Shop 1, P102 Shop 2, P103 Shop 3 and 2 more. Open My Work, upload and tap "It\'s uploaded".' })
+test('Assigned = jobs for sales of this month + of other months + without a sale', () => {
+  const t = build([order('a')], [job('1', { orderId: 'a' }), job('2', { orderId: 'a' }), job('3', { orderId: 'from-december' }), job('4')])
+  assert.deepEqual([t.sales.length, t.jobs.map((j) => j.from)], [1, ['sale', 'sale', 'earlier', 'none']])
 })

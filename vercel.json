@@ -2,7 +2,6 @@
   "buildCommand": "VITE_SITE_URL=https://www.thedreamteamservices.com npm run build",
   "cleanUrls": true,
   "trailingSlash": false,
-  "rewrites": [{ "source": "/os-push", "destination": "https://dreamteamos.vercel.app/api/send-notification" }],
   "redirects": [
     { "source": "/about", "destination": "/", "permanent": false },
     { "source": "/services", "destination": "/", "permanent": false },

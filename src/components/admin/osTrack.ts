@@ -44,7 +44,7 @@ export interface Ad {
   key: string
   day: string // the day it counts on
   status: string // the OS's word
-  clips: number
+  from: 'sale' | 'earlier' | 'none' // a job's sale: of this month, of another month, or no sale at all
   code: string // W123
   business: string
   category: string
@@ -66,14 +66,12 @@ export interface Track {
 }
 /** Only one day of a month. */
 export const onDay = (t: Track, day: string): Track => (day ? { sales: t.sales.filter((a) => a.day === day), jobs: t.jobs.filter((a) => a.day === day), others: t.others.filter((d) => d === day), removed: t.removed.filter((d) => d === day) } : t)
-/** The numbers of the OS Tech Dashboard. `clips` is what it calls Total Videos: the clips of the verified ads. */
+/** The numbers of the OS Tech Dashboard. Its "Total Videos" counts clips, so it is left out: here one ad is one (founder). */
 export function countJobs(jobs: Ad[]) {
-  const n = { verified: 0, toVerify: 0, changes: 0, inProgress: 0, clips: 0 }
+  const n = { verified: 0, toVerify: 0, changes: 0, inProgress: 0 }
   for (const j of jobs) {
-    if (j.status === 'verified') {
-      n.verified++
-      n.clips += j.clips
-    } else if (j.status === 'completed') n.toVerify++
+    if (j.status === 'verified') n.verified++
+    else if (j.status === 'completed') n.toVerify++
     else if (j.status === 'editing') n.changes++
     else n.inProgress++
   }
@@ -118,7 +116,7 @@ export function buildTrack(orders: Doc[], jobs: Doc[], people: Record<string, Pe
       key: j.id,
       day: jobDay(j),
       status: str(j.status),
-      clips: Number(j.clipCount) || 0,
+      from: o ? 'sale' : str(j.orderId) ? 'earlier' : 'none',
       code: str(j.uniqueId),
       business: str(j.businessName) || str(o?.businessName) || str(j.displayTitle) || str(o?.clientName) || 'No name',
       category: str(j.category),
@@ -155,7 +153,7 @@ export function buildTrack(orders: Doc[], jobs: Doc[], people: Record<string, Pe
     const first = mine[0]
     const given = o.status !== 'unassigned'
     t.sales.push({
-      ...(first ?? { clips: 0, code: '', category: str(o.category), video: false, memberId: '', member: given ? people[str(o.assignedTo)]?.name || str(o.assignedToName) : '', doneAt: 0, uploadedAt: 0, stage: (!given ? 'wait' : finished(o) ? 'done' : 'work') as Stage }),
+      ...(first ?? { from: 'sale' as const, code: '', category: str(o.category), video: false, memberId: '', member: given ? people[str(o.assignedTo)]?.name || str(o.assignedToName) : '', doneAt: 0, uploadedAt: 0, stage: (!given ? 'wait' : finished(o) ? 'done' : 'work') as Stage }),
       key: o.id,
       day,
       status: str(o.status),
@@ -201,13 +199,3 @@ export function matchSite(ads: Ad[], files: SiteFile[]): Ad[] {
 }
 
 export const daysSince = (at: number, now = Date.now()) => Math.max(0, Math.round((Date.parse(istDay(now)) - Date.parse(istDay(at))) / DAY))
-
-/** The DTS OS notification for files that are not in Drive yet. The OS's own daily reminder uses the same words (its utils/driveUpload). */
-export function uploadReminder(ads: Pick<Ad, 'code' | 'business'>[]): { title: string; message: string } {
-  const n = ads.length
-  const names = ads.slice(0, 3).map((a) => [a.code, a.business].filter(Boolean).join(' '))
-  return {
-    title: n === 1 ? 'Upload your video to Drive' : `${n} files are not in Drive yet`,
-    message: `${names.join(', ')}${n > 3 ? ` and ${n - 3} more` : ''}. Open My Work, upload and tap "It's uploaded".`,
-  }
-}
