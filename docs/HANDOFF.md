@@ -78,6 +78,7 @@ Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.
 - Also: `node tests/hero-fold.mjs [--shots]`, `node tests/admin-e2e.mjs` (emulators), `node scripts/screenshots.mjs`.
 
 ## Gotchas
+- localhost /admin says 'Connect Firebase to enable editing' = the dev server has no sign-in settings. Plain `npx vite` reads `.env.development.local` (not in git, made 2 Jan 2027 on this laptop): copy the VITE_ lines of `.env.production` without VITE_SITE_URL, save it once more while the server runs and it reloads by itself.
 - Local /admin stuck on its spinner with 'Component auth has not been registered yet' (29 Dec; live was fine): the dev server had Firebase in two copies. Fixed in `vite.config.ts` (`optimizeDeps`, own cache for the emulator server). If it comes back: stop the dev server and start it with `--force`.
 - `npm run build` fails with 'No matching HTML proxy module' when the shell's folder starts with a small `c:`: cd to `C:/...` first.
 - Deck fragment shaders need highp; deck destroy() must NOT call loseContext() (StrictMode remount reuses the canvas).
