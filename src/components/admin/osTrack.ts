@@ -44,7 +44,7 @@ export interface Ad {
   key: string
   day: string // the day it counts on
   status: string // the OS's word
-  from: 'sale' | 'earlier' | 'none' // a job's sale: of this month, of another month, or no sale at all
+  sold: string // the day of its sale; 'other' = a sale outside what was read; '' = a job without a sale
   code: string // W123
   business: string
   category: string
@@ -64,8 +64,9 @@ export interface Track {
   others: string[] // days of the jobs of people outside this admin's team
   removed: string[] // days of the sales whose order was cancelled or deleted
 }
-/** Only one day of a month. */
-export const onDay = (t: Track, day: string): Track => (day ? { sales: t.sales.filter((a) => a.day === day), jobs: t.jobs.filter((a) => a.day === day), others: t.others.filter((d) => d === day), removed: t.removed.filter((d) => d === day) } : t)
+export const within = (p: Period, day: string) => day >= p.from && day <= p.to
+/** Only these dates. */
+export const onDays = (t: Track, p: Period): Track => ({ sales: t.sales.filter((a) => within(p, a.day)), jobs: t.jobs.filter((a) => within(p, a.day)), others: t.others.filter((d) => within(p, d)), removed: t.removed.filter((d) => within(p, d)) })
 /** The numbers of the OS Tech Dashboard. Its "Total Videos" = the finished jobs with `video` here: one ad is one, never clips (founder). */
 export function countJobs(jobs: Ad[]) {
   const n = { verified: 0, toVerify: 0, changes: 0, inProgress: 0 }
@@ -102,7 +103,6 @@ const inTeam = (p: Person | undefined, me: { uid: string; role: string }) => !!p
 
 /** `jobs` may hold more than the period: a sale can be made in the next month. */
 export function buildTrack(orders: Doc[], jobs: Doc[], people: Record<string, Person>, me: { uid: string; role: string }, period: Period): Track {
-  const within = (day: string) => day >= period.from && day <= period.to
   const orderById = new Map(orders.map((o) => [o.id, o]))
   const jobById = new Map(jobs.map((j) => [j.id, j]))
   const byOrder = new Map<string, Doc[]>()
@@ -116,7 +116,7 @@ export function buildTrack(orders: Doc[], jobs: Doc[], people: Record<string, Pe
       key: j.id,
       day: jobDay(j),
       status: str(j.status),
-      from: o ? 'sale' : str(j.orderId) ? 'earlier' : 'none',
+      sold: o ? istDay(soldOn(o)) : str(j.orderId) ? 'other' : '',
       code: str(j.uniqueId),
       business: str(j.businessName) || str(o?.businessName) || str(j.displayTitle) || str(o?.clientName) || 'No name',
       category: str(j.category),
@@ -134,7 +134,7 @@ export function buildTrack(orders: Doc[], jobs: Doc[], people: Record<string, Pe
 
   for (const j of jobs) {
     const day = jobDay(j)
-    if (!within(day)) continue
+    if (!within(period, day)) continue
     if (inTeam(people[str(j.assignedTo)], me)) t.jobs.push(row(j, orderById.get(str(j.orderId))))
     else t.others.push(day)
   }
@@ -143,7 +143,7 @@ export function buildTrack(orders: Doc[], jobs: Doc[], people: Record<string, Pe
   const ORDER: Stage[] = ['pending', 'work', 'uploaded', 'done'] // a sale with several jobs stands where its slowest job stands
   for (const o of orders) {
     const day = istDay(soldOn(o))
-    if (!within(day)) continue
+    if (!within(period, day)) continue
     if (gone(o)) {
       t.removed.push(day)
       continue
@@ -153,9 +153,11 @@ export function buildTrack(orders: Doc[], jobs: Doc[], people: Record<string, Pe
     const first = mine[0]
     const given = o.status !== 'unassigned'
     t.sales.push({
-      ...(first ?? { from: 'sale' as const, code: '', category: str(o.category), video: false, memberId: '', member: given ? people[str(o.assignedTo)]?.name || str(o.assignedToName) : '', doneAt: 0, uploadedAt: 0, stage: (!given ? 'wait' : finished(o) ? 'done' : 'work') as Stage }),
+      ...(first ?? { code: '', category: str(o.category), memberId: '', member: given ? people[str(o.assignedTo)]?.name || str(o.assignedToName) : '', doneAt: 0, uploadedAt: 0, stage: (!given ? 'wait' : finished(o) ? 'done' : 'work') as Stage }),
       key: o.id,
       day,
+      sold: day,
+      video: first ? first.video : isVideo(o), // the job says it better than what was sold
       status: str(o.status),
       business: str(o.businessName) || first?.business || str(o.clientName) || 'No name',
       soldAt: soldOn(o),

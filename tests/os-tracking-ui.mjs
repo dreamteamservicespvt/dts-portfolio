@@ -24,7 +24,7 @@ const orders = Object.fromEntries([
 ])
 const jobs = Object.fromEntries([
   J('j1', 'o1', 'm1', 'P201', orders.o1.businessName), J('j2', 'o2', 'm1', 'P202', 'Jemini Tiffins', { driveUploadedAt: at(1), status: 'verified', clipCount: 6 }), J('j3', 'o3', 'm2', 'P203', 'Anusha Europe Fashion'),
-  J('j4', 'o4', 'm2', 'P204', 'Kalyan Motors', { status: 'in_progress', completedAt: null }), J('j5', null, 'm1', 'W050', 'Nani Birthday', { category: 'wishes', completedAt: at(0) }), J('j8', 'o8', 'm1', 'P150', 'Old Sale', { date: day(20), completedAt: at(19) }), J('j9', null, 'm3', 'P999', 'Not ours'), J('j10', 'o9', 'm2', 'P205', 'Started Later', { status: 'in_progress', completedAt: null }),
+  J('j4', 'o4', 'm2', 'P204', 'Kalyan Motors', { status: 'in_progress', completedAt: null }), J('j5', null, 'm1', 'W050', 'Nani Birthday', { category: 'wishes', completedAt: at(0) }), J('j8', 'o8', 'm1', 'P150', 'Old Sale', { date: day(20), completedAt: at(19) }), J('j9', null, 'm3', 'P999', 'Not ours'), J('p1', null, 'm1', 'PS10', 'Poster Job', { category: 'poster' }), J('w1', null, 'm1', 'WB10', 'Website Job', { category: 'website' }), J('j10', 'o9', 'm2', 'P205', 'Started Later', { status: 'in_progress', completedAt: null }),
 ])
 const siteFiles = { [day(1)]: [{ src: 'x', id: 'copyA', name: 'Jemini-Santa.mp4', date: day(1), status: 'live' }, { src: 'y', id: 'copyB', name: 'P203 - Anusha.mp4', date: day(1), status: 'live' }] }
 
@@ -112,13 +112,16 @@ try {
   console.log('PASS asks for the OS sign-in once, a wrong password is explained')
 
   const JAN = ['6', '6', '4', '1', '3', '2'] // the poster sale counts, the cancelled one and the other team's job do not
-  const month = page.getByTestId('os-month'), pick = page.getByLabel('Pick a date')
+  const month = page.getByTestId('os-month'), dates = page.getByTestId('os-dates')
+  const day1 = (d) => page.getByTestId('os-calendar').getByRole('button', { name: d, exact: true })
+  const pickDates = async (...list) => { await dates.click(); for (const d of list) { await day1(d).click() } }
   await until(JAN)
   assert.equal(await month.innerText(), 'January 2027') // opens on this month
   assert.ok(await page.getByRole('button', { name: 'Next month' }).isDisabled())
-  assert.match(await page.getByTestId('os-sales').innerText(), /2 not assigned/)
-  assert.match(await page.getByTestId('os-same').innerText(), /Assigned 6 = 4 for sales of January \+ 1 for sales of other months \+ 1 given without a sale[\s\S]*Range 1 Jan – 31 Jan: Verified 1, In Progress 2\.[\s\S]*not counted: 1[\s\S]*outside your team, not counted: 1/)
-  assert.match(await page.getByTestId('os-done').innerText(), /4 videos/)
+  assert.match(await page.getByTestId('os-sales').innerText(), /2 not assigned yet · 5 videos · 1 poster or service/)
+  assert.match(await page.getByTestId('os-same').innerText(), /Left out: 2 posters and services/)
+  assert.match(await page.getByTestId('os-same').innerText(), /Assigned 6 = 4 for sales of January \+ 1 for sales of other dates \+ 1 given without a sale[\s\S]*Total Videos for Range 1 Jan – 31 Jan: 4\.[\s\S]*not counted: 1[\s\S]*outside your team, not counted: 1/)
+  assert.match(await page.getByTestId('os-done').innerText(), /1 Verified · 3 to verify/)
   assert.doesNotMatch(await page.getByTestId('os-board').innerText(), /clip/i)
   osReads = []
   await page.getByRole('button', { name: 'Previous month' }).click()
@@ -129,24 +132,35 @@ try {
   console.log('PASS calendar months from December 2026, six numbers by the OS rules, no second read of the team')
   await shot('december')
   const dayReads = reads
-  await pick.fill('2026-12-31')
-  await until(['1', '1', '1', '0', '1', '0'])
-  assert.match(await page.getByTestId('os-same').innerText(), /Day 31 Dec/)
-  await shot('day')
-  await pick.fill('2026-12-30')
+  await pickDates('31 December 2026')
+  await until(['1', '1', '1', '0', '1', '0']) // the first tap already shows that day
+  assert.equal(await dates.innerText(), '31 Dec 2026')
+  await page.getByText('Now tap the last day.').waitFor()
+  await shot('calendar')
+  await day1('30 December 2026').click() // backwards is fine too
+  await until(['2', '1', '1', '0', '1', '0'])
+  assert.equal(await dates.innerText(), '30 Dec – 31 Dec 2026')
+  assert.equal(await page.getByTestId('os-calendar').count(), 0, 'closes after the last day')
+  await pickDates('30 December 2026', '30 December 2026')
   await until(['1', '0', '0', '0', '0', '0'])
   await page.getByTestId('os-sales').click()
   await page.getByText('In progress').first().waitFor() // its job was given in January
-  await page.getByRole('button', { name: 'Show the whole month' }).click()
-  await until(['2', '1', '1', '0', '1', '0'])
-  await pick.fill('2027-01-18') // a date of another month moves the month too
-  await until(['5', '6', '4', '1', '3', '2'])
-  assert.equal(await month.innerText(), 'January 2027')
+  await dates.click()
+  await day1('31 December 2026').click()
+  await page.getByRole('button', { name: 'Later month' }).click()
+  assert.ok(await day1('21 January 2027').isDisabled(), 'no dates after today')
+  await day1('18 January 2027').click() // over two months
+  await until(['6', '7', '5', '1', '4', '2'])
+  assert.equal(await dates.innerText(), '31 Dec 2026 – 18 Jan 2027')
+  await shot('range')
+  await dates.click()
+  await page.keyboard.press('Escape')
+  await page.getByTestId('os-calendar').waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Show the whole month' }).click()
   await until(JAN)
   assert.equal(reads, dayReads, 'dates and months already seen cost no OS reads')
   await page.getByTestId('os-pending').click()
-  console.log('PASS one date shows only that day, back to the whole month, no extra OS reads')
+  console.log('PASS one day or a range, also over two months, back to the whole month, no extra OS reads')
 
   const who = page.getByTestId('os-person')
   assert.match(await who.nth(0).innerText(), /^2\s+Ravi Kumar[\s\S]*Sri Sai Silks[\s\S]*Nani Birthday/)
@@ -196,6 +210,7 @@ try {
   console.log('PASS every admin page speaks English')
 
   await page.getByTestId('os-pending').click()
+  await dates.click()
   for (const w of [360, 390, 412, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width: w, height: 844 })
     await page.waitForTimeout(120)

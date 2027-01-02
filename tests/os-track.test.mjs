@@ -1,7 +1,7 @@
 // The counting rules of /admin > DTS OS Sales Tracking. Run: node --experimental-strip-types --test tests/os-track.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildTrack, countJobs, daysSince, istDay, matchSite, monthOf, onDay, stepMonth } from '../src/components/admin/osTrack.ts'
+import { buildTrack, countJobs, daysSince, istDay, matchSite, monthOf, onDays, stepMonth } from '../src/components/admin/osTrack.ts'
 
 const now = Date.parse('2027-01-02T12:00:00+05:30'), D = 86_400_000
 const at = (d) => ({ seconds: (now - d * D) / 1000 })
@@ -57,11 +57,18 @@ test('a sale counts on the day it was submitted, not when its order was written'
   assert.deepEqual(build(sales, [], me, '2026-12').sales.map((s) => s.key), ['late', 'first'])
   assert.deepEqual(build(sales, []).sales.map((s) => s.key), ['new'])
 })
-test('one date: only that day, in every number', () => {
-  const t = build([order('a', { saleSubmittedAtMs: Date.parse('2026-12-31T10:00:00+05:30') }), order('b', { saleSubmittedAtMs: Date.parse('2026-12-30T10:00:00+05:30') })], [job('1', { date: '2026-12-31' }), job('2', { date: '2026-12-30' }), job('3', { date: '2026-12-31', assignedTo: 'other' })], me, '2026-12')
-  const d = onDay(t, '2026-12-31')
-  assert.deepEqual([d.sales.map((s) => s.key), d.jobs.map((s) => s.key), d.others.length], [['a'], ['1'], 1])
-  assert.deepEqual([onDay(t, '').jobs.length, onDay(t, '2026-12-29').jobs.length], [2, 0])
+test('dates: one day or a range, in every number, also over two months', () => {
+  const sold = (s) => Date.parse(`${s}T10:00:00+05:30`)
+  const t = buildTrack([order('a', { saleSubmittedAtMs: sold('2026-12-31') }), order('b', { saleSubmittedAtMs: sold('2026-12-30') }), order('c', { saleSubmittedAtMs: sold('2027-01-02') })], [job('1', { date: '2026-12-31' }), job('2', { date: '2026-12-30' }), job('3', { date: '2026-12-31', assignedTo: 'other' }), job('4', { date: '2027-01-02' })], people, me, { from: '2026-12-01', to: '2027-01-31' })
+  const keys = (from, to) => ((d) => [d.sales.map((s) => s.key).join(), d.jobs.map((s) => s.key).join(), d.others.length])(onDays(t, { from, to }))
+  assert.deepEqual(keys('2026-12-31', '2026-12-31'), ['a', '1', 1])
+  assert.deepEqual(keys('2026-12-31', '2027-01-02'), ['a,c', '1,4', 1])
+  assert.deepEqual(keys('2026-12-29', '2026-12-29'), ['', '', 0])
+})
+test('posters and services are never videos, sold or made', () => {
+  const t = build([order('a'), order('p', { category: 'poster' }), order('w', { category: 'website', status: 'unassigned' }), order('k', { category: 'custom' })], [job('1', { orderId: 'a' }), job('2', { orderId: 'p', category: 'poster' }), job('3', { category: 'logo' }), job('4', { orderId: 'k', category: 'promotional' })])
+  assert.deepEqual(t.jobs.map((j) => j.video), [true, false, false, true])
+  assert.deepEqual(t.sales.map((j) => [j.key, j.video]), [['a', true], ['p', false], ['w', false], ['k', true]])
 })
 test('website match: job id is sure, a telling name is a guess, plain words alone are not enough', () => {
   const done = (key, code, business, o = {}) => ({ key, code, business, video: true, doneAt: now - D, uploadedAt: 0, ...o })
@@ -75,5 +82,5 @@ test('website match: job id is sure, a telling name is a guess, plain words alon
 })
 test('Assigned = jobs for sales of this month + of other months + without a sale', () => {
   const t = build([order('a')], [job('1', { orderId: 'a' }), job('2', { orderId: 'a' }), job('3', { orderId: 'from-december' }), job('4')])
-  assert.deepEqual([t.sales.length, t.jobs.map((j) => j.from)], [1, ['sale', 'sale', 'earlier', 'none']])
+  assert.deepEqual([t.sales.length, t.jobs.map((j) => j.sold)], [1, [day(1), day(1), 'other', '']])
 })
