@@ -70,6 +70,7 @@ function tick() {
     if (f === null) break; // AI busy or the lock taken: next tick
     if (f === 0) p.setProperty('FEST_PASS', 'done');
   }
+  langAiBusy = false;
   while (Date.now() < end && p.getProperty('LANG_PASS') !== 'done') {
     var g = locked(langPass, 5000);
     if (g === null) break;
@@ -574,8 +575,11 @@ function languageOf(it) {
 
 var oldList = null;
 /** Once, for every video already on the site: the name first, the AI only when the name says nothing. 20 at a time; how many are left, null = AI busy. */
+var langAiBusy = false; // the AI said busy in this run: the other passes of the same run skip it
+
 function langPass() {
-  var s = load('state'), L = load('lang'), reqs = [], who = [], busy = false;
+  var s = load('state'), L = load('lang'), reqs = [], who = [], end = Date.now() + 25000, moved = 0;
+  if (!L.ai) L.ai = {}; // older videos whose name tells nothing: id -> Drive name, for the AI
   // every team video the sync has seen, also the skipped copies of older ones: its name tells the language of the same file (md5) on the site
   var byMd5 = {};
   Object.keys(s.items).forEach(function (id) {
@@ -583,34 +587,43 @@ function langPass() {
     if (it.nl === undefined) it.nl = langIn(it.file.name) || folderLang(it.file.parent);
     if (it.nl && it.file.md5) byMd5[it.file.md5] = it.nl;
   });
-  var mine = Object.keys(s.items).filter(function (id) { var it = s.items[id]; return it.status === 'live' && !it.nl && it.info && it.info.language === undefined; });
+  var isMine = function (id) { var it = s.items[id]; return it.status === 'live' && !it.nl && it.info && it.info.language === undefined; };
+  var open = function (id) { return L.v[id] === undefined && !(L.bad[id] >= CFG.MAX_TRIES); };
   oldList = oldList || JSON.parse(UrlFetchApp.fetch(CFG.SITE + '/data/videos.json').getContentText());
-  var old = oldList.filter(function (v) { return L.v[v.id] === undefined && !(L.bad[v.id] >= CFG.MAX_TRIES); });
-  var left = mine.length + old.length;
-  mine.slice(0, 20).forEach(function (id) {
-    var q = null;
-    try { q = lookRequest(id, s.items[id].file.name); } catch (err) { /* deleted from Drive */ }
-    if (q) { reqs.push(q); who.push({ item: id }); } else s.items[id].info.language = '';
-  });
-  old.slice(0, 20 - who.length).forEach(function (v) {
-    var f = null, q = null;
-    try { f = Drive.Files.get(v.id, { fields: 'name,md5Checksum' }); } catch (err) { L.bad[v.id] = (L.bad[v.id] || 0) + 1; return; }
+  // 1. no AI needed: the Drive name, or the team's file with the same md5 (this part goes on while the AI is busy)
+  var fresh = oldList.filter(function (v) { return open(v.id) && L.ai[v.id] === undefined; });
+  for (var i = 0; i < fresh.length && Date.now() < end; i++) {
+    var v = fresh[i], f = null;
+    moved++;
+    try { f = Drive.Files.get(v.id, { fields: 'name,md5Checksum' }); } catch (err) { L.bad[v.id] = (L.bad[v.id] || 0) + 1; continue; }
     var known = langIn(f.name) || byMd5[String(f.md5Checksum || '').slice(0, 16)];
-    if (known) { L.v[v.id] = known; return; }
-    var name = f.name;
-    try { q = lookRequest(v.id, name); } catch (err) { /* no picture */ }
-    if (q) { reqs.push(q); who.push({ old: v.id }); } else L.bad[v.id] = (L.bad[v.id] || 0) + 1;
-  });
-  var done = Math.min(left, 20);
-  if (reqs.length) UrlFetchApp.fetchAll(reqs).forEach(function (r, i) {
-    var lg = null;
-    try { lg = readLook(reply(r)).language; } catch (err) { if (aiDown(err.message)) busy = true; else lg = ''; }
-    if (lg === null) return;
-    if (who[i].item) s.items[who[i].item].info.language = lg; else L.v[who[i].old] = lg;
-  });
+    if (known) L.v[v.id] = known; else L.ai[v.id] = f.name;
+  }
+  // 2. the AI reads the letters on screen, 10 at a time like the other passes
+  if (!langAiBusy) {
+    Object.keys(s.items).filter(isMine).slice(0, 10).forEach(function (id) {
+      var q = null;
+      try { q = lookRequest(id, s.items[id].file.name); } catch (err) { /* deleted from Drive */ }
+      if (q) { reqs.push(q); who.push({ item: id }); } else s.items[id].info.language = '';
+    });
+    Object.keys(L.ai).filter(open).slice(0, 10 - who.length).forEach(function (id) {
+      var q = null;
+      try { q = lookRequest(id, L.ai[id]); } catch (err) { /* no picture */ }
+      if (q) { reqs.push(q); who.push({ old: id }); } else L.bad[id] = (L.bad[id] || 0) + 1;
+    });
+    if (reqs.length) UrlFetchApp.fetchAll(reqs).forEach(function (r, i) {
+      var lg = null;
+      try { lg = readLook(reply(r)).language; } catch (err) { if (aiDown(err.message)) langAiBusy = true; else lg = ''; }
+      if (lg === null) return;
+      moved++;
+      if (who[i].item) s.items[who[i].item].info.language = lg; else { L.v[who[i].old] = lg; delete L.ai[who[i].old]; }
+    });
+  }
   save('state', s);
   save('lang', L);
-  return busy ? null : Math.max(0, left - done);
+  var left = Object.keys(s.items).filter(isMine).length + oldList.filter(function (v) { return open(v.id); }).length;
+  if (langAiBusy && !moved) return null; // only AI work is left and the AI is busy: next tick
+  return left;
 }
 
 /* ---------- search data for the videos that were on the site before ---------- */

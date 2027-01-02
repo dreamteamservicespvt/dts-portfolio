@@ -362,3 +362,18 @@ test('language: file name, then folder, then the letters on screen, else Telugu;
   assert.equal(w.props.LANG_PASS, 'done')
   assert.deepEqual(w.post({ action: 'public' }).langs, { oldHin: 'Hindi', oldTam: 'Tamil', oldKan: 'Kannada' })
 })
+
+test('language of older videos: names and md5 are read while the AI is busy, the AI ones come later', () => {
+  const w = world()
+  w.video('oldHin', { name: 'visiontek hindi.mp4' }); w.video('oldTam'); w.video('oldTel')
+  w.ai.oldTam = { language: 'Tamil' }
+  w.site = [{ id: 'oldHin', category: 'Jewellery' }, { id: 'oldTam', category: 'Jewellery' }, { id: 'oldTel', category: 'Jewellery' }]
+  w.aiFail = 99
+  w.g.tick()
+  assert.deepEqual(w.post({ action: 'public' }).langs, { oldHin: 'Hindi' }, 'the name needs no AI')
+  assert.notEqual(w.props.LANG_PASS, 'done')
+  w.aiFail = 0
+  w.g.tick()
+  assert.equal(w.props.LANG_PASS, 'done')
+  assert.deepEqual(w.post({ action: 'public' }).langs, { oldHin: 'Hindi', oldTam: 'Tamil' })
+})
