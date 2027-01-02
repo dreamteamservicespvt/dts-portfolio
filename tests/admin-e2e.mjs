@@ -44,7 +44,7 @@ try {
   await page.getByRole('button', { name: 'Sign out' }).click()
   await page.getByTestId('admin-signin').waitFor() // signing out takes a moment; a reload before that keeps the session
   await signIn('stranger@gmail.com', 'wrong-one')
-  await page.getByTestId('admin-error').filter({ hasText: 'thappu' }).waitFor()
+  await page.getByTestId('admin-error').filter({ hasText: 'Wrong ID or password' }).waitFor()
   assert.equal(await page.getByText('Google').count(), 0)
   await page.getByTestId('admin-id').fill('stranger2@gmail.com')
   await page.getByTestId('admin-forgot').click()
@@ -62,7 +62,7 @@ try {
   assert.equal(more.length, 0)
   await fetch(`${AUTH}:resetPassword?key=demo-key`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ oobCode: planted.oobCode, newPassword: 'the-real-owner-1' }) })
   await signIn('owner')
-  await page.getByTestId('admin-error').filter({ hasText: 'thappu' }).waitFor()
+  await page.getByTestId('admin-error').filter({ hasText: 'Wrong ID or password' }).waitFor()
   await deleteAll()
   ok('planted account: only a reset mail, the planted password stops working')
 

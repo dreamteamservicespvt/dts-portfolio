@@ -22,13 +22,13 @@ export async function setPageVideo(id: string, hide: boolean) {
 
 export const errText = (e: unknown) => {
   const x = e as { code?: string; message: string }
-  return x.code === 'permission-denied' ? 'Save avvaledu: ee ID ki database lo admin permission inka ledu.' : x.message
+  return x.code === 'permission-denied' ? 'Not saved: this ID does not have admin permission in the database yet.' : x.message
 }
 
 export function signInError(e: unknown) {
   const code = (e as { code?: string }).code ?? ''
-  if (['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(code)) return 'ID leka password thappu.'
-  if (code === 'auth/too-many-requests') return 'Chala sarlu try chesaru. Konni nimishalu aagi malli try cheyyandi.'
-  if (code === 'auth/network-request-failed') return 'Internet connection chusi malli try cheyyandi.'
+  if (['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(code)) return 'Wrong ID or password.'
+  if (code === 'auth/too-many-requests') return 'Too many tries. Please wait a few minutes and try again.'
+  if (code === 'auth/network-request-failed') return 'Please check your internet connection and try again.'
   return (e as Error).message
 }

@@ -115,7 +115,7 @@ export function Poster({ v, i = 0, off = false, wide = false, children, ...rest 
           <Play size={22} fill="currentColor" className="ml-1" />
         </span>
         <span className="adm-cap">
-          {off && <span className="mb-1 block text-[13px] font-semibold text-[#ffb4ae]">Website lo ledu</span>}
+          {off && <span className="mb-1 block text-[13px] font-semibold text-[#ffb4ae]">Not on the website</span>}
           <span className="line-clamp-2 block text-[15px] font-semibold leading-tight text-white">{v.name}</span>
           <span className="mt-1 line-clamp-2 block text-[12.5px] leading-snug text-white/75">{v.note}</span>
         </span>

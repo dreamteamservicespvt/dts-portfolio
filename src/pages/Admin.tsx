@@ -332,7 +332,7 @@ function SignIn({ quiet, onUser }: { quiet: React.MutableRefObject<boolean>; onU
   }
   const signIn = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!id.trim() || !pw) return setErr('ID, password rendu type cheyyandi.')
+    if (!id.trim() || !pw) return setErr('Please enter your ID and password.')
     run('in', async () => {
       const { auth, a } = await getAuthMod()
       quiet.current = true
@@ -341,13 +341,13 @@ function SignIn({ quiet, onUser }: { quiet: React.MutableRefObject<boolean>; onU
         // Never a "verify" mail here: a stranger may have made this account, and verifying it would let THEIR password in. A reset replaces it.
         await a.signOut(auth)
         await a.sendPasswordResetEmail(auth, email())
-        return setNote('Mee email ki password link pampamu. Kotha password petti, malli ikkada sign in cheyyandi.')
+        return setNote('We sent a password link to your email. Set a new password, then sign in here again.')
       }
       onUser(toU(u))
     })
   }
   const mailLink = () => {
-    if (!id.trim()) return setErr('Mundu mee ID type cheyyandi.')
+    if (!id.trim()) return setErr('Please enter your ID first.')
     run('mail', async () => {
       const to = email()
       if (adminEmails.includes(to)) {
@@ -362,7 +362,7 @@ function SignIn({ quiet, onUser }: { quiet: React.MutableRefObject<boolean>; onU
         )
         await a.sendPasswordResetEmail(auth, to)
       }
-      setNote('Ee ID team list lo unte, daani email ki password link vasthundhi. Spam folder kuda chudandi.')
+      setNote('If this ID is on the team list, a password link is on its way to its email. Please check the spam folder too.')
     })
   }
   return (
@@ -392,7 +392,7 @@ function SignIn({ quiet, onUser }: { quiet: React.MutableRefObject<boolean>; onU
           {busy === 'in' && <Loader2 size={20} className="animate-spin" />} Sign in
         </button>
         <button type="button" onClick={mailLink} disabled={!!busy} className="mt-3 min-h-[44px] w-full text-[15px] font-semibold text-ink-2 underline-offset-4 hover:underline" data-testid="admin-forgot">
-          {busy === 'mail' ? 'Pampisthunnam…' : 'Set or forgot password'}
+          {busy === 'mail' ? 'Sending…' : 'Set or forgot password'}
         </button>
       </form>
     </Shell>
@@ -402,7 +402,7 @@ function SignIn({ quiet, onUser }: { quiet: React.MutableRefObject<boolean>; onU
 type Tab = (typeof ALL_TABS)[number]
 const NAV: { head: string; tabs: [Tab, LucideIcon][] }[] = [
   { head: 'Videos', tabs: [['videos', Clapperboard], ['sales', ChartNoAxesColumn], ['pageVideos', GalleryHorizontalEnd], ['adSamples', Play]] },
-  { head: 'Mana work', tabs: [['websites', Globe], ['software', LayoutDashboard], ['clients', Users]] },
+  { head: 'Our work', tabs: [['websites', Globe], ['software', LayoutDashboard], ['clients', Users]] },
   { head: 'Prices', tabs: [['services', Sparkles], ['adPackages', IndianRupee], ['socialPackages', Share2], ['designItems', Palette], ['combos', Gift]] },
   { head: 'DTS', tabs: [['company', Building2]] },
 ]
@@ -452,7 +452,7 @@ function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
         </div>
         <div className="mt-auto pt-6">
           <a className="adm-rail-link" href="/" target="_blank" rel="noreferrer">
-            <ArrowUpRight size={18} /> Website chudandi
+            <ArrowUpRight size={18} /> View website
           </a>
           <button type="button" onClick={onSignOut} data-testid="admin-signout">
             <LogOut size={18} /> <span>Sign out</span>
@@ -482,7 +482,7 @@ function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
         <button type="button" data-on={more || !inDock} aria-expanded={more} onClick={() => setMore(!more)}>
           {(more || !inDock) && <motion.span layoutId="adm-dock" className="adm-pill" transition={PILL} />}
           <LayoutGrid size={21} />
-          <span>Anni</span>
+          <span>All</span>
         </button>
       </div>
       {portal(
@@ -491,7 +491,7 @@ function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
             <motion.div key="veil" className="fixed inset-0 z-[59] bg-black/70 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={() => setMore(false)} />
           )}
           {more && (
-            <motion.div key="sheet" className="adm-sheet lg:hidden" role="dialog" aria-modal="true" aria-label="Anni sections" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 340, damping: 38 }} drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_, i) => (i.offset.y > 90 || i.velocity.y > 500) && setMore(false)}>
+            <motion.div key="sheet" className="adm-sheet lg:hidden" role="dialog" aria-modal="true" aria-label="All sections" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 340, damping: 38 }} drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_, i) => (i.offset.y > 90 || i.velocity.y > 500) && setMore(false)}>
               <span className="mx-auto mb-4 block h-1.5 w-11 rounded-full bg-white/25" aria-hidden />
               <div className="adm-sheet-grid">
                 {NAV.flatMap((g) => g.tabs).map(([k, Icon]) => (
@@ -500,7 +500,7 @@ function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
                   </button>
                 ))}
                 <a href="/" target="_blank" rel="noreferrer">
-                  <ArrowUpRight size={19} className="shrink-0" /> Website chudandi
+                  <ArrowUpRight size={19} className="shrink-0" /> View website
                 </a>
                 <button type="button" onClick={onSignOut}>
                   <LogOut size={19} className="shrink-0" /> Sign out
@@ -524,8 +524,8 @@ const COMPANY: Schema = {
     { key: 'name', label: 'Company name', type: 'text', required: true },
     { key: 'tagline', label: 'Tagline (English)', type: 'text' },
     { key: 'tagline_te', label: 'Tagline (Telugu)', type: 'text' },
-    { key: 'whatsapp', label: 'WhatsApp number (91 tho, numbers matrame)', type: 'text', required: true },
-    { key: 'phoneDisplay', label: 'Phone (website lo kanipinchela)', type: 'text', required: true },
+    { key: 'whatsapp', label: 'WhatsApp number (with 91, digits only)', type: 'text', required: true },
+    { key: 'phoneDisplay', label: 'Phone (as shown on the website)', type: 'text', required: true },
     { key: 'city', label: 'City (English)', type: 'text' },
     { key: 'city_te', label: 'City (Telugu)', type: 'text' },
     { key: 'website', label: 'Website', type: 'text' },
@@ -558,7 +558,7 @@ function CompanyInfo() {
     setBusy(true)
     setMsg('')
     try {
-      if (!/^\d{11,13}$/.test(String(v.whatsapp))) throw new Error('WhatsApp number 91 tho start avvali, numbers matrame (e.g. 919959935203).')
+      if (!/^\d{11,13}$/.test(String(v.whatsapp))) throw new Error('The WhatsApp number must start with 91, digits only (e.g. 919959935203).')
       const { db, fs } = await getDb()
       const out = Object.fromEntries(COMPANY.fields.filter((f) => !(LINKS as readonly string[]).includes(f.key) && v[f.key] !== undefined).map((f) => [f.key, v[f.key]]))
       await fs.setDoc(fs.doc(db, col('settings'), 'company'), { ...out, social: Object.fromEntries(LINKS.filter((k) => v[k]).map((k) => [k, v[k]])), updatedAt: fs.serverTimestamp() }, { mergeFields: [...Object.keys(out), 'social', 'updatedAt'] })
@@ -574,7 +574,7 @@ function CompanyInfo() {
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[16px] text-ink-2">Website motham lo ee details ye kanipisthayi.</p>
+        <p className="text-[16px] text-ink-2">These details are shown everywhere on the website.</p>
         <button type="button" className="btn-primary min-h-[48px] shrink-0 text-[16px]" disabled={!c} onClick={() => setEdit(true)} data-testid="company-edit">
           <Pencil size={18} /> Edit
         </button>
@@ -604,7 +604,7 @@ function Face({ name, r }: { name: CollectionName; r: Row }) {
   const rs = (k: string) => `₹${Number(r[k] ?? 0).toLocaleString('en-IN')}`
   if (name === 'websites' || name === 'software') {
     const src = name === 'websites' ? s('shotDesktop') || shotPath(s('slug'), 'desktop') : s('shotUrl') || shotPath(`software-${s('slug')}`, 'desktop')
-    return <div className="adm-card-shot">{hasAsset(src) ? <img src={img(src, 640)} alt="" loading="lazy" decoding="async" /> : <span className="grid h-full place-items-center text-ink-3">Screenshot ledu</span>}</div>
+    return <div className="adm-card-shot">{hasAsset(src) ? <img src={img(src, 640)} alt="" loading="lazy" decoding="async" /> : <span className="grid h-full place-items-center text-ink-3">No screenshot</span>}</div>
   }
   if (name === 'clients') return <ClientLogo site={r as never} size={72} className="!rounded-[20px]" />
   if (name === 'adPackages')
@@ -653,7 +653,7 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
     const { db, fs } = await getDb()
     const all = new Map<string, Record<string, unknown> | null>([...unsaved.current.map((r) => [r._id, r] as const), ...changes])
     const left = new Map<string, boolean>([...(rows ?? []).map((r) => [r._id, r.active] as const), ...changes.map(([id, d]) => [id, !!d?.active] as const)])
-    if (name !== 'adSamples' && ![...left.values()].some(Boolean)) throw new Error('Kaneesam okati website lo undali. Mundu inkokati Show cheyyandi.')
+    if (name !== 'adSamples' && ![...left.values()].some(Boolean)) throw new Error('At least one must stay on the website. Show another one first.')
     const batch = fs.writeBatch(db)
     for (const [id, data] of all) {
       const ref = fs.doc(db, col(name), id)
@@ -692,7 +692,7 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
           {rows && (
             <>
               <Count value={rows.filter((r) => r.active).length} className="text-[30px] font-semibold tracking-[-0.04em] text-ink sm:text-[38px]" />{' '}
-              <span className="ml-1.5">website lo unnayi</span>
+              <span className="ml-1.5">on the website</span>
               {rows.some((r) => !r.active) && ` · ${rows.filter((r) => !r.active).length} hide`}
             </>
           )}
@@ -702,7 +702,7 @@ function Collection({ name, schema }: { name: CollectionName; schema: Schema }) 
         </button>
       </div>
       <Msg msg={msg} />
-      {rows?.length === 0 && <p className="card mt-5 p-10 text-center text-[17px] text-ink-2">Ikkada inka emi ledu. <b className="text-ink">Add</b> tho modatidi pettandi.</p>}
+      {rows?.length === 0 && <p className="card mt-5 p-10 text-center text-[17px] text-ink-2">Nothing here yet. Use <b className="text-ink">Add</b> to make the first one.</p>}
       <ul className="adm-cards mt-5">
         {!rows && [0, 1, 2].map((i) => <li key={i} className="card h-56 animate-pulse" />)}
         {rows?.map((r, i) => (

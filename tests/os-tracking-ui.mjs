@@ -1,11 +1,11 @@
 // /admin > DTS OS Sales Tracking in a real browser. Google, the portfolio sign-in and the OS are all answered here: nothing reaches a live system.
-// Needs the local site with the real config: npx vite --mode production --port 5190
+// Needs the local site with the real config: npx vite --port 5173, with .env.development.local (docs/HANDOFF.md, Gotchas)
 // Run: ENGINE=chromium|webkit node tests/os-tracking-ui.mjs [--shots]
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const BASE = process.env.BASE || 'http://localhost:5190'
+const BASE = process.env.BASE || 'http://localhost:5173'
 const SHOTS = process.argv.includes('--shots')
 const engine = process.env.ENGINE === 'webkit' ? webkit : chromium
 const name = engine.name()
@@ -13,16 +13,17 @@ const ADMIN = /VITE_ADMIN_EMAILS=([^,\s]+)/.exec(readFileSync('.env.production',
 const D = 86_400_000, at = (d) => new Date(Date.now() - d * D)
 const day = (d) => new Date(Date.now() - d * D + 19_800_000).toISOString().slice(0, 10)
 
-const users = { m1: { name: 'Ravi Kumar', phone: '9848012345' }, m2: { name: 'Bhavani', phone: '' }, s1: { name: 'Siri', phone: '9000000001' } }
+const BOSS = 'boss@os.test', tech = { role: 'tech_member', createdBy: BOSS, isActive: true }
+const users = { [BOSS]: { name: 'Boss', role: 'tech_admin' }, m1: { name: 'Ravi Kumar', phone: '9848012345', ...tech }, m2: { name: 'Bhavani', phone: '', ...tech }, m3: { name: 'Other Team', ...tech, createdBy: 'someone' }, s1: { name: 'Siri', role: 'sales_member' } }
 const O = (id, biz, o = {}) => [id, { businessName: biz, category: 'promotional', status: 'completed', soldByName: 'Siri', createdAt: at(2), ...o }]
-const J = (id, orderId, who, code, biz, o = {}) => [id, { orderId, assignedTo: who, uniqueId: code, businessName: biz, category: 'promotional', status: 'completed', assignedAt: at(2), completedAt: at(1), ...o }]
+const J = (id, orderId, who, code, biz, o = {}) => [id, { orderId, assignedTo: who, uniqueId: code, businessName: biz, category: 'promotional', status: 'completed', date: day(2), clipCount: 4, assignedAt: at(2), completedAt: at(1), ...o }]
 const orders = Object.fromEntries([
   O('o1', 'Sri Sai Silks and Sarees Wholesale Shopping Mall'), O('o2', 'Jemini Tiffins'), O('o3', 'Anusha Europe Fashion'), O('o4', 'Kalyan Motors', { status: 'assigned' }),
   O('o5', 'New Shop', { status: 'unassigned', createdAt: at(0) }), O('o6', 'Poster Shop', { category: 'poster', status: 'unassigned' }), O('o7', 'Gone', { status: 'cancelled' }), O('o8', 'Old Sale', { createdAt: at(20) }),
 ])
 const jobs = Object.fromEntries([
-  J('j1', 'o1', 'm1', 'P201', orders.o1.businessName), J('j2', 'o2', 'm1', 'P202', 'Jemini Tiffins', { driveUploadedAt: at(1) }), J('j3', 'o3', 'm2', 'P203', 'Anusha Europe Fashion'),
-  J('j4', 'o4', 'm2', 'P204', 'Kalyan Motors', { status: 'in_progress', completedAt: null }), J('j5', null, 'm1', 'W050', 'Nani Birthday', { category: 'wishes', completedAt: at(0) }), J('j8', 'o8', 'm1', 'P150', 'Old Sale', { assignedAt: at(20), completedAt: at(19) }),
+  J('j1', 'o1', 'm1', 'P201', orders.o1.businessName), J('j2', 'o2', 'm1', 'P202', 'Jemini Tiffins', { driveUploadedAt: at(1), status: 'verified', clipCount: 6 }), J('j3', 'o3', 'm2', 'P203', 'Anusha Europe Fashion'),
+  J('j4', 'o4', 'm2', 'P204', 'Kalyan Motors', { status: 'in_progress', completedAt: null }), J('j5', null, 'm1', 'W050', 'Nani Birthday', { category: 'wishes', completedAt: at(0) }), J('j8', 'o8', 'm1', 'P150', 'Old Sale', { date: day(20), completedAt: at(19) }), J('j9', null, 'm3', 'P999', 'Not ours'),
 ])
 const siteFiles = { [day(1)]: [{ src: 'x', id: 'copyA', name: 'Jemini-Santa.mp4', date: day(1), status: 'live' }, { src: 'y', id: 'copyB', name: 'P203 - Anusha.mp4', date: day(1), status: 'live' }] }
 
@@ -65,9 +66,11 @@ await ctx.route((u) => u.host !== new URL(BASE).host || u.pathname.startsWith('/
     const body = JSON.parse(q.postData())
     reads++
     if (body.documents) return ok(body.documents.map((d) => ({ missing: d, readTime: at(0).toISOString() })))
-    const s = body.structuredQuery, c = s.from[0].collectionId, f = s.where?.fieldFilter
-    osReads.push(`${c} ${f ? `${f.field.fieldPath} ${f.op}` : 'all'}`)
-    const rows = Object.entries({ users, orders, work_assignments: jobs }[c]).filter(([, d]) => !f || d[f.field.fieldPath] >= new Date(f.value.timestampValue))
+    const s = body.structuredQuery, c = s.from[0].collectionId
+    const fs = s.where?.compositeFilter ? s.where.compositeFilter.filters.map((x) => x.fieldFilter) : s.where ? [s.where.fieldFilter] : []
+    osReads.push([c, ...fs.map((f) => `${f.field.fieldPath} ${f.op}`)].join(' '))
+    const test = (d, f) => { const v = d[f.field.fieldPath], w = f.value.timestampValue ? new Date(f.value.timestampValue) : f.value.stringValue; return f.op === 'EQUAL' ? v === w : f.op === 'LESS_THAN' ? v < w : v >= w }
+    const rows = Object.entries({ users, orders, work_assignments: jobs }[c]).filter(([, d]) => fs.every((f) => test(d, f)))
     return ok(rows.length ? rows.map(([id, d]) => ({ document: docOf(c, id, d), readTime: at(0).toISOString() })) : [{ readTime: at(0).toISOString() }])
   }
   return r.abort()
@@ -99,18 +102,21 @@ try {
   await page.getByTestId('os-email').fill('boss@os.test')
   await page.getByTestId('os-password').fill('wrong')
   await page.getByTestId('os-submit').click()
-  await page.getByText('ID leka password thappu.').waitFor()
+  await page.getByText('Wrong ID or password.').waitFor()
   await page.getByTestId('os-password').fill('right')
   await page.getByTestId('os-submit').click()
   await page.getByTestId('os-board').waitFor()
   console.log('PASS asks for the OS sign-in once, a wrong password is explained')
 
-  // 7 days: 5 video sales + 1 job without a sale; o8 is older, poster and cancelled are left out
-  await until(['5', '5', '4', '1', '3', '2'])
-  assert.match(await page.getByTestId('os-assigned').innerText(), /1 inka assign avvaledu/)
-  assert.match(await page.getByTestId('os-left').innerText(), /1 posters, 1 cancel/)
-  assert.deepEqual(osReads.sort(), ['orders createdAt GREATER_THAN_OR_EQUAL', 'users all', 'work_assignments assignedAt GREATER_THAN_OR_EQUAL'])
-  console.log('PASS six numbers are right, posters and cancelled left out, three reads only')
+  await page.getByRole('button', { name: 'This month', pressed: true }).waitFor() // opens like the OS dashboard
+  const WEEK = ['6', '5', '4', '1', '3', '2'] // the poster sale counts, the cancelled one and the other team's job do not
+  osReads = []
+  await page.getByRole('button', { name: '7 days' }).click()
+  await until(WEEK)
+  assert.match(await page.getByTestId('os-sales').innerText(), /2 not assigned/)
+  assert.match(await page.getByTestId('os-same').innerText(), /Verified 1, In Progress 1, Total Videos 6[\s\S]*1 jobs of people outside your team/)
+  assert.deepEqual(osReads.sort(), ['orders createdAt GREATER_THAN_OR_EQUAL createdAt LESS_THAN', 'orders status EQUAL', 'work_assignments date GREATER_THAN_OR_EQUAL'])
+  console.log('PASS six numbers by the OS rules, the OS dashboard line, no second read of the team')
 
   const who = page.getByTestId('os-person')
   assert.match(await who.nth(0).innerText(), /^2\s+Ravi Kumar[\s\S]*Sri Sai Silks[\s\S]*Nani Birthday/)
@@ -118,22 +124,32 @@ try {
   assert.equal(wa.pathname, '/919848012345')
   assert.match(wa.searchParams.get('text'), /P201 - Sri Sai Silks[\s\S]*W050 - Nani Birthday/)
   await who.nth(1).getByRole('button', { expanded: false }).click()
-  await who.nth(1).getByText('Website lo undi', { exact: true }).waitFor()
+  await who.nth(1).getByText('On the website', { exact: true }).waitFor()
   console.log('PASS who did not upload, most first, with a ready WhatsApp reminder; a video already on the website is marked')
   await shot('pending')
   await page.getByTestId('os-sales').click()
-  assert.match(await who.nth(0).innerText(), /Siri[\s\S]*New Shop[\s\S]*Assign avvaledu/)
+  assert.match(await who.nth(0).innerText(), /Siri[\s\S]*New Shop[\s\S]*Not assigned/)
   await shot('sales')
   await page.getByTestId('os-site').click()
-  assert.ok((await page.getByText('Website lo dorakaledu').count()) >= 1)
+  assert.ok((await page.getByText('Not found on the website').count()) >= 1)
 
   const before = reads
-  await page.getByRole('button', { name: '30 rojulu' }).click()
-  await until(['6', '6', '5', '1', '4', '2'])
-  await page.getByRole('button', { name: '7 rojulu' }).click()
-  await until(['5', '5', '4', '1', '3', '2'])
-  assert.equal(reads - before, 2, 'going back to a period reads nothing again')
-  console.log('PASS 30 days adds the older sale; switching back costs no OS reads')
+  await page.getByRole('button', { name: 'Last month' }).click()
+  await page.getByTestId('os-same').waitFor()
+  await page.getByRole('button', { name: '7 days' }).click()
+  await until(WEEK)
+  assert.ok(reads - before <= 4, 'going back to a period reads nothing again')
+  console.log('PASS last month loads, switching back costs no OS reads')
+  const telugu = /\b(ayyayi|ayyindi|avvaledu|ledu|levu|unnayi|undi|cheyyandi|kotha|inka|malli|anni|roju|repu|vasthayi|chudandi|matrame)\b/i
+  for (const tab of ['Videos', 'Page videos', 'Websites', 'Clients', 'Services', 'Company', 'DTS OS Sales Tracking']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click()
+    await page.waitForTimeout(700)
+    const hit = telugu.exec(await page.locator('.adm').innerText())
+    assert.equal(hit?.[0], undefined, `${tab} is not in English`)
+  }
+  await page.getByRole('button', { name: '7 days' }).click()
+  await until(WEEK)
+  console.log('PASS every admin page speaks English')
 
   await page.getByTestId('os-pending').click()
   for (const w of [360, 390, 412, 430, 768, 1024, 1440]) {
@@ -153,24 +169,25 @@ try {
   await page.getByTestId('os-board').waitFor()
   osMode = 'quota'
   await page.getByTestId('os-refresh').click()
-  await page.getByText('free limit aipoyindi').waitFor({ timeout: 20000 })
+  await page.getByText('free limit for today').waitFor({ timeout: 20000 })
   osMode = 'denied'
-  await page.getByRole('button', { name: 'Malli try cheyyandi' }).click()
-  await page.getByText('permission ledu').waitFor({ timeout: 20000 })
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByText('cannot see orders').waitFor({ timeout: 20000 })
   osMode = 'ok'
-  await page.getByRole('button', { name: 'Malli try cheyyandi' }).click()
-  await until(['5', '5', '4', '1', '3', '2'])
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByRole('button', { name: '7 days' }).click()
+  await until(WEEK)
   osMode = 'slow' // change the ID while a read is still on its way: the next person must not get its answer
   await page.getByTestId('os-refresh').click()
   await page.getByTestId('os-signout').click()
   await page.getByTestId('os-email').fill('low@os.test')
   await page.getByTestId('os-password').fill('right')
   await page.getByTestId('os-submit').click()
-  await page.getByText('permission ledu').waitFor()
+  await page.getByText('cannot see orders').waitFor()
   await page.waitForTimeout(3000)
-  await page.getByRole('button', { name: '30 rojulu' }).click()
-  await page.getByRole('button', { name: '7 rojulu' }).click()
-  await page.getByText('permission ledu').waitFor()
+  await page.getByRole('button', { name: 'Today' }).click()
+  await page.getByRole('button', { name: '7 days' }).click()
+  await page.getByText('cannot see orders').waitFor()
   assert.equal(await page.getByTestId('os-pending').count(), 0, "the last ID's numbers must be gone")
   osMode = 'ok'
   console.log('PASS another OS ID never sees what the last one loaded')

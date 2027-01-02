@@ -65,14 +65,14 @@ const dayName = (iso: string) => new Date(`${iso}T12:00:00+05:30`).toLocaleDateS
 /** The script's daily trigger: 2 PM in India (Google starts it within about 15 minutes). */
 function nextSync() {
   const ist = new Date(Date.now() + 5.5 * 3_600_000)
-  return `${ist.getUTCHours() < 14 ? 'ee roju' : 'repu'} 2 PM`
+  return `${ist.getUTCHours() < 14 ? 'today' : 'tomorrow'} 2 PM`
 }
 const msToSync = () => {
   const t = (Date.now() + 5.5 * 3_600_000) % 86_400_000
   return (14 * 3_600_000 - t + 86_400_000) % 86_400_000
 }
 const reason = (why: string) =>
-  /^AI (429|5\d\d)/.test(why) ? 'Google AI ippudu busy ga undi.' : /^AI 40[13]/.test(why) ? 'AI key panicheyyatledu, developer ki cheppandi.' : why === 'No picture yet' ? 'Google inka video picture ready cheyyaledu.' : why
+  /^AI (429|5\d\d)/.test(why) ? 'Google AI is busy right now.' : /^AI 40[13]/.test(why) ? 'The AI key is not working. Please tell the developer.' : why === 'No picture yet' ? 'Google has not made the video picture yet.' : why
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const NONE: string[] = []
@@ -146,8 +146,8 @@ export function VideoSync() {
   if (err === 'setup')
     return (
       <div className="card mt-6 p-7 text-center" data-testid="sync-setup">
-        <h2 className="text-[22px] font-bold">Okkasaari setup inka avvaledu</h2>
-        <p className="mt-2 text-[16px] text-ink-2">Google script connect ayyaka videos roju automatic ga vasthayi.</p>
+        <h2 className="text-[22px] font-bold">One-time setup is not done yet</h2>
+        <p className="mt-2 text-[16px] text-ink-2">Once the Google script is connected, new videos come in by themselves every day.</p>
       </div>
     )
 
@@ -173,26 +173,26 @@ export function VideoSync() {
             <h2 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]" data-testid="sync-title">
               Next sync: {nextSync()}
             </h2>
-            <p className="mt-1.5 text-[16px] text-ink-2">Team Drive lo kotha videos roju automatic ga website lo vasthayi.</p>
+            <p className="mt-1.5 text-[16px] text-ink-2">New videos in the team Drive go on the website by themselves every day.</p>
             {(active || run) && (
               <div className="mt-5" aria-live="polite">
                 <p className="text-[18px] font-semibold tabular-nums" data-testid="sync-text">
                   {waiting && run
-                    ? `${run.done} / ${run.total} ayyayi · konchem sepu aagindi`
+                    ? `${run.done} / ${run.total} done · paused for a moment`
                     : scanning
-                      ? 'Drive lo kotha videos vethukuthundi…'
+                      ? 'Looking for new videos in Drive…'
                       : active && run
-                        ? `${run.done} / ${run.total} ayyayi · inka ${run.total - run.done} · ${pct}%`
+                        ? `${run.done} / ${run.total} done · ${run.total - run.done} left · ${pct}%`
                         : run?.added
-                          ? `${run.added} kotha videos website lo add ayyayi${run.fest ? ` · ${run.fest} New Year lo` : ''}`
-                          : 'Anni up to date. Kotha videos levu'}
+                          ? `${run.added} new ${run.added === 1 ? 'video' : 'videos'} added to the website${run.fest ? ` · ${run.fest} in New Year` : ''}`
+                          : 'Everything is up to date. No new videos'}
                 </p>
-                {waiting && <p className="mt-1 text-[14px] text-ink-3">{reason(run?.error ?? '')} 10 nimishallo adhe malli continue avuthundi, meeru emi cheyyakkarledu.</p>}
+                {waiting && <p className="mt-1 text-[14px] text-ink-3">{reason(run?.error ?? '')} It goes on by itself within 10 minutes. You don't need to do anything.</p>}
                 {active && run?.now && !scanning && <p className="mt-1 truncate text-[14px] text-ink-3">{run.now}</p>}
-                {active && !scanning && <p className="mt-1 text-[14px] text-ink-3">Page close chesina parledu, adhe poorthi chesthundi.</p>}
+                {active && !scanning && <p className="mt-1 text-[14px] text-ink-3">You can close this page. It will finish by itself.</p>}
                 {!active && !waiting && run && (
                   <p className="mt-1 text-[14px] text-ink-3">
-                    {[run.endedAt && new Date(run.endedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), run.check && `${run.check} business type cheppali`, run.skipped && `${run.skipped} skip (personal / duplicate)`, run.held && `${run.held} date kosam waiting`, run.failed && `${run.failed} malli try avuthayi`].filter(Boolean).join(' · ')}
+                    {[run.endedAt && new Date(run.endedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), run.check && `${run.check} need a business type`, run.skipped && `${run.skipped} skipped (personal / duplicate)`, run.held && `${run.held} waiting for their date`, run.failed && `${run.failed} will be tried again`].filter(Boolean).join(' · ')}
                   </p>
                 )}
               </div>
@@ -214,16 +214,16 @@ export function VideoSync() {
       {v?.days && v.days.length > 0 && (
         <div>
           <h2 className="flex items-baseline gap-3 text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]">
-            Roju videos <span className="adm-count text-[17px] text-ink-3">{v.live}</span>
+            Videos by day <span className="adm-count text-[17px] text-ink-3">{v.live}</span>
           </h2>
           {v.found !== undefined && (
             <div className="mt-3 grid grid-cols-3 gap-2 sm:max-w-[560px]" data-testid="sync-totals">
-              <Stat n={v.found} label="Drive lo vachinavi" />
-              <Stat n={v.live} label="Website lo upload" />
-              <Stat n={v.fest ?? 0} label="New Year lo" />
+              <Stat n={v.found} label="Found in Drive" />
+              <Stat n={v.live} label="On the website" />
+              <Stat n={v.fest ?? 0} label="In New Year" />
             </div>
           )}
-          <p className="text-[15px] text-ink-3">Hide chesthe 1-2 nimishallo website nunchi pothundi.</p>
+          <p className="text-[15px] text-ink-3">A hidden video leaves the website within 1-2 minutes.</p>
           <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3">
             {v.days.map((d, i) => (
               <Day key={d.date} d={d} first={i === 0} cats={v.categories} fests={v.festivals} lock={active} onView={setV} />
@@ -232,7 +232,7 @@ export function VideoSync() {
         </div>
       )}
       {v && v.check.length > 0 && (
-        <List title="Business type cheppandi" n={v.check.length} hint="AI ki veeti business type teliyaledu. Type select chesthe website lo vasthundi." posters>
+        <List title="Choose a business type" n={v.check.length} hint="The AI could not tell the business type. Choose one and the video goes on the website." posters>
           {v.check.map((x, i) => (
             <Row key={x.src} x={x} i={i} cats={v.categories} lock={!!saving || active} onCat={(category) => change(x.src, { what: 'show', src: x.src, category })}>
               {saving === x.src && <Loader2 className="absolute right-4 top-4 animate-spin" />}
@@ -241,7 +241,7 @@ export function VideoSync() {
         </List>
       )}
       {v && v.held.length > 0 && (
-        <List title="Date kosam waiting" n={v.held.length} hint="Client post date inka raaledu. Aa roju automatic ga vasthayi.">
+        <List title="Waiting for their date" n={v.held.length} hint="The client's post date has not come yet. They go live by themselves on that day.">
           {v.held.map((x) => (
             <li key={x.src} className="card flex justify-between gap-3 p-4 text-[15px]">
               <span className="truncate font-semibold">{x.name}</span>
@@ -251,7 +251,7 @@ export function VideoSync() {
         </List>
       )}
       {v && v.failed.length > 0 && (
-        <List title="Add avvaledu" n={v.failed.length} hint="Oka gantalo adhe malli try avuthundi.">
+        <List title="Not added" n={v.failed.length} hint="These are tried again by themselves in an hour.">
           {v.failed.map((x) => (
             <li key={x.src} className="card p-4 text-[15px]">
               <p className="truncate font-semibold">{x.name}</p>
@@ -297,7 +297,7 @@ function Day({ d, first, cats, fests, lock, onView }: { d: DayInfo; first: boole
   const change = async (src: string, body: Record<string, unknown>) => {
     setSaving(src)
     try {
-      onView(await call<View>({ action: 'set', ...body })) // the day's counts (New Year lo ...) follow at once
+      onView(await call<View>({ action: 'set', ...body })) // the day's counts (In New Year ...) follow at once
       await load()
     } catch (e) {
       setErr((e as Error).message)
@@ -312,9 +312,9 @@ function Day({ d, first, cats, fests, lock, onView }: { d: DayInfo; first: boole
         <span className="min-w-0 flex-1">
           <span className="block text-[17px] font-semibold tracking-[-0.02em] sm:text-[19px]">{dayName(d.date)}</span>
           <span className="block text-[14px] text-ink-3" data-testid="sync-day-counts">
-            {d.found !== undefined ? `Drive lo ${d.found} · website lo ${d.live}${d.fest ? ` · New Year lo ${d.fest}` : ''}` : `${d.live} ${d.live === 1 ? 'video' : 'videos'}`}
+            {d.found !== undefined ? `${d.found} in Drive · ${d.live} on the website${d.fest ? ` · ${d.fest} in New Year` : ''}` : `${d.live} ${d.live === 1 ? 'video' : 'videos'}`}
           </span>
-          {d.skipped > 0 && <span className="block text-[13px] text-ink-3">+ {d.skipped} website lo levu (personal / duplicate)</span>}
+          {d.skipped > 0 && <span className="block text-[13px] text-ink-3">+ {d.skipped} not on the website (personal / duplicate)</span>}
         </span>
         <ChevronDown size={22} className={`shrink-0 text-ink-3 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -327,7 +327,7 @@ function Day({ d, first, cats, fests, lock, onView }: { d: DayInfo; first: boole
               <EyeButton hidden={x.hidden} busy={saving === x.src} lock={!!saving || lock} showLabel="Unhide" onFlip={(hide) => change(x.src, { what: hide ? 'hide' : 'unhide', id: x.id })} data-testid="sync-hide" />
               {fests && x.festival !== undefined && (
                 <select className="mt-2 h-11 w-full rounded-full bg-surface-2 px-4 text-[16px] ring-1 ring-[rgb(var(--line)/0.1)]" value={x.festival} disabled={!!saving || lock} onChange={(e) => change(x.src, { what: 'festival', src: x.src, festival: e.target.value })} aria-label="Festival" data-testid="sync-festival">
-                  <option value="">Festival kaadu</option>
+                  <option value="">Not a festival</option>
                   {fests.map((f) => (
                     <option key={f}>{f}</option>
                   ))}
@@ -371,7 +371,7 @@ function Clock() {
       <span className="adm-count block text-[27px] font-semibold tracking-[-0.05em]">
         {two(Math.floor(s / 3600))}:{two(Math.floor(s / 60) % 60)}:{two(s % 60)}
       </span>
-      <span className="text-[13px] text-ink-3">inka undi</span>
+      <span className="text-[13px] text-ink-3">left</span>
     </span>
   )
 }

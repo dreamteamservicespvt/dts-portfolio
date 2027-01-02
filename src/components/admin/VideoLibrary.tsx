@@ -9,7 +9,7 @@ import { Count, Fan, Fold, Toast, VideoCard } from './parts'
 type Lib = Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'desc'>
 type State = 'all' | 'on' | 'off'
 const PAGE = 40
-const dayName = (iso: string) => (iso ? new Date(`${iso}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : 'Date ledu')
+const dayName = (iso: string) => (iso ? new Date(`${iso}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : 'No date')
 const n = (x: number) => x.toLocaleString('en-IN')
 
 async function get<T>(url: string): Promise<T> {
@@ -38,7 +38,7 @@ export function VideoLibrary({ off, skipDays, lock }: { off: Lib[]; skipDays: st
       const f = fresh.status === 'fulfilled' && Array.isArray(fresh.value.videos) && Array.isArray(fresh.value.hidden) ? fresh.value : null
       if (old.status === 'fulfilled') setBase([...(f?.videos ?? []), ...old.value])
       if (f) setHidden(new Set(f.hidden))
-      if (old.status === 'rejected' || !f) setErr('Videos details konni raaledu. Page refresh cheyyandi.')
+      if (old.status === 'rejected' || !f) setErr('Some video details did not load. Please refresh the page.')
     })
     return () => {
       live = false
@@ -118,16 +118,16 @@ export function VideoLibrary({ off, skipDays, lock }: { off: Lib[]; skipDays: st
   return (
     <div data-testid="library">
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-        <h2 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]">Anni videos</h2>
+        <h2 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]">All videos</h2>
         {base && hidden && (
           <dl className="flex gap-8">
             <div>
               <dd><Count value={all.length - offCount} data-testid="library-on" className="text-[30px] font-semibold tracking-[-0.04em] sm:text-[38px]" /></dd>
-              <dt className="text-[14px] text-ink-3">Website lo unnavi</dt>
+              <dt className="text-[14px] text-ink-3">On the website</dt>
             </div>
             <div>
               <dd><Count value={offCount} data-testid="library-off" className="text-[30px] font-semibold tracking-[-0.04em] text-accent-ink sm:text-[38px]" /></dd>
-              <dt className="text-[14px] text-ink-3">Hide chesinavi</dt>
+              <dt className="text-[14px] text-ink-3">Hidden</dt>
             </div>
           </dl>
         )}
@@ -135,18 +135,18 @@ export function VideoLibrary({ off, skipDays, lock }: { off: Lib[]; skipDays: st
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <label className="relative block">
           <Search size={18} className="absolute left-5 top-[17px] text-ink-3" aria-hidden />
-          <input className={`${input} w-full !pl-12`} type="search" placeholder="Vethakandi: gold shop, school…" value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} aria-label="Search videos" />
+          <input className={`${input} w-full !pl-12`} type="search" placeholder="Search: gold shop, school…" value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} aria-label="Search videos" />
         </label>
         <select className={input} value={cat} onChange={(e) => (setCat(e.target.value), setMore(PAGE))} aria-label="Business type filter">
-          <option value="">Anni business types</option>
+          <option value="">All business types</option>
           {VIDEO_CATS.categories.map((c) => (
             <option key={c.slug}>{c.category}</option>
           ))}
         </select>
         <select className={input} value={state} onChange={(e) => (setState(e.target.value as State), setMore(PAGE))} aria-label="Shown or hidden">
-          <option value="all">Anni</option>
-          <option value="on">Website lo unnavi</option>
-          <option value="off">Hide chesinavi</option>
+          <option value="all">All</option>
+          <option value="on">On the website</option>
+          <option value="off">Hidden</option>
         </select>
       </div>
       <Toast text={err} bad />
@@ -179,7 +179,7 @@ export function VideoLibrary({ off, skipDays, lock }: { off: Lib[]; skipDays: st
 function More({ onClick, left, what = 'videos' }: { onClick: () => void; left: number; what?: string }) {
   return (
     <button type="button" className="btn-ghost mx-auto mt-4 flex min-h-[48px]" onClick={onClick}>
-      Inka chupinchu ({n(left)} {what})
+      Show more ({n(left)} {what})
     </button>
   )
 }
@@ -195,7 +195,7 @@ function OldDay({ day, vs, off, children }: { day: string; vs: Lib[]; off: numbe
           <span className="block text-[14px] text-ink-3">
             {vs.length} {vs.length === 1 ? 'video' : 'videos'}
           </span>
-          {off > 0 && <span className="block text-[13px] text-[#ffb4ae]">{off} hide lo unnayi</span>}
+          {off > 0 && <span className="block text-[13px] text-[#ffb4ae]">{off} hidden</span>}
         </span>
         <ChevronDown size={22} className={`shrink-0 text-ink-3 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
       </button>

@@ -29,7 +29,7 @@ export function PageVideos() {
     setErr('')
     try {
       const tight = GROUPS.find((g) => hide && g.list.some((v) => v.id === id) && g.list.filter((v) => !hidden!.includes(v.id)).length <= g.min)
-      if (tight) throw new Error(`${tight.title} lo kaneesam ${tight.min} ${tight.min === 1 ? 'video' : 'videos'} undali. Mundu inkokati Show cheyyandi.`)
+      if (tight) throw new Error(`${tight.title} needs at least ${tight.min} ${tight.min === 1 ? 'video' : 'videos'}. Show another one first.`)
       await setPageVideo(id, hide)
       setHidden((h) => (hide ? [...h!, id] : h!.filter((x) => x !== id)))
     } catch (e) {
