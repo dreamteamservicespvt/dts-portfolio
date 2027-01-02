@@ -20,6 +20,12 @@ async function connect() {
     a.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
     fs.connectFirestoreEmulator(db, '127.0.0.1', 8080)
   }
+  // Another ID, or a sign-out in another tab: what the last one could see is gone.
+  let uid: string | null | undefined
+  a.onAuthStateChanged(auth, (u) => {
+    if (uid !== undefined && uid !== (u?.uid ?? null)) store = empty()
+    uid = u?.uid ?? null
+  })
   return { a, auth, fs, db }
 }
 let conn: ReturnType<typeof connect> | null = null
@@ -40,10 +46,10 @@ export async function osSignIn(email: string, password: string) {
   await a.signInWithEmailAndPassword(auth, email.trim(), password)
 }
 export async function osSignOut() {
-  kept.clear()
-  people = null
+  store = empty()
   const { a, auth } = await os()
   await a.signOut(auth)
+  store = empty() // also what was asked while signing out
 }
 
 export interface Loaded {
@@ -51,21 +57,27 @@ export interface Loaded {
   people: Record<string, Person>
   at: number
 }
-const kept = new Map<number, Loaded>() // the OS has a daily read limit: switching periods must not read everything again
-let people: Record<string, Person> | null = null
+// Everything remembered belongs to ONE OS sign-in. A new sign-in gets a new store, and a read still on its way writes only into the old one.
+function empty() {
+  return {
+    kept: new Map<number, Loaded>(), // the OS has a daily read limit: switching periods must not read everything again
+    coming: new Map<number, Promise<Loaded>>(), // asked twice at the same moment = read once
+    people: null as Record<string, Person> | null,
+  }
+}
+let store = empty()
 const FRESH = 5 * 60_000
 
-const coming = new Map<number, Promise<Loaded>>() // asked twice at the same moment = read once
-
 export async function loadTrack(days: number, again = false): Promise<Loaded> {
-  const had = kept.get(days)
+  const mine = store
+  const had = mine.kept.get(days)
   if (had && !again && Date.now() - had.at < FRESH) return had
-  const p = coming.get(days) ?? read(days).finally(() => coming.delete(days))
-  coming.set(days, p)
+  const p = mine.coming.get(days) ?? read(days, mine).finally(() => mine.coming.delete(days))
+  mine.coming.set(days, p)
   return p
 }
 
-async function read(days: number): Promise<Loaded> {
+async function read(days: number, mine: typeof store): Promise<Loaded> {
   const { fs, db } = await os()
   const since = periodStart(days)
   const from = fs.Timestamp.fromMillis(since)
@@ -73,9 +85,9 @@ async function read(days: number): Promise<Loaded> {
   const [orders, jobs, team] = await Promise.all([
     list('orders', 'createdAt'),
     list('work_assignments', 'assignedAt'),
-    people ?? fs.getDocs(fs.collection(db, 'users')).then((s) => Object.fromEntries(s.docs.map((d) => [d.id, { name: String(d.get('name') ?? ''), phone: String(d.get('phone') ?? '') }]))),
+    mine.people ?? fs.getDocs(fs.collection(db, 'users')).then((s) => Object.fromEntries(s.docs.map((d) => [d.id, { name: String(d.get('name') ?? ''), phone: String(d.get('phone') ?? '') }]))),
   ])
-  people = team
+  mine.people = team
   // A sale can be tied to a job that was given before the sale was written down: fetch those few by id.
   const have = new Set(jobs.map((j) => j.id))
   const tied = new Set(jobs.map((j) => j.orderId))
@@ -83,6 +95,6 @@ async function read(days: number): Promise<Loaded> {
   const older = await Promise.all(missing.map((o) => fs.getDoc(fs.doc(db, 'work_assignments', o.workAssignmentId as string))))
   older.forEach((d) => d.exists() && jobs.push({ ...d.data(), id: d.id }))
   const out = { track: buildTrack(orders, jobs, team, since), people: team, at: Date.now() }
-  kept.set(days, out)
+  mine.kept.set(days, out)
   return out
 }

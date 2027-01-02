@@ -59,6 +59,9 @@ await ctx.route((u) => u.host !== new URL(BASE).host || u.pathname.startsWith('/
     if (!/:runQuery|:batchGet/.test(url)) { writes++; return ok({}, 403) }
     if (osMode === 'denied') return ok({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'no' } }, 403)
     if (osMode === 'quota') return ok({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'quota' } }, 429)
+    const as = JSON.parse(Buffer.from(q.headers().authorization.split('.')[1], 'base64url')).email
+    if (as === 'low@os.test') return ok({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'no' } }, 403)
+    if (osMode === 'slow') await new Promise((x) => setTimeout(x, 2500))
     const body = JSON.parse(q.postData())
     reads++
     if (body.documents) return ok(body.documents.map((d) => ({ missing: d, readTime: at(0).toISOString() })))
@@ -157,6 +160,20 @@ try {
   osMode = 'ok'
   await page.getByRole('button', { name: 'Malli try cheyyandi' }).click()
   await until(['5', '5', '4', '1', '3', '2'])
+  osMode = 'slow' // change the ID while a read is still on its way: the next person must not get its answer
+  await page.getByTestId('os-refresh').click()
+  await page.getByTestId('os-signout').click()
+  await page.getByTestId('os-email').fill('low@os.test')
+  await page.getByTestId('os-password').fill('right')
+  await page.getByTestId('os-submit').click()
+  await page.getByText('permission ledu').waitFor()
+  await page.waitForTimeout(3000)
+  await page.getByRole('button', { name: '30 rojulu' }).click()
+  await page.getByRole('button', { name: '7 rojulu' }).click()
+  await page.getByText('permission ledu').waitFor()
+  assert.equal(await page.getByTestId('os-pending').count(), 0, "the last ID's numbers must be gone")
+  osMode = 'ok'
+  console.log('PASS another OS ID never sees what the last one loaded')
   await page.getByTestId('os-signout').click()
   await page.getByTestId('os-signin').waitFor()
   await page.getByTestId('os-email').fill('boss@os.test')
