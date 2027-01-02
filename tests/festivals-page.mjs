@@ -24,15 +24,15 @@ for (const [w, h] of sizes) {
       // the filters sit in one dropdown (founder 2 Jan), open while choosing
       assert.equal(await page.isVisible('[data-testid="fest-price-499"]'), false, 'closed at first')
       await page.click('[data-testid="fest-menu"]')
-      // ₹499 = 16-25 s only
+      // ₹499 = 16-35 s by length (2 clips + poster + end animation)
       await page.click('[data-testid="fest-price-499"]')
       await page.waitForFunction(() => new URL(location.href).searchParams.get('price') === '499')
       const d = await page.$$eval('[data-testid="video-duration"]', (els) => els.map((e) => e.textContent))
-      assert.ok(d.length > 0 && d.every((t) => /^0:(1[6-9]|2[0-5])$/.test(t)), `499 lengths: ${d}`)
+      assert.ok(d.length > 0 && d.every((t) => /^0:(1[6-9]|2\d|3[0-5])$/.test(t)), `499 lengths: ${d}`)
       await page.click('[data-testid="fest-price-999"]')
       await page.waitForFunction(() => new URL(location.href).searchParams.get('price') === '999')
       const d2 = await page.$$eval('[data-testid="video-duration"]', (els) => els.map((e) => e.textContent))
-      assert.ok(d2.length > 0 && d2.every((t) => /^0:(3[2-9]|40)$/.test(t)), `999 lengths: ${d2}`)
+      assert.ok(d2.length > 0 && d2.every((t) => /^0:(3[6-9]|4\d|5[0-8])$/.test(t)), `999 lengths: ${d2}`)
       // a business type inside New Year
       const type = page.locator('[data-testid^="fest-type-"]:not([data-testid="fest-type-all"])').first()
       await type.click()

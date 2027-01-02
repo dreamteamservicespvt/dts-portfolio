@@ -43,6 +43,8 @@ export interface AdVideo {
   desc?: string
   /** 'New Year' etc.: shown under Festivals instead of its business type (videos added by the sync) */
   festival?: string
+  /** package from the team's file name or the admin (0 = no tag); null or missing = by length */
+  price?: number | null
 }
 export interface VideoCat {
   category: string
@@ -59,17 +61,23 @@ export const catByName = (name: string) => VIDEO_CATS.categories.find((c) => c.c
 export const FESTIVALS = [{ name: 'New Year', slug: 'new-year', te: 'న్యూ ఇయర్' }]
 export const FESTIVALS_SLUG = 'festivals'
 export const festBySlug = (slug?: string) => FESTIVALS.find((f) => f.slug === slug)
-/** Founder 2 Jan 2027: a 16-25 s festival ad is the ₹499 one (16-20 at first, 16-25 the same day), a 32-40 s one the ₹999 one (whole seconds). */
+/**
+ * Packages (founder 2 Jan 2027): 2, 4 or 6 clips of 8 s + the client's poster. Festival wishes also end with a 10 s animation
+ * (ad-factory guides/NEW-YEAR.md: poster 5-8 s + end credits 10 s), so by length: 2 clips = 16-35 s, 4 = 36-58 s, 6 = 59-75 s.
+ * A price in the file name or set in /admin wins over the length (`price` from the Google script).
+ */
 export const PRICES = [
-  { price: 499, from: 16, to: 25 },
-  { price: 999, from: 32, to: 40 },
+  { price: 499, clips: 2, from: 16, to: 35 },
+  { price: 999, clips: 4, from: 36, to: 58 },
+  { price: 1499, clips: 6, from: 59, to: 75 },
 ]
-export const priceOf = (v: Pick<AdVideo, 'duration'>) => {
+export const priceOf = (v: Pick<AdVideo, 'duration' | 'price'>) => {
+  if (typeof v.price === 'number') return v.price || null
   const s = Math.round(v.duration ?? 0)
   return PRICES.find((p) => s >= p.from && s <= p.to)?.price ?? null
 }
 
-type Synced = { videos: (Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'sizeMB' | 'desc' | 'festival'>)[]; hidden: string[] }
+type Synced = { videos: (Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'sizeMB' | 'desc' | 'festival' | 'price'>)[]; hidden: string[] }
 
 // Until the Google script that sends `festival` is live: the New Year videos found by their Drive file names on 2 Jan 2027, else the AI's line.
 const SEED = new Set<string>(festivalSeed)

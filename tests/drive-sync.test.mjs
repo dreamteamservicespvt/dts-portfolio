@@ -317,3 +317,17 @@ test('New Year videos: by file name, by the AI, or by the admin; counted per day
   assert.equal(w.props.FEST_PASS, 'done')
   assert.equal(w.post({ action: 'public' }).videos.find((x) => x.id === 'copy-Sony Mobiles').festival, 'New Year')
 })
+
+test('package price: from the file name, set or cleared by the admin, else left to the website', () => {
+  const w = world()
+  w.video('Sri Sai_NewYear_499'); w.video('KKEnterprises_NewYear_v2'); w.video('call 9949991499 now')
+  w.sync()
+  const price = () => Object.fromEntries(w.post({ action: 'public' }).videos.map((x) => [x.id, x.price]))
+  assert.deepEqual(price(), { 'copy-Sri Sai_NewYear_499': 499, 'copy-KKEnterprises_NewYear_v2': null, 'copy-call 9949991499 now': null })
+  w.post({ action: 'set', what: 'price', src: 'KKEnterprises_NewYear_v2', price: '999' })
+  w.post({ action: 'set', what: 'price', src: 'Sri Sai_NewYear_499', price: '0' })
+  assert.deepEqual(price(), { 'copy-Sri Sai_NewYear_499': 0, 'copy-KKEnterprises_NewYear_v2': 999, 'copy-call 9949991499 now': null })
+  w.post({ action: 'set', what: 'price', src: 'Sri Sai_NewYear_499', price: '' })
+  assert.equal(price()['copy-Sri Sai_NewYear_499'], 499, 'back to the file name')
+  assert.throws(() => w.g.setItem({ what: 'price', src: 'Sri Sai_NewYear_499', price: '750' }), /Unknown price/)
+})

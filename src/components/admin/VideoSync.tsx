@@ -15,6 +15,8 @@ interface Item {
   why: string
   category: string
   festival?: string // '' = not a festival video; missing while the Google script is an older version
+  price?: number | null // package: from the file name or the admin (0 = no tag); null = by length
+  priceSet?: boolean // the admin chose it
   text: string
   date: string
   hidden: boolean
@@ -331,6 +333,15 @@ function Day({ d, first, cats, fests, lock, onView }: { d: DayInfo; first: boole
                   {fests.map((f) => (
                     <option key={f}>{f}</option>
                   ))}
+                </select>
+              )}
+              {x.festival && x.price !== undefined && (
+                <select className="mt-2 h-11 w-full rounded-full bg-surface-2 px-4 text-[16px] ring-1 ring-[rgb(var(--line)/0.1)]" value={x.priceSet ? String(x.price) : ''} disabled={!!saving || lock} onChange={(e) => change(x.src, { what: 'price', src: x.src, price: e.target.value })} aria-label="Price" data-testid="sync-price">
+                  <option value="">Price: automatic{x.price ? ` (file name ₹${x.price})` : ' (length)'}</option>
+                  <option value="499">₹499 · 2 clips</option>
+                  <option value="999">₹999 · 4 clips</option>
+                  <option value="1499">₹1499 · 6 clips</option>
+                  <option value="0">Price tag vaddu</option>
                 </select>
               )}
             </Row>

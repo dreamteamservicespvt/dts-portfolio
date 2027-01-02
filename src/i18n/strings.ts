@@ -352,6 +352,7 @@ const en = {
   'videos.price': 'Price',
   'videos.business': 'Business',
   'videos.show': 'Show videos',
+  'videos.clips': 'clips',
   'gr.watch': 'Watch ad',
   'gr.videoAd': 'Video ad',
 }
@@ -693,6 +694,7 @@ const te: Record<StringKey, string> = {
   'videos.price': 'ధర',
   'videos.business': 'బిజినెస్',
   'videos.show': 'వీడియోలు చూడండి',
+  'videos.clips': 'క్లిప్స్',
   'gr.watch': 'యాడ్ చూడండి',
   'gr.videoAd': 'వీడియో యాడ్',
 }

@@ -22,6 +22,7 @@ var CFG = {
 };
 // The website's Festivals category (src/lib/videos.ts FESTIVALS: same names). A festival video keeps its business type too.
 var FESTIVALS = ['New Year'];
+var PRICES = [499, 999, 1499]; // packages: 2, 4, 6 clips of 8 s (src/lib/videos.ts PRICES)
 var FEST_FROM = '2026-12-20'; // videos added before the festival question existed are asked once more from this day on
 var CATS = ['Food & Restaurant', 'Education', 'Real Estate & Construction', 'Home, Interiors & Hardware', 'Clothing & Textiles', 'Automobile', 'Hospital & Health', 'Solar, Water & Industrial', 'Events & Catering', 'Retail, Gifts & Crackers', 'Agriculture, Dairy & Aqua', 'Electronics & Mobiles', 'Software & Business Services', 'Travel', 'Jewellery', 'Beauty & Salon', 'Insurance & Finance', 'Temple & Devotional', 'Gym & Fitness', 'Home Services & Cleaning', 'DTS Own Promos', 'Hostel', 'Marriage & Matrimony'];
 
@@ -323,6 +324,13 @@ function setItem(b) {
     if (b.what === 'hide') file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
     else file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   }
+  else if (b.what === 'price') { // '' = back to automatic, '0' = no price tag
+    var y = s.items[b.src], pr = String(b.price || '');
+    if (!y) throw new Error('Video not found');
+    if (pr === '') delete y.price;
+    else if (pr === '0' || PRICES.indexOf(Number(pr)) >= 0) y.price = Number(pr);
+    else throw new Error('Unknown price');
+  }
   else if (b.what === 'festival') { // '' = not a festival video
     var x = s.items[b.src], fest = String(b.festival || '');
     if (!x) throw new Error('Video not found');
@@ -363,7 +371,7 @@ function publicList(s) {
     var it = s.items[id];
     if (it.copy) synced[it.copy] = 1;
     if (it.status !== 'live' || s.hidden[it.copy]) return;
-    out.push({ id: it.copy, category: it.category, festival: festivalOf(it), date: istDay(it.file.created), at: it.file.created, duration: it.file.dur, sizeMB: Math.round(it.file.size / 1e5) / 10, desc: it.text });
+    out.push({ id: it.copy, category: it.category, festival: festivalOf(it), price: priceFor(it), date: istDay(it.file.created), at: it.file.created, duration: it.file.dur, sizeMB: Math.round(it.file.size / 1e5) / 10, desc: it.text });
   });
   out.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
   return { videos: out, hidden: Object.keys(s.hidden).filter(function (id) { return !synced[id]; }) }; // only ids from the older list, which the site must leave out itself
@@ -378,7 +386,7 @@ function searchList() {
 function adminItems(s) {
   return Object.keys(s.items).map(function (id) {
     var it = s.items[id];
-    return { src: id, id: it.copy || '', name: it.file.name, status: it.status, why: it.why, category: it.category, festival: festivalOf(it), text: it.text, date: istDay(it.file.created), at: it.file.created, hidden: !!(it.copy && s.hidden[it.copy]) };
+    return { src: id, id: it.copy || '', name: it.file.name, status: it.status, why: it.why, category: it.category, festival: festivalOf(it), price: priceFor(it), priceSet: it.price !== undefined, text: it.text, date: istDay(it.file.created), at: it.file.created, hidden: !!(it.copy && s.hidden[it.copy]) };
   }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
 }
 
@@ -494,6 +502,13 @@ function festivalOf(it) {
   var i = it.info || {};
   if (FESTIVALS.indexOf(i.festival) >= 0) return i.festival;
   return /new ?year/i.test(String(i.summary || '') + ' ' + (i.keywords || []).join(' ')) ? 'New Year' : '';
+}
+
+/** The package: the admin's choice (0 = no tag), else a price in the team's file name ("..._NewYear_499.mp4"), else null = the website goes by length. */
+function priceFor(it) {
+  if (it.price !== undefined) return it.price;
+  var m = /(^|[^\d])(499|999|1499)([^\d]|$)/.exec(String(it.file && it.file.name));
+  return m ? Number(m[2]) : null;
 }
 
 /** Once, for videos on the site from before the festival question: ask the AI again, 10 at a time. Returns how many are left; null = AI busy. */

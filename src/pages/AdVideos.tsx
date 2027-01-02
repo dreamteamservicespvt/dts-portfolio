@@ -76,6 +76,8 @@ export default function AdVideos() {
   const price = Number(params.get('price')) || null
   const typeCat = inFest ? catBySlug(params.get('type') ?? '') : undefined
   const viewSlug = inFest ? cat : active?.slug
+  const [festOpen, setFestOpen] = useState<'drop' | 'sheet' | null>(null)
+  const festBtn = useRef<HTMLButtonElement>(null)
   useVideosApp(viewSlug)
   const [all, setAll] = useState<AdVideo[] | null>(null)
   const [err, setErr] = useState(false)
@@ -302,17 +304,41 @@ export default function AdVideos() {
           </div>
           <div ref={chipRow} className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.title')}>
             <Chip on={!active && !inFest} onClick={() => pick(null)} label={t('videos.all')} n={total} testId="video-chip-all" />
-            {showFestChip && <Chip on={inFest} onClick={() => pick(FESTIVALS_SLUG)} label={t('videos.festivals')} n={festTotal} testId="video-chip-festivals" />}
+            {showFestChip && (
+              // one chip (founder 2 Jan): the name opens the festival videos, the ▾ on its right opens their filters
+              <span className={`chip shrink-0 !gap-0 !p-0 min-h-[40px] overflow-hidden ${inFest ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 shadow-card hairline'}`}>
+                <button type="button" aria-pressed={inFest} onClick={() => pick(FESTIVALS_SLUG)} className="flex h-full min-h-[40px] items-center gap-1.5 pl-4 pr-2" data-testid="video-chip-festivals">
+                  {inFest ? festLabel : t('videos.festivals')} <span className={`tabular-nums ${inFest ? 'opacity-70' : 'text-ink-3'}`}>{(inFest ? viewCount : festTotal).toLocaleString('en-IN')}</span>
+                </button>
+                <button
+                  ref={festBtn}
+                  type="button"
+                  aria-label={`${t('videos.filter')}: ${t('videos.festivals')}`}
+                  aria-expanded={!!festOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    if (festOpen) return setFestOpen(null)
+                    if (!inFest) pick(FESTIVALS_SLUG)
+                    setFestOpen(window.matchMedia('(min-width: 1024px)').matches ? 'drop' : 'sheet')
+                  }}
+                  className={`grid h-full min-h-[40px] w-10 place-items-center border-l ${inFest ? 'border-white/20' : 'border-[rgb(var(--line)/0.12)]'}`}
+                  data-testid="fest-menu"
+                >
+                  <ChevronDown size={17} aria-hidden className={`transition-transform duration-300 ${festOpen === 'drop' ? 'rotate-180' : ''}`} />
+                </button>
+              </span>
+            )}
             {chips.map((c) => (
               <Chip key={c.slug} on={active?.slug === c.slug} onClick={() => pick(c.slug)} label={catName(c.category)} n={countOf(c)} testId={`video-chip-${c.slug}`} />
             ))}
           </div>
         </div>
-        {inFest && (
+        {showFestChip && (
           <FestMenu
+            open={festOpen}
+            onClose={() => setFestOpen(null)}
+            trigger={festBtn}
             title={fest ? festName(fest.name) : t('videos.festivals')}
-            summary={[price && `₹${price}`, typeCat && catName(typeCat.category)].filter(Boolean).join(' · ')}
-            n={viewCount}
             showLabel={`${t('videos.show')} · ${viewCount.toLocaleString('en-IN')}`}
             groups={[
               {
@@ -323,7 +349,7 @@ export default function AdVideos() {
                 label: t('videos.price'),
                 items: [
                   { key: 'fest-price-all', label: t('videos.allPrices'), n: festAll.filter((v) => !typeCat || v.category === typeCat.category).length, on: !price, pick: () => setFilter('price', null) },
-                  ...priceChips.map((p) => ({ key: `fest-price-${p.price}`, label: `₹${p.price}`, note: `${p.from}-${p.to} sec`, n: p.n, on: price === p.price, pick: () => setFilter('price', price === p.price ? null : String(p.price)) })),
+                  ...priceChips.filter((p) => p.n > 0 || price === p.price).map((p) => ({ key: `fest-price-${p.price}`, label: `₹${p.price}`, note: `${p.clips} ${t('videos.clips')}`, n: p.n, on: price === p.price, pick: () => setFilter('price', price === p.price ? null : String(p.price)) })),
                 ],
               },
               ...(typeChips.length > 1
@@ -419,19 +445,17 @@ interface FestItem {
   on: boolean
   pick: () => void
 }
-const wide = () => window.matchMedia('(min-width: 1024px)').matches
 
 /**
  * Festival filters (founder 2 Jan): one "New Year ▾" button. Laptops: a dropdown of chips. Phones: a side sheet like the
  * Filter one, with a row per choice. Both stay open while choosing; a tap outside, Esc or the close button ends it.
  */
-function FestMenu({ title, summary, n, showLabel, groups }: { title: string; summary: string; n: number; showLabel: string; groups: { label: string; items: FestItem[] }[] }) {
+function FestMenu({ open, onClose, trigger, title, showLabel, groups }: { open: 'drop' | 'sheet' | null; onClose: () => void; trigger: React.RefObject<HTMLButtonElement | null>; title: string; showLabel: string; groups: { label: string; items: FestItem[] }[] }) {
   const { t } = useLang()
   const reduce = useReducedMotion()
-  const [open, setOpen] = useState<'drop' | 'sheet' | null>(null)
-  const btn = useRef<HTMLButtonElement>(null)
+  const btn = trigger
   const drop = useRef<HTMLDivElement>(null)
-  const close = useCallback(() => setOpen(null), [])
+  const close = onClose
   useEffect(() => {
     if (!open) return
     const out = (e: PointerEvent) => open === 'drop' && !drop.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node) && close()
@@ -451,21 +475,14 @@ function FestMenu({ title, summary, n, showLabel, groups }: { title: string; sum
   }, [open, close])
   const ease = [0.32, 0.72, 0, 1] as const
   return (
-    <div className="container-x relative pb-2.5">
-      <button ref={btn} type="button" aria-expanded={!!open} aria-haspopup="dialog" onClick={() => setOpen(open ? null : wide() ? 'drop' : 'sheet')} className={`chip min-h-[44px] max-w-full gap-2 ${open ? 'bg-ink text-canvas' : 'bg-surface text-ink shadow-card hairline'}`} data-testid="fest-menu">
-        <SlidersHorizontal size={16} aria-hidden className="shrink-0" />
-        <span className="shrink-0 font-semibold">{title}</span>
-        {summary && <span className={`min-w-0 truncate ${open ? 'opacity-70' : 'text-ink-2'}`}>· {summary}</span>}
-        <span className={`tabular-nums ${open ? 'opacity-70' : 'text-ink-3'}`}>{n.toLocaleString('en-IN')}</span>
-        <ChevronDown size={16} aria-hidden className={`shrink-0 transition-transform duration-300 ${open === 'drop' ? 'rotate-180' : ''}`} />
-      </button>
+    <div className="container-x relative">
       <AnimatePresence>
         {open === 'drop' && (
           <motion.div
             ref={drop}
             role="dialog"
             aria-label={title}
-            className="absolute left-5 top-full z-40 mt-1 grid w-[760px] max-w-[calc(100%-40px)] gap-4 rounded-[24px] bg-surface p-5 shadow-lift ring-1 ring-[rgb(var(--line)/0.1)]"
+            className="absolute left-5 top-0 z-40 grid w-[760px] max-w-[calc(100%-40px)] gap-4 rounded-[24px] bg-surface p-5 shadow-lift ring-1 ring-[rgb(var(--line)/0.1)]"
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
