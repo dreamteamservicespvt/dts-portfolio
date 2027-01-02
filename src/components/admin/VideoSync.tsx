@@ -14,6 +14,7 @@ interface Item {
   status: string
   why: string
   category: string
+  festival?: string // '' = not a festival video; missing while the Google script is an older version
   text: string
   date: string
   hidden: boolean
@@ -28,6 +29,7 @@ interface Run {
   skipped: number
   held: number
   failed: number
+  fest?: number
   now: string
   error: string
   pausedUntil?: number
@@ -35,13 +37,18 @@ interface Run {
 }
 interface DayInfo {
   date: string
+  found?: number // every video the team put in Drive that day
   live: number
   skipped: number
+  fest?: number // of the live ones, festival (New Year) videos
 }
 interface View {
   run: Run | null
   busy?: boolean
   live: number
+  found?: number
+  fest?: number
+  festivals?: string[]
   check: Item[]
   held: Item[]
   failed: Item[]
@@ -177,7 +184,7 @@ export function VideoSync() {
                       : active && run
                         ? `${run.done} / ${run.total} ayyayi · inka ${run.total - run.done} · ${pct}%`
                         : run?.added
-                          ? `${run.added} kotha videos website lo add ayyayi`
+                          ? `${run.added} kotha videos website lo add ayyayi${run.fest ? ` · ${run.fest} New Year lo` : ''}`
                           : 'Anni up to date. Kotha videos levu'}
                 </p>
                 {waiting && <p className="mt-1 text-[14px] text-ink-3">{reason(run?.error ?? '')} 10 nimishallo adhe malli continue avuthundi, meeru emi cheyyakkarledu.</p>}
@@ -209,10 +216,17 @@ export function VideoSync() {
           <h2 className="flex items-baseline gap-3 text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]">
             Roju videos <span className="adm-count text-[17px] text-ink-3">{v.live}</span>
           </h2>
+          {v.found !== undefined && (
+            <div className="mt-3 grid grid-cols-3 gap-2 sm:max-w-[560px]" data-testid="sync-totals">
+              <Stat n={v.found} label="Drive lo vachinavi" />
+              <Stat n={v.live} label="Website lo upload" />
+              <Stat n={v.fest ?? 0} label="New Year lo" />
+            </div>
+          )}
           <p className="text-[15px] text-ink-3">Hide chesthe 1-2 nimishallo website nunchi pothundi.</p>
           <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3">
             {v.days.map((d, i) => (
-              <Day key={d.date} d={d} first={i === 0} cats={v.categories} lock={active} />
+              <Day key={d.date} d={d} first={i === 0} cats={v.categories} fests={v.festivals} lock={active} onView={setV} />
             ))}
           </ul>
         </div>
@@ -252,7 +266,7 @@ export function VideoSync() {
 }
 
 /** One day = one folder. Its videos load when it is opened (and again when a sync adds some). */
-function Day({ d, first, cats, lock }: { d: DayInfo; first: boolean; cats: string[]; lock: boolean }) {
+function Day({ d, first, cats, fests, lock, onView }: { d: DayInfo; first: boolean; cats: string[]; fests?: string[]; lock: boolean; onView: (v: View) => void }) {
   const [open, setOpen] = useState(first)
   const [items, setItems] = useState<Item[] | null>(null)
   const [err, setErr] = useState('')
@@ -283,7 +297,7 @@ function Day({ d, first, cats, lock }: { d: DayInfo; first: boolean; cats: strin
   const change = async (src: string, body: Record<string, unknown>) => {
     setSaving(src)
     try {
-      await call<View>({ action: 'set', ...body })
+      onView(await call<View>({ action: 'set', ...body })) // the day's counts (New Year lo ...) follow at once
       await load()
     } catch (e) {
       setErr((e as Error).message)
@@ -297,8 +311,8 @@ function Day({ d, first, cats, lock }: { d: DayInfo; first: boolean; cats: strin
         <Fan ids={items?.slice(0, 3).map((x) => x.id) ?? []} />
         <span className="min-w-0 flex-1">
           <span className="block text-[17px] font-semibold tracking-[-0.02em] sm:text-[19px]">{dayName(d.date)}</span>
-          <span className="block text-[14px] text-ink-3">
-            {d.live} {d.live === 1 ? 'video' : 'videos'}
+          <span className="block text-[14px] text-ink-3" data-testid="sync-day-counts">
+            {d.found !== undefined ? `Drive lo ${d.found} · website lo ${d.live}${d.fest ? ` · New Year lo ${d.fest}` : ''}` : `${d.live} ${d.live === 1 ? 'video' : 'videos'}`}
           </span>
           {d.skipped > 0 && <span className="block text-[13px] text-ink-3">+ {d.skipped} website lo levu (personal / duplicate)</span>}
         </span>
@@ -311,6 +325,14 @@ function Day({ d, first, cats, lock }: { d: DayInfo; first: boolean; cats: strin
           {items?.map((x, i) => (
             <Row key={x.src} x={x} i={i} cats={cats} lock={!!saving || lock} onCat={(category) => change(x.src, { what: 'category', src: x.src, category })}>
               <EyeButton hidden={x.hidden} busy={saving === x.src} lock={!!saving || lock} showLabel="Unhide" onFlip={(hide) => change(x.src, { what: hide ? 'hide' : 'unhide', id: x.id })} data-testid="sync-hide" />
+              {fests && x.festival !== undefined && (
+                <select className="mt-2 h-11 w-full rounded-full bg-surface-2 px-4 text-[16px] ring-1 ring-[rgb(var(--line)/0.1)]" value={x.festival} disabled={!!saving || lock} onChange={(e) => change(x.src, { what: 'festival', src: x.src, festival: e.target.value })} aria-label="Festival" data-testid="sync-festival">
+                  <option value="">Festival kaadu</option>
+                  {fests.map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              )}
             </Row>
           ))}
         </ul>
@@ -362,6 +384,15 @@ function List({ title, n, hint, posters = false, children }: { title: string; n:
       </h2>
       <p className="text-[15px] text-ink-3">{hint}</p>
       <ul className={`mt-5 ${posters ? 'adm-posters' : 'grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2'}`}>{children}</ul>
+    </div>
+  )
+}
+
+function Stat({ n, label }: { n: number; label: string }) {
+  return (
+    <div className="card !rounded-2xl px-4 py-3">
+      <p className="adm-count text-[26px] font-semibold tabular-nums tracking-[-0.03em]">{n.toLocaleString('en-IN')}</p>
+      <p className="text-[13px] text-ink-3">{label}</p>
     </div>
   )
 }

@@ -28,6 +28,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import cats from '../data/video-cats.json'
+import festivalSeed from '../data/festival-seed.json'
 
 export interface AdVideo {
   id: string
@@ -40,6 +41,8 @@ export interface AdVideo {
   duration?: number | null
   /** one line on what the ad is for (videos added by the sync) */
   desc?: string
+  /** 'New Year' etc.: shown under Festivals instead of its business type (videos added by the sync) */
+  festival?: string
 }
 export interface VideoCat {
   category: string
@@ -52,7 +55,25 @@ export const VIDEO_CATS = cats as { total: number; categories: VideoCat[] }
 export const catBySlug = (slug: string) => VIDEO_CATS.categories.find((c) => c.slug === slug)
 export const catByName = (name: string) => VIDEO_CATS.categories.find((c) => c.category === name)
 
-type Synced = { videos: (Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'sizeMB' | 'desc'>)[]; hidden: string[] }
+/** Festivals category (founder 2 Jan 2027). Same names as FESTIVALS in scripts/drive-sync/Code.gs. */
+export const FESTIVALS = [{ name: 'New Year', slug: 'new-year', te: 'న్యూ ఇయర్' }]
+export const FESTIVALS_SLUG = 'festivals'
+export const festBySlug = (slug?: string) => FESTIVALS.find((f) => f.slug === slug)
+/** Founder 2 Jan 2027: a 16-20 s festival ad is the ₹499 one, a 32-40 s one the ₹999 one (whole seconds). */
+export const PRICES = [
+  { price: 499, from: 16, to: 20 },
+  { price: 999, from: 32, to: 40 },
+]
+export const priceOf = (v: Pick<AdVideo, 'duration'>) => {
+  const s = Math.round(v.duration ?? 0)
+  return PRICES.find((p) => s >= p.from && s <= p.to)?.price ?? null
+}
+
+type Synced = { videos: (Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'sizeMB' | 'desc' | 'festival'>)[]; hidden: string[] }
+
+// Until the Google script that sends `festival` is live: the New Year videos found by their Drive file names on 2 Jan 2027, else the AI's line.
+const SEED = new Set<string>(festivalSeed)
+const festivalOf = (v: Synced['videos'][number]) => ('festival' in v ? v.festival || undefined : SEED.has(v.id) || /new ?year/i.test(v.desc ?? '') ? 'New Year' : undefined)
 
 /** Added by the daily 2 PM sync since the bundled list was made. Late or failing: the bundled list shows alone. */
 async function loadSynced(): Promise<Synced> {
@@ -68,7 +89,7 @@ async function loadSynced(): Promise<Synced> {
 
 export const mergeVideos = (list: AdVideo[], s: Synced): AdVideo[] => {
   const hidden = new Set(s.hidden)
-  const fresh = s.videos.map((v) => ({ ...v, title: `${v.category} ad`, thumbnail: `https://drive.google.com/thumbnail?id=${v.id}&sz=w480`, embed: `https://drive.google.com/file/d/${v.id}/preview` }))
+  const fresh = s.videos.map((v) => ({ ...v, festival: festivalOf(v), title: `${v.category} ad`, thumbnail: `https://drive.google.com/thumbnail?id=${v.id}&sz=w480`, embed: `https://drive.google.com/file/d/${v.id}/preview` }))
   // newest first everywhere (founder rule); stable for equal dates
   return [...fresh, ...list]
     .filter((v) => !hidden.has(v.id))

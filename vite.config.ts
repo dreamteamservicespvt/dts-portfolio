@@ -31,6 +31,8 @@ function videoApps(): Plugin {
     const s = catShort(c.slug, 'en', c.category)
     files.set(`app/${c.slug}.webmanifest`, app(`/ads/videos/${c.slug}`, `DTS ${s} ads`.replace('DTS DTS', 'DTS'), `DTS ${s}`.replace('DTS DTS', 'DTS'), `${c.category} video ads by Dream Team Services, Kakinada`))
   }
+  files.set('app/festivals.webmanifest', app('/ads/videos/festivals', 'DTS Festival ads', 'DTS Festivals', 'Festival video ads by Dream Team Services, Kakinada'))
+  files.set('app/new-year.webmanifest', app('/ads/videos/new-year', 'DTS New Year ads', 'DTS New Year', 'New Year video ads by Dream Team Services, Kakinada'))
   return {
     name: 'dts-video-apps',
     configureServer(server) {

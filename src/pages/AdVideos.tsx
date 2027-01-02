@@ -13,7 +13,8 @@ import { absUrl } from '../lib/site'
 import { catShort } from '../lib/videoLook'
 import te from '../data/te.json'
 import { useLang } from '../i18n/lang'
-import { type AdVideo, VIDEO_CATS, catBySlug, driveView, loadVideos, monthLabel, searchVideos } from '../lib/videos'
+import { type AdVideo, FESTIVALS, FESTIVALS_SLUG, PRICES, VIDEO_CATS, catByName, catBySlug, driveView, festBySlug, loadVideos, monthLabel, priceOf, searchVideos } from '../lib/videos'
+import festivalSeed from '../data/festival-seed.json'
 import { useSeo } from '../seo/useSeo'
 import NotFound from './NotFound'
 
@@ -68,7 +69,14 @@ export default function AdVideos() {
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
   const active = cat ? catBySlug(cat) : undefined
-  useVideosApp(active?.slug)
+  // Festivals (founder 2 Jan 2027): /ads/videos/festivals = every festival, /ads/videos/new-year = that one. Inside: ?price=499|999 and ?type=<business slug>.
+  const fest = festBySlug(cat)
+  const inFest = cat === FESTIVALS_SLUG || !!fest
+  const festName = useCallback((f: string) => (lang === 'te' ? FESTIVALS.find((x) => x.name === f)?.te || f : f), [lang])
+  const price = Number(params.get('price')) || null
+  const typeCat = inFest ? catBySlug(params.get('type') ?? '') : undefined
+  const viewSlug = inFest ? cat : active?.slug
+  useVideosApp(viewSlug)
   const [all, setAll] = useState<AdVideo[] | null>(null)
   const [err, setErr] = useState(false)
   const [q, setQ] = useState('')
@@ -118,13 +126,20 @@ export default function AdVideos() {
   const chips = VIDEO_CATS.categories.filter((c) => smart || catMatches(c.category) || c.slug === active?.slug)
   const counts = useMemo(() => {
     const m = new Map<string, number>()
-    for (const v of all ?? []) m.set(v.category, (m.get(v.category) ?? 0) + 1)
+    for (const v of all ?? []) if (!v.festival) m.set(v.category, (m.get(v.category) ?? 0) + 1) // a festival video moves to Festivals, never in two places
     return m
   }, [all])
   const countOf = (c: { category: string; count: number }) => (all ? counts.get(c.category) ?? 0 : c.count)
+  const festAll = useMemo(() => (all ?? []).filter((v) => v.festival && (!fest || v.festival === fest.name)), [all, fest])
+  const festTotal = all ? all.filter((v) => v.festival).length : festivalSeed.length
+  const showFestChip = festTotal > 0 && (!query || inFest || `festivals new year ${t('videos.festivals')} ${FESTIVALS.map((f) => f.te).join(' ')}`.toLowerCase().includes(query))
   const list = useMemo(() => {
     if (!all) return []
-    const inCat = active ? all.filter((v) => v.category === active.category) : all
+    const inCat = inFest
+      ? festAll.filter((v) => (!price || priceOf(v) === price) && (!typeCat || v.category === typeCat.category))
+      : active
+        ? all.filter((v) => !v.festival && v.category === active.category)
+        : all
     if (smart && found?.q === smart && !found.ids) {
       // meaning search not available: any word that names a business type still finds it
       const w = smart.split(/\s+/).filter((x) => x.length > 2)
@@ -134,10 +149,25 @@ export default function AdVideos() {
       const at = new Map((found?.q === smart ? found.ids ?? [] : []).map((id, i) => [id, i]))
       return inCat.filter((v) => at.has(v.id)).sort((a, b) => at.get(a.id)! - at.get(b.id)!)
     }
-    return active || !query ? inCat : inCat.filter((v) => catMatches(v.category))
-  }, [all, active, query, smart, found, catMatches])
+    return active || inFest || !query ? inCat : inCat.filter((v) => catMatches(v.category))
+  }, [all, active, inFest, festAll, price, typeCat, query, smart, found, catMatches])
 
-  useEffect(() => setLimit(PAGE), [active?.slug, query])
+  useEffect(() => setLimit(PAGE), [cat, price, typeCat?.slug, query])
+  // Festival filters: each count follows the other filter (₹499 counts only the chosen business, and the other way round)
+  const priceChips = PRICES.map((p) => ({ ...p, n: festAll.filter((v) => priceOf(v) === p.price && (!typeCat || v.category === typeCat.category)).length }))
+  const typeChips = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const v of festAll) if (!price || priceOf(v) === price) m.set(v.category, (m.get(v.category) ?? 0) + 1)
+    return [...m].map(([c, n]) => ({ c: catByName(c), n })).filter((x) => x.c).sort((a, b) => b.n - a.n) as { c: NonNullable<ReturnType<typeof catByName>>; n: number }[]
+  }, [festAll, price])
+  const setFilter = (k: 'price' | 'type', val: string | null) => {
+    const p = new URLSearchParams(params)
+    if (val) p.set(k, val)
+    else p.delete(k)
+    setParams(p, { replace: true })
+    const y = gridY()
+    if (y !== null && y < pillLine() + 2) window.scrollTo({ top: window.scrollY + y - PILL_LINE, behavior: 'instant' })
+  }
 
   // infinite scroll: 24 more each time the sentinel comes near
   const sentinel = useRef<HTMLDivElement>(null)
@@ -168,7 +198,7 @@ export default function AdVideos() {
   // A shared business-type link opens on that type's videos, not on the hero (founder 29 Dec). One jump, before
   // the first paint: a second, shorter one would read as scrolling up and bring the top bar back over the search row.
   useLayoutEffect(() => {
-    if (active) window.scrollTo({ top: listTop(), behavior: 'instant' })
+    if (active || inFest) window.scrollTo({ top: listTop(), behavior: 'instant' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // keep the chosen category visible in the chip row (it can be far to the right, or picked from the gallery)
@@ -180,7 +210,7 @@ export default function AdVideos() {
     const a = row.getBoundingClientRect()
     const c = chip.getBoundingClientRect()
     row.scrollTo({ left: row.scrollLeft + c.left - a.left - (a.width - c.width) / 2, behavior: 'smooth' })
-  }, [active?.slug])
+  }, [cat])
 
   // lightbox state lives in ?v=<id> so one video can be shared
   const vid = params.get('v')
@@ -215,9 +245,17 @@ export default function AdVideos() {
     }
   }
 
-  if (cat && !active) return <NotFound />
+  if (cat && !active && !inFest) return <NotFound />
   const total = all?.length ?? VIDEO_CATS.total
+  // what is on screen: a festival (with its filters), a business type, or everything
+  const festLabel = [fest ? festName(fest.name) : t('videos.festivals'), price && `₹${price}`, typeCat && catName(typeCat.category)].filter(Boolean).join(' · ')
+  const viewName = inFest ? festLabel : active ? catName(active.category) : t('videos.all')
+  const viewCount = inFest ? (all ? list.length : festivalSeed.length) : active ? countOf(active) : total
   const shareItem = (slug: string | null): ShareItem => {
+    if (inFest) {
+      const q = new URLSearchParams([...(price ? [['price', String(price)]] : []), ...(typeCat ? [['type', typeCat.slug]] : [])]).toString()
+      return { path: `/ads/videos/${cat}${q ? `?${q}` : ''}`, title: `${festLabel} · ${viewCount.toLocaleString('en-IN')} ${t('videos.adVideos')}` }
+    }
     const c = slug ? catBySlug(slug) : undefined
     return c
       ? { path: `/ads/videos/${c.slug}`, title: `${catName(c.category)} · ${countOf(c).toLocaleString('en-IN')} ${t('videos.adVideos')}` }
@@ -255,20 +293,43 @@ export default function AdVideos() {
             aria-label={t('videos.filter')}
             aria-haspopup="dialog"
             aria-expanded={sheet}
-            className={`press relative grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-card ring-1 ring-[rgb(var(--line)/0.08)] ${active ? 'bg-ink text-canvas' : 'bg-surface text-ink'}`}
+            className={`press relative grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-card ring-1 ring-[rgb(var(--line)/0.08)] ${active || inFest ? 'bg-ink text-canvas' : 'bg-surface text-ink'}`}
             data-testid="video-filter"
           >
             <SlidersHorizontal size={18} aria-hidden />
-            {active && <span aria-hidden className="absolute right-[7px] top-[7px] h-2 w-2 rounded-full bg-grad ring-2 ring-[rgb(var(--canvas))]" />}
+            {(active || inFest) && <span aria-hidden className="absolute right-[7px] top-[7px] h-2 w-2 rounded-full bg-grad ring-2 ring-[rgb(var(--canvas))]" />}
           </button>
           </div>
           <div ref={chipRow} className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.title')}>
-            <Chip on={!active} onClick={() => pick(null)} label={t('videos.all')} n={total} testId="video-chip-all" />
+            <Chip on={!active && !inFest} onClick={() => pick(null)} label={t('videos.all')} n={total} testId="video-chip-all" />
+            {showFestChip && <Chip on={inFest} onClick={() => pick(FESTIVALS_SLUG)} label={t('videos.festivals')} n={festTotal} testId="video-chip-festivals" />}
             {chips.map((c) => (
               <Chip key={c.slug} on={active?.slug === c.slug} onClick={() => pick(c.slug)} label={catName(c.category)} n={countOf(c)} testId={`video-chip-${c.slug}`} />
             ))}
           </div>
         </div>
+        {inFest && (
+          <div className="container-x grid gap-2 pb-2.5" data-testid="fest-filters">
+            <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.festivals')}>
+              {FESTIVALS.map((f) => (
+                <Chip key={f.slug} on={fest?.slug === f.slug} onClick={() => pick(fest?.slug === f.slug ? FESTIVALS_SLUG : f.slug)} label={festName(f.name)} n={(all ?? []).filter((v) => v.festival === f.name).length || (all ? 0 : festivalSeed.length)} testId={`fest-${f.slug}`} small />
+              ))}
+              <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-[rgb(var(--line)/0.15)]" />
+              <Chip on={!price} onClick={() => setFilter('price', null)} label={t('videos.allPrices')} n={festAll.filter((v) => !typeCat || v.category === typeCat.category).length} testId="fest-price-all" small />
+              {priceChips.map((p) => (
+                <Chip key={p.price} on={price === p.price} onClick={() => setFilter('price', price === p.price ? null : String(p.price))} label={`₹${p.price} · ${p.from}-${p.to}s`} n={p.n} testId={`fest-price-${p.price}`} small />
+              ))}
+            </div>
+            {typeChips.length > 1 && (
+              <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.allTypes')}>
+                <Chip on={!typeCat} onClick={() => setFilter('type', null)} label={t('videos.allTypes')} n={festAll.filter((v) => !price || priceOf(v) === price).length} testId="fest-type-all" small />
+                {typeChips.map(({ c, n }) => (
+                  <Chip key={c.slug} on={typeCat?.slug === c.slug} onClick={() => setFilter('type', typeCat?.slug === c.slug ? null : c.slug)} label={catName(c.category)} n={n} testId={`fest-type-${c.slug}`} small />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
       <div ref={gridTop} aria-hidden />
 
@@ -276,13 +337,13 @@ export default function AdVideos() {
       <button
         type="button"
         onClick={() => setSheet(true)}
-        aria-label={`${t('videos.filter')}: ${active ? catName(active.category) : t('videos.all')}`}
+        aria-label={`${t('videos.filter')}: ${viewName}`}
         className="press flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-full pl-4"
         data-testid="video-pill"
       >
         <Search size={16} aria-hidden className="shrink-0 opacity-80" />
-        <span className="min-w-0 flex-1 truncate text-left text-[15px] font-semibold">{active ? catName(active.category) : t('videos.all')}</span>
-        <span className="shrink-0 text-[13px] tabular-nums opacity-60">{(active ? countOf(active) : total).toLocaleString('en-IN')}</span>
+        <span className="min-w-0 flex-1 truncate text-left text-[15px] font-semibold">{viewName}</span>
+        <span className="shrink-0 text-[13px] tabular-nums opacity-60">{viewCount.toLocaleString('en-IN')}</span>
         <span aria-hidden className="h-5 w-px shrink-0 bg-white/20" />
         <SlidersHorizontal size={16} aria-hidden className="shrink-0" />
       </button>
@@ -291,9 +352,9 @@ export default function AdVideos() {
 
       <div className="container-x flex items-center gap-2 pt-3">
         <p className="mr-auto hidden min-w-0 truncate text-[17px] font-bold sm:block">
-          {active ? catName(active.category) : t('videos.allVideos')} <span className="font-semibold tabular-nums text-ink-3">· {(active ? countOf(active) : total).toLocaleString('en-IN')}</span>
+          {active || inFest ? viewName : t('videos.allVideos')} <span className="font-semibold tabular-nums text-ink-3">· {viewCount.toLocaleString('en-IN')}</span>
         </p>
-        <ShareButton item={nowShared} variant="chip" label={active ? t('videos.shareCat').replace('{cat}', catShort(active.slug, lang, active.category)) : t('videos.shareAll')} className="video-act" />
+        <ShareButton item={nowShared} variant="chip" label={inFest ? t('videos.shareCat').replace('{cat}', fest ? festName(fest.name) : t('videos.festivals')) : active ? t('videos.shareCat').replace('{cat}', catShort(active.slug, lang, active.category)) : t('videos.shareAll')} className="video-act" />
       </div>
 
       <section className="container-x pt-4" aria-live="polite">
@@ -315,10 +376,10 @@ export default function AdVideos() {
         ) : (
           <>
             {/* a new list per category: cards kept from the old one would make the browser's scroll anchoring drag the page along */}
-            <ul key={`${active?.slug ?? 'all'}|${smart}`} className="grid [overflow-anchor:none] grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="video-grid" data-count={list.length}>
+            <ul key={`${cat ?? 'all'}|${price}|${typeCat?.slug}|${smart}`} className="grid [overflow-anchor:none] grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="video-grid" data-count={list.length}>
               {shown.map((v, i) => (
                 <li key={v.id}>
-                  <VideoCard v={v} label={catName(v.category)} month={monthLabel(v.date, lang)} onOpen={() => open(v.id)} eager={i < 4} />
+                  <VideoCard v={v} label={catName(v.category)} tag={tagOf(v, inFest, festName)} month={monthLabel(v.date, lang)} onOpen={() => open(v.id)} eager={i < 4} />
                 </li>
               ))}
             </ul>
@@ -333,22 +394,29 @@ export default function AdVideos() {
         )}
       </section>
 
-      <CatSheet open={sheet} onClose={() => setSheet(false)} active={active?.slug ?? null} total={total} countOf={countOf} catName={catName} onPick={(slug) => { pick(slug); setSheet(false) }} />
+      <CatSheet open={sheet} onClose={() => setSheet(false)} active={inFest ? FESTIVALS_SLUG : active?.slug ?? null} fest={showFestChip || inFest ? festTotal : 0} total={total} countOf={countOf} catName={catName} onPick={(slug) => { pick(slug); setSheet(false) }} />
 
-      {current && <Lightbox v={current} index={ring.findIndex((x) => x.id === current.id)} total={ring.length} label={catName(current.category)} month={monthLabel(current.date, lang)} onClose={close} onStep={go} />}
+      {current && <Lightbox v={current} index={ring.findIndex((x) => x.id === current.id)} total={ring.length} label={[current.festival && festName(current.festival), catName(current.category)].filter(Boolean).join(' · ')} month={monthLabel(current.date, lang)} onClose={close} onStep={go} />}
     </>
   )
 }
 
-function Chip({ on, onClick, label, n, testId }: { on: boolean; onClick: () => void; label: string; n: number; testId: string }) {
+/** the small tag on a card: its price inside Festivals, "New Year" elsewhere */
+function tagOf(v: AdVideo, inFest: boolean, festName: (f: string) => string) {
+  if (!v.festival) return undefined
+  const p = priceOf(v)
+  return inFest ? (p ? `₹${p}` : undefined) : festName(v.festival)
+}
+
+function Chip({ on, onClick, label, n, testId, small }: { on: boolean; onClick: () => void; label: string; n: number; testId: string; small?: boolean }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={`chip min-h-[40px] shrink-0 ${on ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 shadow-card hairline'}`} data-testid={testId}>
+    <button type="button" aria-pressed={on} onClick={onClick} className={`chip shrink-0 ${small ? 'min-h-[36px] !text-[14px]' : 'min-h-[40px]'} ${on ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 shadow-card hairline'}`} data-testid={testId}>
       {label} <span className={`tabular-nums ${on ? 'opacity-70' : 'text-ink-3'}`}>{n.toLocaleString('en-IN')}</span>
     </button>
   )
 }
 
-function VideoCard({ v, label, month, onOpen, eager }: { v: AdVideo; label: string; month: string; onOpen: () => void; eager?: boolean }) {
+function VideoCard({ v, label, tag, month, onOpen, eager }: { v: AdVideo; label: string; tag?: string; month: string; onOpen: () => void; eager?: boolean }) {
   const [state, setState] = useState<'load' | 'ok' | 'err'>('load')
   return (
     <button type="button" onClick={onOpen} className="press group relative block aspect-[9/16] w-full overflow-hidden rounded-[22px] bg-surface-2 text-left shadow-card ring-1 ring-[rgb(var(--line)/0.06)] transition-shadow hover:shadow-lift" style={{ clipPath: 'inset(0 round 22px)' }} aria-label={`${v.desc || label} – ${month}`} data-testid="video-card">
@@ -371,6 +439,11 @@ function VideoCard({ v, label, month, onOpen, eager }: { v: AdVideo; label: stri
           {clock(v.duration)}
         </span>
       ) : null}
+      {tag && (
+        <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-[3px] text-[11px] font-bold leading-none text-[#0b0b10] shadow-card" data-testid="video-tag">
+          {tag}
+        </span>
+      )}
       <span className="absolute left-1/2 top-1/2 grid h-12 w-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#0b0b10] shadow-lift transition-transform duration-300 group-hover:scale-110">
         <Play size={20} fill="currentColor" className="ml-0.5" aria-hidden />
       </span>
@@ -544,7 +617,7 @@ function Lightbox({ v, index, total, label, month, onClose, onStep }: { v: AdVid
               <ChevronRight size={20} />
             </button>
           </div>
-          <WaButton className="!min-h-[44px] !px-6 !text-[15px]" label={t('videos.wantThis')} text={`Hi Dream Team Services, I saw your ${v.category} ad video. I want an ad like this for my business.\n\nVideo: ${absUrl(`/ads/videos?v=${v.id}`)}`} data-testid="video-wa" />
+          <WaButton className="!min-h-[44px] !px-6 !text-[15px]" label={t('videos.wantThis')} text={`Hi Dream Team Services, I saw your ${v.festival ? `${v.festival} ` : ''}${v.category} ad video${v.festival && priceOf(v) ? ` (₹${priceOf(v)} ad)` : ''}. I want an ad like this for my business.\n\nVideo: ${absUrl(`/ads/videos?v=${v.id}`)}`} data-testid="video-wa" />
           <a href={driveView(v.id)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[32px] items-center justify-center gap-1.5 text-[12px] font-semibold text-white/55 hover:text-white">
             {t('videos.openDrive')} <ExternalLink size={14} />
           </a>
@@ -564,7 +637,7 @@ function clock(sec: number) {
 }
 
 /** Filter side sheet (founder 27 Dec): every business type, a tap applies it at once and closes the sheet. */
-function CatSheet({ open, onClose, active, total, countOf, catName, onPick }: { countOf: (c: { category: string; count: number }) => number; open: boolean; onClose: () => void; active: string | null; total: number; catName: (c: string) => string; onPick: (slug: string | null) => void }) {
+function CatSheet({ open, onClose, active, fest, total, countOf, catName, onPick }: { countOf: (c: { category: string; count: number }) => number; fest: number; open: boolean; onClose: () => void; active: string | null; total: number; catName: (c: string) => string; onPick: (slug: string | null) => void }) {
   const { t } = useLang()
   const reduce = useReducedMotion()
   const panel = useRef<HTMLDivElement>(null)
@@ -589,7 +662,7 @@ function CatSheet({ open, onClose, active, total, countOf, catName, onPick }: { 
     }
   }, [open, onClose])
   const ease = [0.32, 0.72, 0, 1] as const
-  const rows: { slug: string | null; label: string; n: number }[] = [{ slug: null, label: t('videos.all'), n: total }, ...VIDEO_CATS.categories.map((c) => ({ slug: c.slug, label: catName(c.category), n: countOf(c), raw: c.category }))].filter(
+  const rows: { slug: string | null; label: string; n: number }[] = [{ slug: null, label: t('videos.all'), n: total }, ...(fest ? [{ slug: FESTIVALS_SLUG, label: t('videos.festivals'), n: fest, raw: `Festivals ${FESTIVALS.map((f) => `${f.name} ${f.te}`).join(' ')}` }] : []), ...VIDEO_CATS.categories.map((c) => ({ slug: c.slug, label: catName(c.category), n: countOf(c), raw: c.category }))].filter(
     (r) => !find.trim() || r.slug === null || `${r.label} ${'raw' in r ? r.raw : ''} ${'raw' in r ? CAT_TE[r.raw as string] ?? '' : ''}`.toLowerCase().includes(find.trim().toLowerCase()),
   )
   return portal(

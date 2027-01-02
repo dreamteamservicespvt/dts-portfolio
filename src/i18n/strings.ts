@@ -346,6 +346,9 @@ const en = {
   'videos.adVideos': 'ad videos',
   'videos.shareCat': 'Share {cat} ads',
   'videos.shareAll': 'Share all videos',
+  'videos.festivals': 'Festivals',
+  'videos.allPrices': 'All prices',
+  'videos.allTypes': 'All businesses',
   'gr.watch': 'Watch ad',
   'gr.videoAd': 'Video ad',
 }
@@ -681,6 +684,9 @@ const te: Record<StringKey, string> = {
   'videos.adVideos': 'యాడ్ వీడియోలు',
   'videos.shareCat': '{cat} యాడ్స్ షేర్',
   'videos.shareAll': 'అన్ని వీడియోలు షేర్',
+  'videos.festivals': 'పండుగలు',
+  'videos.allPrices': 'అన్ని ధరలు',
+  'videos.allTypes': 'అన్ని బిజినెస్‌లు',
   'gr.watch': 'యాడ్ చూడండి',
   'gr.videoAd': 'వీడియో యాడ్',
 }

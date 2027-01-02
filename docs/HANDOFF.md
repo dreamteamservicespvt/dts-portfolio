@@ -1,6 +1,6 @@
 # DTS Portfolio - HANDOFF
 
-Last updated: 2026-12-29 (new admin page live, Code.gs Version 2 live; /ads/videos share + install live too, all of main is pushed)
+Last updated: 2027-01-02 (Festivals > New Year on /ads/videos, LOCAL only: not pushed, Code.gs Version 3 not in Google yet)
 
 ## Goal
 Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone-first, English/Telugu, deep links +
@@ -8,6 +8,9 @@ Client-facing portfolio + price site for Dream Team Services. Apple-grade, phone
 Full round-by-round history (17-23 Dec): `docs/archive/HANDOFF-2026-12-17-to-23.md` (open only when a detail is needed).
 
 ## State
+- **2 Jan 2027: Festivals > New Year (LOCAL, not pushed).** Chip "Festivals" after All; /ads/videos/festivals and /new-year; inside: ₹499 (16-20 s) / ₹999 (32-40 s, whole seconds, `PRICES` in `src/lib/videos.ts`) + business types, ?price= & ?type=. A festival video leaves its business chip (no double) but keeps its type. 41 New Year videos (9 at ₹499, 11 at ₹999, 21 other lengths). Until Code.gs v3 is in Google the site uses `src/data/festival-seed.json` (found by Drive file names via the Drive connector, 2 Jan) + the AI line; delete the seed once the live `/api/videos` sends `festival`.
+  - Code.gs v3: `festivalOf` = admin choice > file name (`NewYear`, `NY1 ...`) > AI `festival` field > summary. `festivalPass` asks the AI once more for live videos since 20 Dec (10 per tick, then `FEST_PASS=done`). Admin: totals (Drive lo / website lo / New Year lo), per-day counts, a "Festival" select per video (`set` what=festival). To go live: push, then paste Code.gs into the Google script + Deploy > Manage deployments > New version.
+  - Tests: `node --test tests/drive-sync.test.mjs` (17), `ENGINE=chromium|webkit node tests/festivals-page.mjs [shots]` (dev server 5173), `tests/video-sync-ui.mjs` both engines PASS.
 - **29 Dec: /ads/videos share, install, landing (LIVE, 5e2643d).** Share = `/ads/videos/<slug>` from the row above the grid and the slim pill (founder: not on the hero). A `/ads/videos/<slug>` link opens on the list, not the hero (one jump before first paint in `AdVideos.tsx`; a second, shorter jump brings the top bar back over the search row). Phones: 5 s without a touch on the hero = a slow 2.4 s move to the list, once per page load (`IDLE_MS` in `AdGallery.tsx`; never on desktop or with reduced motion).
   - Install: no button on the page (founder); the browser's own Install does it and takes the type on screen. One manifest per type, `/app/<slug>.webmanifest`, written by `videoApps()` in `vite.config.ts`, switched by `src/lib/install.ts`. `public/sw.js` keeps the page for offline, network first; switch-off note at its top. Registered only in a production build.
   - Test: `VITE_SITE_URL=http://localhost:4300 npm run build`, `node tests/serve-dist.mjs 4300` (Windows reserves 4180), `BASE=... ENGINE=chromium|webkit node tests/videos-page.mjs`. NOT checked: a real install on an Android phone and an iPhone. Build locally from `C:/...` with a capital C: from `c:/` Vite stops with "No matching HTML proxy module". "waits first" in that test can fail on a busy laptop; measured alone the hero waits 5.0 s.

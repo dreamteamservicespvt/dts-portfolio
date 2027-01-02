@@ -22,6 +22,8 @@ export function routeList(c, vc) {
     ...(vc
       ? [
           { path: '/ads/videos', title: `${vc.total} Ad Videos We Made – Newest First | ${BRAND}`, description: `Watch ${vc.total} real video ads Dream Team Services made for businesses: ${vc.categories.slice(0, 3).map((x) => x.category).join(', ')} and more. Video ads from ${inr(499)}.` },
+          { path: '/ads/videos/festivals', title: `Festival Ad Videos – New Year ${inr(499)} and ${inr(999)} | ${BRAND}`, description: `New Year greeting and offer video ads Dream Team Services made for shops, schools, hospitals and more. 16-20 sec ad ${inr(499)}, 32-40 sec ad ${inr(999)}.` },
+          { path: '/ads/videos/new-year', title: `New Year Ad Videos – ${inr(499)} and ${inr(999)} | ${BRAND}`, description: `Real New Year video ads made by Dream Team Services, Kakinada, for every kind of business. 16-20 sec ad ${inr(499)}, 32-40 sec ad ${inr(999)}. Want one for your business?` },
           ...vc.categories.map((x) => ({ path: `/ads/videos/${x.slug}`, title: `${x.count} ${x.category} Ad Videos | ${BRAND}`, description: `${x.count} real ${x.category.toLowerCase()} video ads made by Dream Team Services, Kakinada. Want one for your business? Video ads from ${inr(499)}.` })),
         ]
       : []),

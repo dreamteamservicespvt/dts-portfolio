@@ -20,6 +20,9 @@ var CFG = {
   PAUSE_MS: 480000, // whatever stops a run (AI busy or at its limit, Drive hiccup): go on at the next tick, nobody has to press anything
   RETRY_MS: 3600000, // videos that failed by themselves are tried again after an hour
 };
+// The website's Festivals category (src/lib/videos.ts FESTIVALS: same names). A festival video keeps its business type too.
+var FESTIVALS = ['New Year'];
+var FEST_FROM = '2026-12-20'; // videos added before the festival question existed are asked once more from this day on
 var CATS = ['Food & Restaurant', 'Education', 'Real Estate & Construction', 'Home, Interiors & Hardware', 'Clothing & Textiles', 'Automobile', 'Hospital & Health', 'Solar, Water & Industrial', 'Events & Catering', 'Retail, Gifts & Crackers', 'Agriculture, Dairy & Aqua', 'Electronics & Mobiles', 'Software & Business Services', 'Travel', 'Jewellery', 'Beauty & Salon', 'Insurance & Finance', 'Temple & Devotional', 'Gym & Fitness', 'Home Services & Cleaning', 'DTS Own Promos', 'Hostel', 'Marriage & Matrimony'];
 
 /* ---------- entry points ---------- */
@@ -59,7 +62,13 @@ function tick() {
     if (r === null) Utilities.sleep(3000);
     else if (r.run && r.run.pausedUntil > Date.now()) return;
   }
-  if (p.getProperty('RUNNING') === '1' || p.getProperty('BACKFILL') !== 'on') return;
+  if (p.getProperty('RUNNING') === '1') return;
+  while (Date.now() < end && p.getProperty('FEST_PASS') !== 'done') {
+    var f = locked(festivalPass, 5000);
+    if (f === null) break; // AI busy or the lock taken: next tick
+    if (f === 0) p.setProperty('FEST_PASS', 'done');
+  }
+  if (p.getProperty('BACKFILL') !== 'on') return;
   var day = today(), used = (p.getProperty('BACKFILL_USED') || '').split('|');
   var ms = used[0] === day ? Number(used[1]) : 0;
   while (Date.now() < end && ms < CFG.BACKFILL_MIN_PER_DAY * 60000 && p.getProperty('RUNNING') !== '1') {
@@ -138,6 +147,7 @@ function step(ms) {
       s.run.done++;
       var key = { live: 'added', check: 'check', skip: 'skipped', hold: 'held', error: 'failed' }[status];
       s.run[key]++;
+      if (status === 'live' && festivalOf(s.items[f.id])) s.run.fest = (s.run.fest || 0) + 1;
     }
     if (s.run.phase === 'copy' && !s.queue.length) finish(s);
   } catch (err) {
@@ -267,7 +277,7 @@ function sameAd(s, f, business) {
     return words.filter(function (w) { return theirs.indexOf(w) >= 0; }).length >= 2;
   });
 }
-var COMMON_WORDS = ['final', 'video', 'whatsapp', 'share', 'phone', 'full', 'promo', 'copy', 'christmas', 'year', 'wishes', 'cinematic', 'poster', 'motu', 'patlu'];
+var COMMON_WORDS = ['final', 'video', 'whatsapp', 'share', 'phone', 'full', 'promo', 'copy', 'christmas', 'year', 'newyear', 'wish', 'wishes', 'edit', 'cinematic', 'poster', 'motu', 'patlu'];
 function nameWords(name) {
   return String(name).toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').split(/[^a-z]+/).filter(function (w, i, a) { return w.length > 3 && COMMON_WORDS.indexOf(w) < 0 && a.indexOf(w) === i; });
 }
@@ -313,6 +323,12 @@ function setItem(b) {
     if (b.what === 'hide') file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
     else file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   }
+  else if (b.what === 'festival') { // '' = not a festival video
+    var x = s.items[b.src], fest = String(b.festival || '');
+    if (!x) throw new Error('Video not found');
+    if (fest && FESTIVALS.indexOf(fest) < 0) throw new Error('Unknown festival');
+    x.fest = fest;
+  }
   else if (b.what === 'show' || b.what === 'category' || b.what === 'skip') {
     var it = s.items[b.src];
     if (!it) throw new Error('Video not found');
@@ -347,7 +363,7 @@ function publicList(s) {
     var it = s.items[id];
     if (it.copy) synced[it.copy] = 1;
     if (it.status !== 'live' || s.hidden[it.copy]) return;
-    out.push({ id: it.copy, category: it.category, date: istDay(it.file.created), at: it.file.created, duration: it.file.dur, sizeMB: Math.round(it.file.size / 1e5) / 10, desc: it.text });
+    out.push({ id: it.copy, category: it.category, festival: festivalOf(it), date: istDay(it.file.created), at: it.file.created, duration: it.file.dur, sizeMB: Math.round(it.file.size / 1e5) / 10, desc: it.text });
   });
   out.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
   return { videos: out, hidden: Object.keys(s.hidden).filter(function (id) { return !synced[id]; }) }; // only ids from the older list, which the site must leave out itself
@@ -362,7 +378,7 @@ function searchList() {
 function adminItems(s) {
   return Object.keys(s.items).map(function (id) {
     var it = s.items[id];
-    return { src: id, id: it.copy || '', name: it.file.name, status: it.status, why: it.why, category: it.category, text: it.text, date: istDay(it.file.created), at: it.file.created, hidden: !!(it.copy && s.hidden[it.copy]) };
+    return { src: id, id: it.copy || '', name: it.file.name, status: it.status, why: it.why, category: it.category, festival: festivalOf(it), text: it.text, date: istDay(it.file.created), at: it.file.created, hidden: !!(it.copy && s.hidden[it.copy]) };
   }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
 }
 
@@ -373,13 +389,15 @@ function dayView(s, day) {
 
 function adminView(s) {
   var days = {}, all = adminItems(s);
-  all.forEach(function (x) {
-    if (x.status !== 'live' && x.status !== 'skip') return;
-    var d = days[x.date] = days[x.date] || { date: x.date, live: 0, skipped: 0 };
-    d[x.status === 'live' ? 'live' : 'skipped']++;
+  all.forEach(function (x) { // found = every video the team put in Drive that day; live = on the site; fest = on the site as a festival video
+    var d = days[x.date] = days[x.date] || { date: x.date, found: 0, live: 0, skipped: 0, fest: 0 };
+    d.found++;
+    if (x.status === 'live') d.live++;
+    if (x.status === 'skip') d.skipped++;
+    if (x.status === 'live' && x.festival) d.fest++;
   });
   var pick = function (st, n) { return all.filter(function (x) { return x.status === st; }).slice(0, n); };
-  return { run: s.run || null, lastScan: s.lastScan || 0, live: all.filter(function (x) { return x.status === 'live'; }).length, check: pick('check', 100), held: pick('hold', 50), failed: pick('error', 30), hidden: all.filter(function (x) { return x.status === 'live' && x.hidden; }), days: Object.keys(days).sort().reverse().map(function (d) { return days[d]; }), categories: CATS, searchReady: Number(props().getProperty('SEARCH_COUNT') || 0), searchLeft: Number(props().getProperty('SEARCH_LEFT') || 0) };
+  return { run: s.run || null, lastScan: s.lastScan || 0, live: all.filter(function (x) { return x.status === 'live'; }).length, found: all.length, fest: all.filter(function (x) { return x.status === 'live' && x.festival; }).length, festivals: FESTIVALS, check: pick('check', 100), held: pick('hold', 50), failed: pick('error', 30), hidden: all.filter(function (x) { return x.status === 'live' && x.hidden; }), days: Object.keys(days).sort().reverse().map(function (d) { return days[d]; }).filter(function (d) { return d.live || d.skipped; }), categories: CATS, searchReady: Number(props().getProperty('SEARCH_COUNT') || 0), searchLeft: Number(props().getProperty('SEARCH_LEFT') || 0) };
 }
 
 /* ---------- AI ---------- */
@@ -389,6 +407,7 @@ var PROMPT = 'This is one frame of a video made by Dream Team Services, an ad ag
   'sure: true only when the picture really shows what it is.\n' +
   'category: the best one of the list. "DTS Own Promos" only for Dream Team Services itself.\n' +
   'business: the business name as written on screen, or "". city: town as written, or "".\n' +
+  'festival: "New Year" when it is a New Year greeting, New Year wishes or a New Year offer; else "none".\n' +
   'summary: one plain English sentence (max 25 words) on what the ad is for. keywords: 8-14 words or short phrases a customer would search for, in English, Telugu script, and Telugu in English letters.\n' +
   'Only say what you can see. Never write phone numbers, addresses or names of people.';
 
@@ -400,7 +419,7 @@ function lookRequest(id, name) {
   var S = { type: 'STRING' };
   return gemini(CFG.VISION + ':generateContent', {
     contents: [{ role: 'user', parts: [{ text: PROMPT.replace('%s', String(name).replace(/["\n]/g, ' ').slice(0, 120)) }, { inlineData: { mimeType: r.getBlob().getContentType() || 'image/jpeg', data: Utilities.base64Encode(r.getContent()) } }] }],
-    generationConfig: { temperature: 0.1, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: ['kind', 'sure', 'category', 'business', 'city', 'summary', 'keywords'], properties: { kind: { type: 'STRING', enum: ['business_ad', 'personal', 'other'] }, sure: { type: 'BOOLEAN' }, category: { type: 'STRING', enum: CATS }, business: S, city: S, summary: S, keywords: { type: 'ARRAY', items: S } } } },
+    generationConfig: { temperature: 0.1, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: ['kind', 'sure', 'category', 'festival', 'business', 'city', 'summary', 'keywords'], properties: { kind: { type: 'STRING', enum: ['business_ad', 'personal', 'other'] }, sure: { type: 'BOOLEAN' }, category: { type: 'STRING', enum: CATS }, festival: { type: 'STRING', enum: ['none'].concat(FESTIVALS) }, business: S, city: S, summary: S, keywords: { type: 'ARRAY', items: S } } } },
   });
 }
 
@@ -413,7 +432,7 @@ function readLook(j) {
   var parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
   var o = JSON.parse(parts.map(function (p) { return p.thought ? '' : p.text || ''; }).join('') || 'null');
   if (!o) throw new Error('AI gave no answer');
-  return { kind: o.kind, sure: o.sure === true, category: o.category, business: clean(o.business, 80), city: clean(o.city, 40), summary: clean(o.summary, 240), keywords: (o.keywords || []).map(function (k) { return clean(k, 40); }).filter(String).slice(0, 14) };
+  return { kind: o.kind, sure: o.sure === true, category: o.category, festival: FESTIVALS.indexOf(o.festival) >= 0 ? o.festival : '', business: clean(o.business, 80), city: clean(o.city, 40), summary: clean(o.summary, 240), keywords: (o.keywords || []).map(function (k) { return clean(k, 40); }).filter(String).slice(0, 14) };
 }
 
 /** Phone numbers never leave this script, even if the AI writes one. */
@@ -422,7 +441,7 @@ function clean(t, n) {
 }
 
 function textOf(category, info) {
-  return [category, info.business, info.city, info.summary, info.keywords.join(', ')].filter(String).join('. ');
+  return [category, info.festival, info.business, info.city, info.summary, info.keywords.join(', ')].filter(String).join('. ');
 }
 
 function embedRequest(texts) {
@@ -466,6 +485,32 @@ function reply(r) {
   try { j = JSON.parse(r.getContentText()); } catch (err) { /* reported below */ }
   if (code !== 200) throw new Error('AI ' + code + ': ' + String((j.error && j.error.message) || '').slice(0, 160));
   return j;
+}
+
+/** '' or one of FESTIVALS. The admin's choice first, then the team's file name ("..._NewYear_v3", "NY1 ..."), then the AI. */
+function festivalOf(it) {
+  if (it.fest !== undefined) return it.fest;
+  if (/new[\s_-]*year|(^|[^a-z])(ny\d*|hny)([^a-z]|$)/i.test(String(it.file && it.file.name))) return 'New Year';
+  var i = it.info || {};
+  if (FESTIVALS.indexOf(i.festival) >= 0) return i.festival;
+  return /new ?year/i.test(String(i.summary || '') + ' ' + (i.keywords || []).join(' ')) ? 'New Year' : '';
+}
+
+/** Once, for videos on the site from before the festival question: ask the AI again, 10 at a time. Returns how many are left; null = AI busy. */
+function festivalPass() {
+  var s = load('state');
+  var todo = Object.keys(s.items).filter(function (id) { var it = s.items[id]; return it.status === 'live' && it.info && it.info.festival === undefined && istDay(it.file.created) >= FEST_FROM; });
+  var reqs = [], who = [], busy = false;
+  todo.slice(0, 10).forEach(function (id) {
+    var q = null;
+    try { q = lookRequest(id, s.items[id].file.name); } catch (err) { /* deleted from Drive */ }
+    if (q) { reqs.push(q); who.push(id); } else s.items[id].info.festival = '';
+  });
+  if (reqs.length) UrlFetchApp.fetchAll(reqs).forEach(function (r, i) {
+    try { s.items[who[i]].info.festival = readLook(reply(r)).festival; } catch (err) { if (aiDown(err.message)) busy = true; else s.items[who[i]].info.festival = ''; }
+  });
+  save('state', s);
+  return busy ? null : Math.max(0, todo.length - 10);
 }
 
 /* ---------- search data for the videos that were on the site before ---------- */

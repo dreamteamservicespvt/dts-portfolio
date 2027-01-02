@@ -8,9 +8,10 @@ const SHOTS = process.argv.includes('--shots')
 const engine = process.env.ENGINE === 'webkit' ? webkit : chromium
 const name = engine.name()
 const cats = ['Jewellery', 'Travel', 'Gym & Fitness']
-const item = (i, status, o = {}) => ({ src: `s${i}`, id: status === 'live' ? `copy${i}` : '', name: `video-${i}.mp4`, status, why: '', category: 'Jewellery', text: 'Gold ornaments festival offer for a jewellery shop', date: '2026-12-28', hidden: false, ...o })
+const item = (i, status, o = {}) => ({ src: `s${i}`, id: status === 'live' ? `copy${i}` : '', name: `video-${i}.mp4`, status, why: '', category: 'Jewellery', festival: '', text: 'Gold ornaments festival offer for a jewellery shop', date: '2026-12-28', hidden: false, ...o })
 let run = null, live = [], check = [item(90, 'check', { category: '', why: 'no picture' })], calls = [], drop = 0, setup = false
-const view = () => ({ run, live: live.length, check, held: [item(91, 'hold', { name: 'Jan 3', why: '2027-01-03' })], failed: [item(92, 'error', { name: 'sonalika.mp4', why: 'AI 503: high demand' })], days: [{ date: '2026-12-28', live: live.filter((x) => x.date === '2026-12-28').length, skipped: 2 }, { date: '2026-12-27', live: live.filter((x) => x.date === '2026-12-27').length, skipped: 0 }], categories: cats, searchReady: 640, searchLeft: 1456 })
+const dayOf = (date, skipped) => { const l = live.filter((x) => x.date === date); return { date, found: l.length + skipped, live: l.length, skipped, fest: l.filter((x) => x.festival).length } }
+const view = () => ({ run, live: live.length, found: live.length + 2, fest: live.filter((x) => x.festival).length, festivals: ['New Year'], check, held: [item(91, 'hold', { name: 'Jan 3', why: '2027-01-03' })], failed: [item(92, 'error', { name: 'sonalika.mp4', why: 'AI 503: high demand' })], days: [dayOf('2026-12-28', 2), dayOf('2026-12-27', 0)], categories: cats, searchReady: 640, searchLeft: 1456 })
 
 const browser = await engine.launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
@@ -29,6 +30,7 @@ const fakeGoogle = async () => {
       if (run.phase === 'scan') run = { ...run, phase: 'copy', total: 12, now: 'up.mp4' }
       else { for (let i = 0; i < 4; i++) live.push(item(live.length, 'live', { date: live.length % 3 ? '2026-12-28' : '2026-12-27' })); run = { ...run, done: run.done + 4, added: run.added + 4, now: 'cab.mp4' }; if (run.done === 12) run = { ...run, active: false, now: '', skipped: 2, held: 1, check: 1, endedAt: Date.now() } }
     } else if (b.action === 'set') {
+      if (b.what === 'festival') live = live.map((x) => (x.src === b.src ? { ...x, festival: b.festival } : x))
       if (b.what === 'hide') live = live.map((x) => (x.id === b.id ? { ...x, hidden: true } : x))
       if (b.what === 'show') { assert.equal(b.category, 'Travel'); check = [] }
     }
@@ -84,7 +86,11 @@ try {
   await rows(0).nth(7).waitFor()
   assert.equal(await rows(0).count(), 8)
   assert.equal(await days.getByRole('alert').count(), 0, 'a network drop shows no error in a folder')
-  assert.match(await days.nth(0).innerText(), /28 Dec,? 2026[\s\S]*8 videos[\s\S]*2 website lo levu/)
+  assert.match(await days.nth(0).innerText(), /28 Dec,? 2026[\s\S]*Drive lo 10 · website lo 8[\s\S]*2 website lo levu/)
+  assert.match(await page.getByTestId('sync-totals').innerText(), /14\s*Drive lo vachinavi\s*12\s*Website lo upload\s*0\s*New Year lo/)
+  await rows(0).first().getByTestId('sync-festival').selectOption('New Year')
+  await days.nth(0).getByText('New Year lo 1').waitFor()
+  assert.deepEqual(calls.filter((c) => c.what === 'festival').map((c) => [c.src, c.festival]), [[live.find((x) => x.festival).src, 'New Year']])
   assert.equal(await rows(1).count(), 0, 'older days start closed')
   await days.nth(1).getByRole('button', { expanded: false }).click()
   await rows(1).nth(3).waitFor()

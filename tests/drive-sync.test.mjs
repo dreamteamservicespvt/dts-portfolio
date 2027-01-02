@@ -148,7 +148,7 @@ test('a folder per day (IST) with only that day in it', () => {
   w.video('noon', { createdTime: '2026-12-28T06:00:00Z' }); w.video('wish', { createdTime: '2026-12-28T07:00:00Z' })
   w.video('old', { createdTime: '2026-12-26T06:00:00Z' })
   w.ai.wish = { kind: 'personal' }
-  assert.deepEqual(w.sync().days, [{ date: '2026-12-28', live: 2, skipped: 1 }, { date: '2026-12-26', live: 1, skipped: 0 }])
+  assert.deepEqual(w.sync().days, [{ date: '2026-12-28', found: 3, live: 2, skipped: 1, fest: 0 }, { date: '2026-12-26', found: 1, live: 1, skipped: 0, fest: 0 }])
   assert.deepEqual(w.post({ action: 'day', day: '2026-12-28' }).items.map((x) => x.src), ['noon', 'late'])
 })
 
@@ -286,4 +286,34 @@ test('admin sign-in: only a genuine, current, verified, listed account', async (
   assert.equal(await ask(tok({})), 'owner@dts.test')
   for (const bad of [null, 'a.b.c', tok({ exp: now - 1 }), tok({ aud: 'other' }), tok({ iss: 'x' }), tok({ email: 'x@y.z' }), tok({ email_verified: false }), tok({}, { alg: 'none', kid: 'k1' }), tok({}, { alg: 'RS256', kid: 'zz' }), tok({}).slice(0, -8) + 'AAAAAAAA']) assert.equal(await ask(bad), null)
   globalThis.fetch = real
+})
+
+test('New Year videos: by file name, by the AI, or by the admin; counted per day; older ones asked once more', () => {
+  const w = world()
+  w.video('W1_Chittibabu_NewYear_v6')
+  w.video('NY1 KALPANA COLLECTION')
+  w.ai.wish = { festival: 'New Year' }
+  w.video('wish')
+  w.video('Sony Mobiles') // "ny" inside a word is not New Year
+  w.video('plain')
+  const v = w.sync()
+  assert.equal(v.run.fest, 3)
+  const pub = w.post({ action: 'public' }).videos
+  const fest = Object.fromEntries(pub.map((x) => [x.id, x.festival]))
+  assert.deepEqual(fest, { 'copy-W1_Chittibabu_NewYear_v6': 'New Year', 'copy-NY1 KALPANA COLLECTION': 'New Year', 'copy-wish': 'New Year', 'copy-Sony Mobiles': '', 'copy-plain': '' })
+  assert.equal(pub[0].category, 'Jewellery', 'a festival video keeps its business type')
+  assert.deepEqual([v.fest, v.found, v.days[0].found, v.days[0].live, v.days[0].fest], [3, 5, 5, 5, 3])
+  // the admin takes one out and puts one in
+  w.post({ action: 'set', what: 'festival', src: 'wish', festival: '' })
+  const after = w.post({ action: 'set', what: 'festival', src: 'plain', festival: 'New Year' })
+  assert.equal(after.fest, 3)
+  assert.throws(() => w.g.setItem({ what: 'festival', src: 'plain', festival: 'Diwali' }), /Unknown festival/)
+  // a video added before the question existed: asked again once, in the 10-minute tick
+  const s = JSON.parse(w.stored[w.props.FILE_state])
+  delete s.items['Sony Mobiles'].info.festival
+  w.stored[w.props.FILE_state] = JSON.stringify(s)
+  w.ai['Sony Mobiles'] = { festival: 'New Year' }
+  w.g.tick()
+  assert.equal(w.props.FEST_PASS, 'done')
+  assert.equal(w.post({ action: 'public' }).videos.find((x) => x.id === 'copy-Sony Mobiles').festival, 'New Year')
 })
