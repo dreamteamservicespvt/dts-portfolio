@@ -120,7 +120,7 @@ export function Wall({ pics, logo = false, wide = false, title, big = false }: {
         <>
           <div className="adm-wall-fade" />
           <div className="adm-title">
-            <h1 key={title} aria-label={title}>
+            <h1 key={title} aria-label={title} className={title.length > 16 ? 'is-long' : undefined}>
               {[...title].map((c, i) => (
                 <span key={i} aria-hidden style={{ animation: reduce ? undefined : `adm-letter .7s cubic-bezier(.23,1,.32,1) ${i * 22}ms both` }}>
                   {c}

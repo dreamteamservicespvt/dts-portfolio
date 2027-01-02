@@ -1,11 +1,13 @@
-import { ArrowDown, ArrowUp, ArrowUpRight, Building2, Clapperboard, Database, Eye, EyeOff, GalleryHorizontalEnd, Gift, Globe, ImagePlus, IndianRupee, LayoutDashboard, LayoutGrid, Loader2, LogOut, Palette, Pencil, Play, Plus, Share2, Sparkles, Trash2, Users, X, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, Building2, ChartNoAxesColumn, Clapperboard, Database, Eye, EyeOff, GalleryHorizontalEnd, Gift, Globe, ImagePlus, IndianRupee, LayoutDashboard, LayoutGrid, Loader2, LogOut, Palette, Pencil, Play, Plus, Share2, Sparkles, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ClientLogo, Logo } from '../components/Media'
 import '../components/admin/admin.css'
-import { errText } from '../components/admin/api'
+import { errText, signInError } from '../components/admin/api'
+import { osSignOut } from '../components/admin/os'
 import { PageVideos } from '../components/admin/PageVideos'
 import { Count, Toast } from '../components/admin/parts'
+import { SalesTracking } from '../components/admin/SalesTracking'
 import { VideoSync } from '../components/admin/VideoSync'
 import { Wall } from '../components/admin/Wall'
 import reel from '../data/ad-carousel.json'
@@ -177,7 +179,7 @@ const SCHEMAS: Partial<Record<CollectionName, Schema>> = {
   },
 }
 const TABS = Object.keys(SCHEMAS) as CollectionName[]
-const ALL_TABS: ('videos' | 'pageVideos' | 'company' | CollectionName)[] = ['videos', 'pageVideos', ...TABS, 'company']
+const ALL_TABS: ('videos' | 'sales' | 'pageVideos' | 'company' | CollectionName)[] = ['videos', 'sales', 'pageVideos', ...TABS, 'company']
 
 /** Firestore rejects undefined anywhere in a document: drop it at every depth. */
 function deepClean(v: unknown): unknown {
@@ -274,6 +276,7 @@ function Gate() {
   }, [])
   const signOut = async () => {
     const { auth, a } = await getAuthMod()
+    await osSignOut().catch(() => {}) // a shared laptop must not keep the OS open
     await a.signOut(auth)
   }
   if (user === undefined)
@@ -396,24 +399,16 @@ function SignIn({ quiet, onUser }: { quiet: React.MutableRefObject<boolean>; onU
   )
 }
 
-function signInError(e: unknown) {
-  const code = (e as { code?: string }).code ?? ''
-  if (['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(code)) return 'ID leka password thappu.'
-  if (code === 'auth/too-many-requests') return 'Chala sarlu try chesaru. Konni nimishalu aagi malli try cheyyandi.'
-  if (code === 'auth/network-request-failed') return 'Internet connection chusi malli try cheyyandi.'
-  return (e as Error).message
-}
-
 type Tab = (typeof ALL_TABS)[number]
 const NAV: { head: string; tabs: [Tab, LucideIcon][] }[] = [
-  { head: 'Videos', tabs: [['videos', Clapperboard], ['pageVideos', GalleryHorizontalEnd], ['adSamples', Play]] },
+  { head: 'Videos', tabs: [['videos', Clapperboard], ['sales', ChartNoAxesColumn], ['pageVideos', GalleryHorizontalEnd], ['adSamples', Play]] },
   { head: 'Mana work', tabs: [['websites', Globe], ['software', LayoutDashboard], ['clients', Users]] },
   { head: 'Prices', tabs: [['services', Sparkles], ['adPackages', IndianRupee], ['socialPackages', Share2], ['designItems', Palette], ['combos', Gift]] },
   { head: 'DTS', tabs: [['company', Building2]] },
 ]
 const DOCK: [Tab, string][] = [['videos', 'Videos'], ['pageVideos', 'Pages'], ['websites', 'Websites'], ['clients', 'Clients']]
 const ICON = Object.fromEntries(NAV.flatMap((g) => g.tabs)) as Record<Tab, LucideIcon>
-const titleOf = (k: Tab) => (k === 'videos' ? 'Videos' : k === 'pageVideos' ? 'Page videos' : k === 'company' ? 'Company' : SCHEMAS[k]!.title)
+const titleOf = (k: Tab) => (k === 'videos' ? 'Videos' : k === 'sales' ? 'DTS OS Sales Tracking' : k === 'pageVideos' ? 'Page videos' : k === 'company' ? 'Company' : SCHEMAS[k]!.title)
 
 const SITE_SHOTS = bundled.websites.map((w) => w.shotDesktop || shotPath(w.slug, 'desktop')).filter(hasAsset).map((s) => img(s, 480))
 const LOGOS = bundled.clients.map((c) => c.logoUrl || logoPath(c.logo)).filter(hasAsset).map((s) => img(s, 240))
@@ -469,7 +464,7 @@ function Dashboard({ user, onSignOut }: { user: U; onSignOut: () => void }) {
       <div className="adm-main">
         <Wall {...wallOf(tab)} title={titleOf(tab)} />
         <motion.div key={tab} className="mx-auto mt-6 max-w-[1320px] sm:mt-8" initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1], opacity: { duration: 0.18 } }}>
-          {tab === 'videos' ? <VideoSync /> : tab === 'pageVideos' ? <PageVideos /> : tab === 'company' ? <CompanyInfo /> : <Collection name={tab} schema={SCHEMAS[tab]!} />}
+          {tab === 'videos' ? <VideoSync /> : tab === 'sales' ? <SalesTracking /> : tab === 'pageVideos' ? <PageVideos /> : tab === 'company' ? <CompanyInfo /> : <Collection name={tab} schema={SCHEMAS[tab]!} />}
         </motion.div>
       </div>
 

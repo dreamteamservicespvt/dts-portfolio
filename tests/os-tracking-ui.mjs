@@ -1,0 +1,181 @@
+// /admin > DTS OS Sales Tracking in a real browser. Google, the portfolio sign-in and the OS are all answered here: nothing reaches a live system.
+// Needs the local site with the real config: npx vite --mode production --port 5190
+// Run: ENGINE=chromium|webkit node tests/os-tracking-ui.mjs [--shots]
+import { chromium, webkit } from 'playwright'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const BASE = process.env.BASE || 'http://localhost:5190'
+const SHOTS = process.argv.includes('--shots')
+const engine = process.env.ENGINE === 'webkit' ? webkit : chromium
+const name = engine.name()
+const ADMIN = /VITE_ADMIN_EMAILS=([^,\s]+)/.exec(readFileSync('.env.production', 'utf8'))[1]
+const D = 86_400_000, at = (d) => new Date(Date.now() - d * D)
+const day = (d) => new Date(Date.now() - d * D + 19_800_000).toISOString().slice(0, 10)
+
+const users = { m1: { name: 'Ravi Kumar', phone: '9848012345' }, m2: { name: 'Bhavani', phone: '' }, s1: { name: 'Siri', phone: '9000000001' } }
+const O = (id, biz, o = {}) => [id, { businessName: biz, category: 'promotional', status: 'completed', soldByName: 'Siri', createdAt: at(2), ...o }]
+const J = (id, orderId, who, code, biz, o = {}) => [id, { orderId, assignedTo: who, uniqueId: code, businessName: biz, category: 'promotional', status: 'completed', assignedAt: at(2), completedAt: at(1), ...o }]
+const orders = Object.fromEntries([
+  O('o1', 'Sri Sai Silks and Sarees Wholesale Shopping Mall'), O('o2', 'Jemini Tiffins'), O('o3', 'Anusha Europe Fashion'), O('o4', 'Kalyan Motors', { status: 'assigned' }),
+  O('o5', 'New Shop', { status: 'unassigned', createdAt: at(0) }), O('o6', 'Poster Shop', { category: 'poster', status: 'unassigned' }), O('o7', 'Gone', { status: 'cancelled' }), O('o8', 'Old Sale', { createdAt: at(20) }),
+])
+const jobs = Object.fromEntries([
+  J('j1', 'o1', 'm1', 'P201', orders.o1.businessName), J('j2', 'o2', 'm1', 'P202', 'Jemini Tiffins', { driveUploadedAt: at(1) }), J('j3', 'o3', 'm2', 'P203', 'Anusha Europe Fashion'),
+  J('j4', 'o4', 'm2', 'P204', 'Kalyan Motors', { status: 'in_progress', completedAt: null }), J('j5', null, 'm1', 'W050', 'Nani Birthday', { category: 'wishes', completedAt: at(0) }), J('j8', 'o8', 'm1', 'P150', 'Old Sale', { assignedAt: at(20), completedAt: at(19) }),
+])
+const siteFiles = { [day(1)]: [{ src: 'x', id: 'copyA', name: 'Jemini-Santa.mp4', date: day(1), status: 'live' }, { src: 'y', id: 'copyB', name: 'P203 - Anusha.mp4', date: day(1), status: 'live' }] }
+
+const enc = (v) => (v === null ? { nullValue: null } : v instanceof Date ? { timestampValue: v.toISOString() } : typeof v === 'number' ? { integerValue: String(v) } : typeof v === 'boolean' ? { booleanValue: v } : { stringValue: v })
+const docOf = (c, id, d) => ({ name: `projects/dts-manager/databases/(default)/documents/${c}/${id}`, fields: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, enc(v)])), createTime: at(1).toISOString(), updateTime: at(1).toISOString() })
+const jwt = (c) => ['{"alg":"none"}', JSON.stringify(c), 'x'].map((x) => Buffer.from(x).toString('base64url')).join('.')
+
+const browser = await engine.launch()
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+await ctx.addInitScript(() => sessionStorage.setItem('dts.intro', '1'))
+let osMode = 'ok', osReads = [], writes = 0, reads = 0
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+await ctx.route((u) => u.host !== new URL(BASE).host || u.pathname.startsWith('/api/'), async (r) => {
+  const q = r.request(), url = q.url()
+  if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+  const ok = (json, status = 200) => r.fulfill({ status, json, headers: cors })
+  if (url.includes('/api/sync')) {
+    const b = q.postDataJSON()
+    assert.ok(['status', 'day'].includes(b.action), 'the tracking never changes the video sync')
+    if (b.action === 'day') return ok({ day: b.day, items: siteFiles[b.day] ?? [] })
+    return ok({ run: null, live: 2, check: [], held: [], failed: [], hidden: [], categories: [], days: Object.keys(siteFiles).map((date) => ({ date, live: siteFiles[date].length, skipped: 0 })) })
+  }
+  if (/signInWithPassword/.test(url)) {
+    const b = q.postDataJSON()
+    if (b.password !== 'right') return ok({ error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS' } }, 400)
+    const now = Math.floor(Date.now() / 1000)
+    return ok({ localId: b.email, email: b.email, idToken: jwt({ sub: b.email, user_id: b.email, email: b.email, iat: now, exp: now + 3600 }), refreshToken: 'r', expiresIn: '3600', registered: true })
+  }
+  if (/accounts:lookup/.test(url)) {
+    const c = JSON.parse(Buffer.from(q.postDataJSON().idToken.split('.')[1], 'base64url'))
+    return ok({ users: [{ localId: c.sub, email: c.email, emailVerified: true, providerUserInfo: [], createdAt: '1', lastLoginAt: '1' }] })
+  }
+  if (url.includes('firestore') && url.includes('dts-manager')) {
+    if (!/:runQuery|:batchGet/.test(url)) { writes++; return ok({}, 403) }
+    if (osMode === 'denied') return ok({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'no' } }, 403)
+    if (osMode === 'quota') return ok({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'quota' } }, 429)
+    const body = JSON.parse(q.postData())
+    reads++
+    if (body.documents) return ok(body.documents.map((d) => ({ missing: d, readTime: at(0).toISOString() })))
+    const s = body.structuredQuery, c = s.from[0].collectionId, f = s.where?.fieldFilter
+    osReads.push(`${c} ${f ? `${f.field.fieldPath} ${f.op}` : 'all'}`)
+    const rows = Object.entries({ users, orders, work_assignments: jobs }[c]).filter(([, d]) => !f || d[f.field.fieldPath] >= new Date(f.value.timestampValue))
+    return ok(rows.length ? rows.map(([id, d]) => ({ document: docOf(c, id, d), readTime: at(0).toISOString() })) : [{ readTime: at(0).toISOString() }])
+  }
+  return r.abort()
+})
+const page = await ctx.newPage()
+page.setDefaultTimeout(12000)
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+const num = async (k) => { await page.waitForTimeout(0); return (await page.getByTestId(`os-${k}`).locator('.adm-count').innerText()).trim() }
+const nums = async () => Promise.all(['sales', 'assigned', 'done', 'uploaded', 'pending', 'site'].map(num))
+const until = async (want) => { for (let i = 0; i < 60; i++) { if (JSON.stringify(await nums()) === JSON.stringify(want)) return; await page.waitForTimeout(100) } assert.deepEqual(await nums(), want) }
+const shot = async (n, sizes = [[390, 844], [1440, 900]]) => {
+  if (!SHOTS) return
+  for (const [w, h] of sizes) {
+    await page.setViewportSize({ width: w, height: h })
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: `shots-review/os-${n}-${name}-${w}.png`, fullPage: true })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+}
+try {
+  await page.goto(BASE + '/admin')
+  await page.getByTestId('admin-id').fill(ADMIN)
+  await page.getByTestId('admin-password').fill('right')
+  await page.getByTestId('admin-submit').click()
+  await page.getByRole('tab', { name: 'DTS OS Sales Tracking' }).click({ timeout: 20000 })
+  await page.getByTestId('os-signin').waitFor()
+  await shot('signin')
+  await page.getByTestId('os-email').fill('boss@os.test')
+  await page.getByTestId('os-password').fill('wrong')
+  await page.getByTestId('os-submit').click()
+  await page.getByText('ID leka password thappu.').waitFor()
+  await page.getByTestId('os-password').fill('right')
+  await page.getByTestId('os-submit').click()
+  await page.getByTestId('os-board').waitFor()
+  console.log('PASS asks for the OS sign-in once, a wrong password is explained')
+
+  // 7 days: 5 video sales + 1 job without a sale; o8 is older, poster and cancelled are left out
+  await until(['5', '5', '4', '1', '3', '2'])
+  assert.match(await page.getByTestId('os-assigned').innerText(), /1 inka assign avvaledu/)
+  assert.match(await page.getByTestId('os-left').innerText(), /1 posters, 1 cancel/)
+  assert.deepEqual(osReads.sort(), ['orders createdAt GREATER_THAN_OR_EQUAL', 'users all', 'work_assignments assignedAt GREATER_THAN_OR_EQUAL'])
+  console.log('PASS six numbers are right, posters and cancelled left out, three reads only')
+
+  const who = page.getByTestId('os-person')
+  assert.match(await who.nth(0).innerText(), /^2\s+Ravi Kumar[\s\S]*Sri Sai Silks[\s\S]*Nani Birthday/)
+  const wa = new URL(await who.nth(0).getByTestId('os-remind').getAttribute('href'))
+  assert.equal(wa.pathname, '/919848012345')
+  assert.match(wa.searchParams.get('text'), /P201 - Sri Sai Silks[\s\S]*W050 - Nani Birthday/)
+  await who.nth(1).getByRole('button', { expanded: false }).click()
+  await who.nth(1).getByText('Website lo undi', { exact: true }).waitFor()
+  console.log('PASS who did not upload, most first, with a ready WhatsApp reminder; a video already on the website is marked')
+  await shot('pending')
+  await page.getByTestId('os-sales').click()
+  assert.match(await who.nth(0).innerText(), /Siri[\s\S]*New Shop[\s\S]*Assign avvaledu/)
+  await shot('sales')
+  await page.getByTestId('os-site').click()
+  assert.ok((await page.getByText('Website lo dorakaledu').count()) >= 1)
+
+  const before = reads
+  await page.getByRole('button', { name: '30 rojulu' }).click()
+  await until(['6', '6', '5', '1', '4', '2'])
+  await page.getByRole('button', { name: '7 rojulu' }).click()
+  await until(['5', '5', '4', '1', '3', '2'])
+  assert.equal(reads - before, 2, 'going back to a period reads nothing again')
+  console.log('PASS 30 days adds the older sale; switching back costs no OS reads')
+
+  await page.getByTestId('os-pending').click()
+  for (const w of [360, 390, 412, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width: w, height: 844 })
+    await page.waitForTimeout(120)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `sideways scroll at ${w}`)
+    const bad = await page.locator('[data-testid=os-board] button, [data-testid=os-board] a[data-testid]').evaluateAll((l) => l.filter((x) => { const b = x.getBoundingClientRect(); return b.height < 43.5 || b.right > innerWidth || x.scrollWidth > x.clientWidth + 1 }).map((x) => x.innerText))
+    assert.deepEqual(bad, [], `small or cut buttons at ${w}`)
+    const cut = await page.locator('.adm-title h1').evaluate((h) => ((l) => l.some((s) => s.right > innerWidth || Math.abs(s.top - l[0].top) > 8))([...h.querySelectorAll('span')].map((s) => s.getBoundingClientRect())))
+    assert.equal(cut, false, `title cut at ${w}`)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  console.log('PASS 360-1440: no sideways scroll, no cut title, buttons 44 px')
+
+  await page.reload()
+  await page.getByRole('tab', { name: 'DTS OS Sales Tracking' }).click({ timeout: 20000 })
+  await page.getByTestId('os-board').waitFor()
+  osMode = 'quota'
+  await page.getByTestId('os-refresh').click()
+  await page.getByText('free limit aipoyindi').waitFor({ timeout: 20000 })
+  osMode = 'denied'
+  await page.getByRole('button', { name: 'Malli try cheyyandi' }).click()
+  await page.getByText('permission ledu').waitFor({ timeout: 20000 })
+  osMode = 'ok'
+  await page.getByRole('button', { name: 'Malli try cheyyandi' }).click()
+  await until(['5', '5', '4', '1', '3', '2'])
+  await page.getByTestId('os-signout').click()
+  await page.getByTestId('os-signin').waitFor()
+  await page.getByTestId('os-email').fill('boss@os.test')
+  await page.getByTestId('os-password').fill('right')
+  await page.getByTestId('os-submit').click()
+  await page.getByTestId('os-board').waitFor()
+  await page.getByTestId('admin-signout').click()
+  await page.getByTestId('admin-id').fill(ADMIN)
+  await page.getByTestId('admin-password').fill('right')
+  await page.getByTestId('admin-submit').click()
+  await page.getByRole('tab', { name: 'DTS OS Sales Tracking' }).click({ timeout: 20000 })
+  await page.getByTestId('os-signin').waitFor() // leaving the admin also leaves the OS
+  assert.equal(writes, 0, 'nothing may be written to the OS')
+  assert.deepEqual(errors, [])
+  console.log('PASS stays signed in after a reload, limit and permission errors explained, other ID, no writes to the OS, no page errors')
+} catch (e) {
+  await page.screenshot({ path: `shots-review/os-FAIL-${name}.png` }).catch(() => {})
+  console.log('errors:', errors)
+  throw e
+} finally {
+  await browser.close()
+}
