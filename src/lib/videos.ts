@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import cats from '../data/video-cats.json'
 import festivalSeed from '../data/festival-seed.json'
+import langSeed from '../data/lang-seed.json'
 
 export interface AdVideo {
   id: string
@@ -45,6 +46,8 @@ export interface AdVideo {
   festival?: string
   /** package from the team's file name or the admin (0 = no tag); null or missing = by length */
   price?: number | null
+  /** 'Telugu' | 'Hindi' | 'Tamil' | 'Kannada' | 'English'; missing = Telugu */
+  language?: string
 }
 export interface VideoCat {
   category: string
@@ -77,7 +80,23 @@ export const priceOf = (v: Pick<AdVideo, 'duration' | 'price'>) => {
   return PRICES.find((p) => s >= p.from && s <= p.to)?.price ?? null
 }
 
-type Synced = { videos: (Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'sizeMB' | 'desc' | 'festival' | 'price'>)[]; hidden: string[] }
+/**
+ * Languages (founder 2 Jan 2027). Same names as LANGS in scripts/drive-sync/Code.gs: the file or folder name, else the letters
+ * on screen, else Telugu (most DTS ads). `words` = what a customer may type for it.
+ */
+export const LANGS = [
+  { name: 'Telugu', slug: 'telugu', te: 'తెలుగు', words: ['telugu', 'తెలుగు'] },
+  { name: 'Hindi', slug: 'hindi', te: 'హిందీ', words: ['hindi', 'हिंदी', 'हिन्दी', 'హిందీ'] },
+  { name: 'Tamil', slug: 'tamil', te: 'తమిళం', words: ['tamil', 'தமிழ்', 'తమిళ్', 'తమిళం'] },
+  { name: 'Kannada', slug: 'kannada', te: 'కన్నడ', words: ['kannada', 'ಕನ್ನಡ', 'కన్నడ'] },
+  { name: 'English', slug: 'english', te: 'ఇంగ్లీష్', words: ['english', 'ఇంగ్లీష్', 'ఇంగ్లిష్'] },
+]
+export const langBySlug = (slug?: string | null) => LANGS.find((l) => l.slug === slug)
+export const langOf = (v: Pick<AdVideo, 'language'>) => v.language || 'Telugu'
+
+type Synced = { videos: (Pick<AdVideo, 'id' | 'category' | 'date' | 'duration' | 'sizeMB' | 'desc' | 'festival' | 'price' | 'language'>)[]; hidden: string[]; langs?: Record<string, string> }
+// Until the Google script that sends `language` is live: the videos whose Drive file or folder names said it on 2 Jan 2027.
+const LANG_SEED = langSeed as Record<string, string>
 
 // Until the Google script that sends `festival` is live: the New Year videos found by their Drive file names on 2 Jan 2027, else the AI's line.
 const SEED = new Set<string>(festivalSeed)
@@ -97,9 +116,10 @@ async function loadSynced(): Promise<Synced> {
 
 export const mergeVideos = (list: AdVideo[], s: Synced): AdVideo[] => {
   const hidden = new Set(s.hidden)
-  const fresh = s.videos.map((v) => ({ ...v, festival: festivalOf(v), title: `${v.category} ad`, thumbnail: `https://drive.google.com/thumbnail?id=${v.id}&sz=w480`, embed: `https://drive.google.com/file/d/${v.id}/preview` }))
+  const lang = (id: string, own?: string) => own || s.langs?.[id] || LANG_SEED[id] || undefined
+  const fresh = s.videos.map((v) => ({ ...v, language: lang(v.id, v.language), festival: festivalOf(v), title: `${v.category} ad`, thumbnail: `https://drive.google.com/thumbnail?id=${v.id}&sz=w480`, embed: `https://drive.google.com/file/d/${v.id}/preview` }))
   // newest first everywhere (founder rule); stable for equal dates
-  return [...fresh, ...list]
+  return [...fresh, ...list.map((v) => ({ ...v, language: lang(v.id, v.language) }))]
     .filter((v) => !hidden.has(v.id))
     .map((v, i) => [v, i] as const)
     .sort((a, b) => (b[0].date ?? '').localeCompare(a[0].date ?? '') || a[1] - b[1])

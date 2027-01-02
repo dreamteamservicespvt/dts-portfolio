@@ -1000,3 +1000,6 @@ html[data-menu] .video-pill { opacity: 0; pointer-events: none; }
 .cat-tick { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.25); transition: background 0.25s, box-shadow 0.25s; }
 .cat-tick.is-on { background: var(--grad); color: #fff; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .video-bar { transition: none; } }
+
+/* videos search: our own clear button only (Chrome and Safari add one to type="search") */
+.vs-input::-webkit-search-cancel-button, .vs-input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }

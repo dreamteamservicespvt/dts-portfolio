@@ -160,7 +160,7 @@ test('hide, unhide and change of business type', () => {
   assert.equal(w.files['copy-up'].parents[0], 'cat13')
   assert.match(w.post({ action: 'search' }).rows[0][1], /^Travel/)
   w.post({ action: 'set', what: 'hide', id: 'copy-up' })
-  assert.deepEqual(w.post({ action: 'public' }), { videos: [], hidden: [] }, 'a hidden new video is not even named')
+  assert.deepEqual(w.post({ action: 'public' }), { videos: [], langs: {}, hidden: [] }, 'a hidden new video is not even named')
   assert.equal(w.sharing['copy-up'], 'private/none', 'its Drive link is closed too')
   assert.equal(w.post({ action: 'search' }).rows.length, 0)
   w.post({ action: 'set', what: 'unhide', id: 'copy-up' })
@@ -330,4 +330,35 @@ test('package price: from the file name, set or cleared by the admin, else left 
   w.post({ action: 'set', what: 'price', src: 'Sri Sai_NewYear_499', price: '' })
   assert.equal(price()['copy-Sri Sai_NewYear_499'], 499, 'back to the file name')
   assert.throws(() => w.g.setItem({ what: 'price', src: 'Sri Sai_NewYear_499', price: '750' }), /Unknown price/)
+})
+
+test('language: file name, then folder, then the letters on screen, else Telugu; the admin can change it; older videos once', () => {
+  const w = world()
+  w.files.hindiDir = { id: 'hindiDir', name: 'HINDI', mimeType: 'application/vnd.google-apps.folder', parents: ['member'], trashed: false }
+  w.files.portrait = { id: 'portrait', name: '9:16(PORTRAIT)', mimeType: 'application/vnd.google-apps.folder', parents: ['hindiDir'], trashed: false }
+  w.video('tarazz hindi'); w.video('ROYAL_ENGLISH'); w.video('Fly ad', { parents: ['portrait'] }); w.video('Gowtham English Medium School')
+  w.ai['kannada shop'] = { language: 'Kannada' }; w.video('kannada shop') // name wins anyway
+  w.ai.tamilframe = { language: 'Tamil' }; w.video('tamilframe')
+  w.video('Sri Sai Engineering') // "eng" only as its own word
+  w.video('MIRACLE telugu english') // two languages in a name: no answer from the name
+  w.sync()
+  const lang = () => Object.fromEntries(w.post({ action: 'public' }).videos.map((x) => [x.id.replace('copy-', ''), x.language]))
+  assert.deepEqual(lang(), { 'tarazz hindi': 'Hindi', ROYAL_ENGLISH: 'English', 'Fly ad': 'Hindi', 'kannada shop': 'Kannada', tamilframe: 'Tamil', 'Sri Sai Engineering': 'Telugu', 'MIRACLE telugu english': 'Telugu', 'Gowtham English Medium School': 'Telugu' })
+  w.post({ action: 'set', what: 'language', src: 'Sri Sai Engineering', language: 'English' })
+  assert.equal(lang()['Sri Sai Engineering'], 'English')
+  w.post({ action: 'set', what: 'language', src: 'Sri Sai Engineering', language: '' })
+  assert.equal(lang()['Sri Sai Engineering'], 'Telugu', 'back to automatic')
+  assert.throws(() => w.g.setItem({ what: 'language', src: 'tamilframe', language: 'French' }), /Unknown language/)
+  // older videos: by the Drive name, else the AI; only the ones not in Telugu go to the site
+  w.video('oldHin', { name: 'visiontek hindi.mp4' }); w.video('oldTam'); w.video('oldTel')
+  w.ai.oldTam = { language: 'Tamil' }
+  // an older site video named by its type; the team's file of the same video (same md5) says Kannada
+  w.files.oldKan = { id: 'oldKan', name: 'Jewellery ad.mp4', mimeType: 'video/mp4', md5Checksum: 'md5-kanSrc-0000000000000', parents: ['cat18'], trashed: false }
+  const st = JSON.parse(w.stored[w.props.FILE_state])
+  st.items.kanSrc = { file: { id: 'kanSrc', name: 'Kannada 2.mp4', md5: 'md5-kanSrc-00000', parent: 'day' }, status: 'skip', why: 'duplicate' }
+  w.stored[w.props.FILE_state] = JSON.stringify(st)
+  w.site = [{ id: 'oldHin', category: 'Jewellery' }, { id: 'oldTam', category: 'Jewellery' }, { id: 'oldTel', category: 'Jewellery' }, { id: 'oldKan', category: 'Jewellery' }]
+  w.g.tick()
+  assert.equal(w.props.LANG_PASS, 'done')
+  assert.deepEqual(w.post({ action: 'public' }).langs, { oldHin: 'Hindi', oldTam: 'Tamil', oldKan: 'Kannada' })
 })

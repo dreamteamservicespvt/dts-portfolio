@@ -27,5 +27,15 @@ export function jsonLd(c, site) {
       ? { offers: { '@type': 'Offer', priceCurrency: 'INR', priceSpecification: { '@type': 'PriceSpecification', minPrice: s.fromPrice, priceCurrency: 'INR' } } }
       : {}),
   }))
-  return { '@context': 'https://schema.org', '@graph': [org, ...svc] }
+  // the site search box in Google results opens the videos search (src/pages/AdVideos.tsx reads ?q=)
+  const web = {
+    '@type': 'WebSite',
+    '@id': `${site}/#website`,
+    url: `${site}/`,
+    name: co.name,
+    inLanguage: ['en', 'te'],
+    publisher: { '@id': `${site}/#org` },
+    potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${site}/ads/videos?q={search_term_string}` }, 'query-input': 'required name=search_term_string' },
+  }
+  return { '@context': 'https://schema.org', '@graph': [web, org, ...svc] }
 }

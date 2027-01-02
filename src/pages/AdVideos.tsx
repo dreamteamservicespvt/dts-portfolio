@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Play, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Languages, Play, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { portal } from '../lib/portal'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -13,7 +13,9 @@ import { absUrl } from '../lib/site'
 import { catShort } from '../lib/videoLook'
 import te from '../data/te.json'
 import { useLang } from '../i18n/lang'
-import { type AdVideo, FESTIVALS, FESTIVALS_SLUG, PRICES, VIDEO_CATS, catByName, catBySlug, driveView, festBySlug, loadVideos, monthLabel, priceOf, searchVideos } from '../lib/videos'
+import { type AdVideo, FESTIVALS, FESTIVALS_SLUG, LANGS, PRICES, VIDEO_CATS, catByName, catBySlug, driveView, festBySlug, langBySlug, langOf, loadVideos, monthLabel, priceOf, searchVideos } from '../lib/videos'
+import { buildVocab, loadSearchWords, parseQuery } from '../lib/search'
+import { VideoSearch, type Popular } from '../components/VideoSearch'
 import festivalSeed from '../data/festival-seed.json'
 import { useSeo } from '../seo/useSeo'
 import NotFound from './NotFound'
@@ -81,7 +83,8 @@ export default function AdVideos() {
   useVideosApp(viewSlug)
   const [all, setAll] = useState<AdVideo[] | null>(null)
   const [err, setErr] = useState(false)
-  const [q, setQ] = useState('')
+  // ?q= keeps a search shareable and lets Google's site search box open it (SearchAction in scripts/jsonld.mjs)
+  const [q, setQ] = useState(() => params.get('q') ?? '')
   const [limit, setLimit] = useState(PAGE)
   const gridTop = useRef<HTMLDivElement>(null)
   const [sheet, setSheet] = useState(false)
@@ -107,11 +110,50 @@ export default function AdVideos() {
   }, [])
   useEffect(load, [load])
 
+  // Search (founder 2 Jan 2027): words for a language, festival, price or business type become filters, the rest is
+  // spelled against the site's words and searched by meaning. A wrong spelling still finds it.
+  const [exact, setExact] = useState(false)
+  useEffect(() => setExact(false), [q])
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [words, setWords] = useState<[string, number][]>([])
+  const wantWords = searchOpen || !!q
+  useEffect(() => {
+    if (wantWords) loadSearchWords().then(setWords)
+  }, [wantWords])
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      const p = new URLSearchParams(window.location.search)
+      if ((p.get('q') ?? '') === q.trim()) return
+      if (q.trim()) p.set('q', q.trim())
+      else p.delete('q')
+      setParams(p, { replace: true })
+    }, 500)
+    return () => window.clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q])
+  const langSel = langBySlug(params.get('lang'))
+  const langLabel = useCallback((n: string) => (lang === 'te' ? LANGS.find((l) => l.name === n)?.te || n : n), [lang])
+  const langCounts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const v of all ?? []) m.set(langOf(v), (m.get(langOf(v)) ?? 0) + 1)
+    return m
+  }, [all])
+  const vocab = useMemo(() => {
+    if (!all) return null
+    const c = new Map<string, number>()
+    const f = new Map<string, number>()
+    for (const v of all) {
+      if (!v.festival) c.set(v.category, (c.get(v.category) ?? 0) + 1)
+      if (v.festival) f.set(v.festival, (f.get(v.festival) ?? 0) + 1)
+    }
+    return buildVocab({ cat: c, fest: f, lang: langCounts }, words)
+  }, [all, words, langCounts])
   const query = q.trim().toLowerCase()
-  const catMatches = useCallback((c: string) => !query || c.toLowerCase().includes(query) || (CAT_TE[c] ?? '').toLowerCase().includes(query), [query])
-  // A business type's name filters by type, newest first. Any other words search by meaning, best first.
-  const typed = !!query && VIDEO_CATS.categories.some((c) => catMatches(c.category))
-  const smart = query.length >= 3 && !typed ? query : ''
+  const intent = useMemo(() => parseQuery(q, vocab, exact), [q, vocab, exact])
+  const langName = intent.lang ?? langSel?.name
+  const base = useMemo(() => (all && langName ? all.filter((v) => langOf(v) === langName) : all), [all, langName])
+  // the meaning search gets the whole query as understood (spelling fixed), so "best jewellery offer" ranks jewellery offers
+  const smart = intent.rest.length >= 3 ? intent.fixed : ''
   const [found, setFound] = useState<{ q: string; ids: string[] | null } | null>(null)
   useEffect(() => {
     if (!smart) return
@@ -125,36 +167,42 @@ export default function AdVideos() {
     }
   }, [smart])
   const searching = !!smart && found?.q !== smart
-  const chips = VIDEO_CATS.categories.filter((c) => smart || catMatches(c.category) || c.slug === active?.slug)
+  const chips = VIDEO_CATS.categories.filter((c) => !intent.cats.length || intent.cats.includes(c.category) || c.slug === active?.slug)
   const counts = useMemo(() => {
     const m = new Map<string, number>()
-    for (const v of all ?? []) if (!v.festival) m.set(v.category, (m.get(v.category) ?? 0) + 1) // a festival video moves to Festivals, never in two places
+    for (const v of base ?? []) if (!v.festival) m.set(v.category, (m.get(v.category) ?? 0) + 1) // a festival video moves to Festivals, never in two places
     return m
-  }, [all])
+  }, [base])
   const countOf = (c: { category: string; count: number }) => (all ? counts.get(c.category) ?? 0 : c.count)
-  const festAll = useMemo(() => (all ?? []).filter((v) => v.festival && (!fest || v.festival === fest.name)), [all, fest])
-  const festTotal = all ? all.filter((v) => v.festival).length : festivalSeed.length
-  const showFestChip = festTotal > 0 && (!query || inFest || `festivals new year ${t('videos.festivals')} ${FESTIVALS.map((f) => f.te).join(' ')}`.toLowerCase().includes(query))
+  const festAll = useMemo(() => (base ?? []).filter((v) => v.festival && (!fest || v.festival === fest.name)), [base, fest])
+  const festTotal = base ? base.filter((v) => v.festival).length : festivalSeed.length
+  const showFestChip = festTotal > 0 && (!query || inFest || !!intent.fest)
   const list = useMemo(() => {
-    if (!all) return []
-    const inCat = inFest
-      ? festAll.filter((v) => (!price || priceOf(v) === price) && (!typeCat || v.category === typeCat.category))
-      : active
-        ? all.filter((v) => !v.festival && v.category === active.category)
-        : all
-    if (smart && found?.q === smart && !found.ids) {
-      // meaning search not available: any word that names a business type still finds it
-      const w = smart.split(/\s+/).filter((x) => x.length > 2)
-      return inCat.filter((v) => w.some((x) => `${v.category} ${CAT_TE[v.category] ?? ''}`.toLowerCase().split(/[\s,&]+/).some((c) => c.startsWith(x))))
+    if (!base) return []
+    // a search that names a type or festival looks everywhere; other words search the list on screen
+    const scoped = !intent.cats.length && !intent.fest
+    let out = !scoped
+      ? base
+      : inFest
+        ? festAll.filter((v) => (!price || priceOf(v) === price) && (!typeCat || v.category === typeCat.category))
+        : active
+          ? base.filter((v) => !v.festival && v.category === active.category)
+          : base
+    if (intent.fest) out = out.filter((v) => v.festival === intent.fest)
+    if (intent.price) out = out.filter((v) => v.festival && priceOf(v) === intent.price)
+    if (intent.cats.length) out = out.filter((v) => intent.cats.includes(v.category) && (inFest || !!intent.fest || !v.festival))
+    if (!smart) return out
+    if (found?.q === smart && !found.ids) {
+      // meaning search not available: a type or festival in the words is enough; else they find a type, its Telugu name or the line on the video
+      if (!scoped) return out
+      const w = intent.rest.split(/\s+/).filter((x) => x.length > 2)
+      return out.filter((v) => w.some((x) => `${v.category} ${CAT_TE[v.category] ?? ''} ${v.desc ?? ''}`.toLowerCase().includes(x)))
     }
-    if (smart) {
-      const at = new Map((found?.q === smart ? found.ids ?? [] : []).map((id, i) => [id, i]))
-      return inCat.filter((v) => at.has(v.id)).sort((a, b) => at.get(a.id)! - at.get(b.id)!)
-    }
-    return active || inFest || !query ? inCat : inCat.filter((v) => catMatches(v.category))
-  }, [all, active, inFest, festAll, price, typeCat, query, smart, found, catMatches])
+    const at = new Map((found?.q === smart ? found.ids ?? [] : []).map((id, i) => [id, i]))
+    return out.filter((v) => at.has(v.id)).sort((a, b) => at.get(a.id)! - at.get(b.id)!)
+  }, [base, active, inFest, festAll, price, typeCat, intent, smart, found])
 
-  useEffect(() => setLimit(PAGE), [cat, price, typeCat?.slug, query])
+  useEffect(() => setLimit(PAGE), [cat, price, typeCat?.slug, query, langName])
   // Festival filters: each count follows the other filter (₹499 counts only the chosen business, and the other way round)
   const priceChips = PRICES.map((p) => ({ ...p, n: festAll.filter((v) => priceOf(v) === p.price && (!typeCat || v.category === typeCat.category)).length }))
   const typeChips = useMemo(() => {
@@ -183,8 +231,22 @@ export default function AdVideos() {
 
   // measured on a plain marker above the sticky bar: the bar itself never reports a position above its sticky line
   const gridY = () => gridTop.current?.getBoundingClientRect().top ?? null
+  // the language and the search stay when the type changes
+  const keep = () => {
+    const p = new URLSearchParams([...(langSel ? [['lang', langSel.slug]] : []), ...(q.trim() ? [['q', q.trim()]] : [])]).toString()
+    return p ? `?${p}` : ''
+  }
+  const setLang = (slug: string | null) => {
+    const p = new URLSearchParams(params)
+    if (slug) p.set('lang', slug)
+    else p.delete('lang')
+    setParams(p, { replace: true })
+    setLangOpen(null)
+  }
+  const [langOpen, setLangOpen] = useState<'drop' | 'sheet' | null>(null)
+  const langBtn = useRef<HTMLButtonElement>(null)
   const pick = (slug: string | null) => {
-    nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
+    nav((slug ? `/ads/videos/${slug}` : '/ads/videos') + keep(), { replace: true })
     const y = gridY()
     if (y !== null && y < pillLine() + 2) window.scrollTo({ top: window.scrollY + y - PILL_LINE, behavior: 'instant' }) // start the new list just under the pill // already inside the list: start the new list from its first row
   }
@@ -194,7 +256,7 @@ export default function AdVideos() {
   const listTop = () => (barRef.current ? docTop(barRef.current) - (isPhone() ? 0 : 72) : 0)
   // the gallery: "Watch all <type> ads" / "All videos" opens that part of the grid below it
   const openCat = (slug: string | null) => {
-    nav(slug ? `/ads/videos/${slug}` : '/ads/videos', { replace: true })
+    nav((slug ? `/ads/videos/${slug}` : '/ads/videos') + keep(), { replace: true })
     window.scrollTo({ top: listTop(), behavior: 'smooth' })
   }
   // A shared business-type link opens on that type's videos, not on the hero (founder 29 Dec). One jump, before
@@ -248,47 +310,44 @@ export default function AdVideos() {
   }
 
   if (cat && !active && !inFest) return <NotFound />
-  const total = all?.length ?? VIDEO_CATS.total
+  const total = base?.length ?? VIDEO_CATS.total
   // what is on screen: a festival (with its filters), a business type, or everything
   const festLabel = [fest ? festName(fest.name) : t('videos.festivals'), price && `₹${price}`, typeCat && catName(typeCat.category)].filter(Boolean).join(' · ')
-  const viewName = inFest ? festLabel : active ? catName(active.category) : t('videos.all')
-  const viewCount = inFest ? (all ? list.length : festivalSeed.length) : active ? countOf(active) : total
+  const viewName = [langSel && langLabel(langSel.name), inFest ? festLabel : active ? catName(active.category) : t('videos.all')].filter(Boolean).join(' · ')
+  const viewCount = query ? list.length : inFest ? (all ? list.length : festivalSeed.length) : active ? countOf(active) : total
   const shareItem = (slug: string | null): ShareItem => {
     if (inFest) {
-      const q = new URLSearchParams([...(price ? [['price', String(price)]] : []), ...(typeCat ? [['type', typeCat.slug]] : [])]).toString()
+      const q = new URLSearchParams([...(price ? [['price', String(price)]] : []), ...(typeCat ? [['type', typeCat.slug]] : []), ...(langSel ? [['lang', langSel.slug]] : [])]).toString()
       return { path: `/ads/videos/${cat}${q ? `?${q}` : ''}`, title: `${festLabel} · ${viewCount.toLocaleString('en-IN')} ${t('videos.adVideos')}` }
     }
     const c = slug ? catBySlug(slug) : undefined
+    const lq = langSel ? `?lang=${langSel.slug}` : ''
+    const ln = langSel ? `${langLabel(langSel.name)} · ` : ''
     return c
-      ? { path: `/ads/videos/${c.slug}`, title: `${catName(c.category)} · ${countOf(c).toLocaleString('en-IN')} ${t('videos.adVideos')}` }
-      : { path: '/ads/videos', title: `${t('videos.title')} · ${total.toLocaleString('en-IN')}` }
+      ? { path: `/ads/videos/${c.slug}${lq}`, title: `${ln}${catName(c.category)} · ${countOf(c).toLocaleString('en-IN')} ${t('videos.adVideos')}` }
+      : { path: `/ads/videos${lq}`, title: `${ln}${t('videos.title')} · ${total.toLocaleString('en-IN')}` }
   }
   const nowShared = shareItem(active?.slug ?? null)
+  const popular: Popular[] = [
+    ...(festTotal ? FESTIVALS.map((f) => ({ key: f.slug, label: festName(f.name), n: festTotal, run: () => pick(f.slug) })) : []),
+    ...[...VIDEO_CATS.categories].sort((a, b) => countOf(b) - countOf(a)).slice(0, 6).map((c) => ({ key: c.slug, label: catName(c.category), n: countOf(c), run: () => (setQ(''), pick(c.slug)) })),
+    ...LANGS.filter((l) => l.name !== 'Telugu' && (langCounts.get(l.name) ?? 0) > 0).map((l) => ({ key: `lang-${l.slug}`, label: langLabel(l.name), n: langCounts.get(l.name) ?? 0, run: () => setLang(l.slug) })),
+  ]
+  const understood = [intent.lang && langLabel(intent.lang), intent.fest && festName(intent.fest), intent.price && `₹${intent.price}`, ...intent.cats.map((c) => catName(c))].filter(Boolean) as string[]
   const shown = list.slice(0, limit)
   return (
     <>
       <AdGallery title={t('videos.title')} sub={t('videos.sub')} activeSlug={active?.slug} catName={catName} paused={!!current || sheet} onOpen={openCat} total={total} countOf={countOf} ready={!!all} onIdle={() => glideTo(listTop())} />
 
-      <div ref={barRef} className={`video-bar relative z-30 transition-opacity duration-300 ${stuck ? 'pointer-events-none opacity-0' : ''}`} data-testid="video-bar">
+      <div ref={barRef} className={`video-bar relative ${searchOpen ? 'z-[85]' : 'z-30'} transition-opacity duration-300 ${stuck ? 'pointer-events-none opacity-0' : ''}`} data-testid="video-bar">
         <div className="container-x flex flex-col gap-2 py-2.5 lg:flex-row lg:items-center lg:gap-4">
           <div className="flex items-center gap-2 lg:w-[340px] lg:shrink-0">
-          <label className="relative flex min-h-[44px] flex-1 items-center">
-            <Search size={18} className="pointer-events-none absolute left-4 text-ink-3" aria-hidden />
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t('videos.search')}
-              aria-label={t('videos.search')}
-              className="h-11 w-full rounded-full bg-surface pl-11 pr-11 text-[16px] shadow-card outline-none ring-1 ring-[rgb(var(--line)/0.08)] focus:ring-2 focus:ring-[rgb(var(--accent))]"
-              data-testid="video-search"
-            />
-            {q && (
-              <button type="button" onClick={() => setQ('')} aria-label={t('videos.clear')} className="absolute right-1 grid h-9 w-9 place-items-center rounded-full text-ink-3 hover:bg-surface-2">
-                <X size={17} />
-              </button>
-            )}
-          </label>
+          <VideoSearch value={q} onChange={setQ} vocab={vocab} popular={popular} catName={catName} onOpen={(o) => {
+              setSearchOpen(o)
+              // laptops: the box can sit at the bottom of the screen under the hero; bring it up so the suggestions show
+              const r = barRef.current?.getBoundingClientRect()
+              if (o && r && window.matchMedia('(min-width: 1024px)').matches && r.top > window.innerHeight * 0.45) window.scrollTo({ top: listTop(), behavior: 'smooth' })
+            }} onDone={() => window.scrollTo({ top: listTop(), behavior: 'smooth' })} />
           <button
             type="button"
             onClick={() => setSheet(true)}
@@ -304,6 +363,18 @@ export default function AdVideos() {
           </div>
           <div ref={chipRow} className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0" role="toolbar" aria-label={t('videos.title')}>
             <Chip on={!active && !inFest} onClick={() => pick(null)} label={t('videos.all')} n={total} testId="video-chip-all" />
+            <button
+              ref={langBtn}
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={!!langOpen}
+              onClick={() => setLangOpen(langOpen ? null : window.matchMedia('(min-width: 1024px)').matches ? 'drop' : 'sheet')}
+              className={`chip shrink-0 min-h-[40px] ${langSel ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 shadow-card hairline'}`}
+              data-testid="lang-menu"
+            >
+              <Languages size={16} aria-hidden /> {langSel ? langLabel(langSel.name) : t('videos.language')}
+              <ChevronDown size={16} aria-hidden className={`transition-transform duration-300 ${langOpen === 'drop' ? 'rotate-180' : ''}`} />
+            </button>
             {showFestChip && (
               // one chip (founder 2 Jan): the name opens the festival videos, the ▾ on its right opens their filters
               <span className={`chip shrink-0 !gap-0 !p-0 min-h-[40px] overflow-hidden ${inFest ? 'bg-ink text-canvas' : 'bg-surface text-ink-2 shadow-card hairline'}`}>
@@ -333,6 +404,23 @@ export default function AdVideos() {
             ))}
           </div>
         </div>
+        <FestMenu
+          open={langOpen}
+          onClose={() => setLangOpen(null)}
+          trigger={langBtn}
+          title={t('videos.language')}
+          heading={t('videos.language')}
+          showLabel={`${t('videos.show')} · ${viewCount.toLocaleString('en-IN')}`}
+          groups={[
+            {
+              label: t('videos.language'),
+              items: [
+                { key: 'lang-all', label: t('videos.allLanguages'), n: all?.length ?? VIDEO_CATS.total, on: !langSel, pick: () => setLang(null) },
+                ...LANGS.filter((l) => (langCounts.get(l.name) ?? 0) > 0 || langSel?.slug === l.slug).map((l) => ({ key: `lang-${l.slug}`, label: langLabel(l.name), n: langCounts.get(l.name) ?? 0, on: langSel?.slug === l.slug, pick: () => setLang(langSel?.slug === l.slug ? null : l.slug) })),
+              ],
+            },
+          ]}
+        />
         {showFestChip && (
           <FestMenu
             open={festOpen}
@@ -343,7 +431,7 @@ export default function AdVideos() {
             groups={[
               {
                 label: t('videos.festivals'),
-                items: FESTIVALS.map((f) => ({ key: `fest-${f.slug}`, label: festName(f.name), n: (all ?? []).filter((v) => v.festival === f.name).length || (all ? 0 : festivalSeed.length), on: fest?.slug === f.slug, pick: () => pick(fest?.slug === f.slug ? FESTIVALS_SLUG : f.slug) })),
+                items: FESTIVALS.map((f) => ({ key: `fest-${f.slug}`, label: festName(f.name), n: (base ?? []).filter((v) => v.festival === f.name).length || (all ? 0 : festivalSeed.length), on: fest?.slug === f.slug, pick: () => pick(fest?.slug === f.slug ? FESTIVALS_SLUG : f.slug) })),
               },
               {
                 label: t('videos.price'),
@@ -388,10 +476,29 @@ export default function AdVideos() {
 
       <div className="container-x flex items-center gap-2 pt-3">
         <p className="mr-auto hidden min-w-0 truncate text-[17px] font-bold sm:block">
-          {active || inFest ? viewName : t('videos.allVideos')} <span className="font-semibold tabular-nums text-ink-3">· {viewCount.toLocaleString('en-IN')}</span>
+          {query ? t('videos.results') : active || inFest ? viewName : t('videos.allVideos')} <span className="font-semibold tabular-nums text-ink-3">· {searching || !all ? '…' : viewCount.toLocaleString('en-IN')}</span>
         </p>
         <ShareButton item={nowShared} variant="chip" label={inFest ? t('videos.shareCat').replace('{cat}', fest ? festName(fest.name) : t('videos.festivals')) : active ? t('videos.shareCat').replace('{cat}', catShort(active.slug, lang, active.category)) : t('videos.shareAll')} className="video-act" />
       </div>
+
+      {query && (intent.corrected || understood.length > 0) && (
+        <div className="container-x flex flex-wrap items-center gap-x-2 gap-y-1.5 pt-3 text-[15px] text-ink-2" data-testid="search-understood">
+          <Sparkles size={15} aria-hidden className="text-[rgb(var(--accent))]" />
+          {understood.map((u) => (
+            <span key={u} className="rounded-full bg-surface-2 px-3 py-1 text-[14px] font-semibold text-ink">
+              {u}
+            </span>
+          ))}
+          {intent.corrected && (
+            <span>
+              {t('videos.resultsFor')} <b className="text-ink">{intent.fixed}</b> ·{' '}
+              <button type="button" onClick={() => setExact(true)} className="font-semibold text-[rgb(var(--accent))] underline-offset-2 hover:underline" data-testid="search-exact">
+                {t('videos.searchInstead')} “{q.trim()}”
+              </button>
+            </span>
+          )}
+        </div>
+      )}
 
       <section className="container-x pt-4" aria-live="polite">
         {err ? (
@@ -412,7 +519,7 @@ export default function AdVideos() {
         ) : (
           <>
             {/* a new list per category: cards kept from the old one would make the browser's scroll anchoring drag the page along */}
-            <ul key={`${cat ?? 'all'}|${price}|${typeCat?.slug}|${smart}`} className="grid [overflow-anchor:none] grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="video-grid" data-count={list.length}>
+            <ul key={`${cat ?? 'all'}|${price}|${typeCat?.slug}|${smart}|${langName}`} className="grid [overflow-anchor:none] grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="video-grid" data-count={list.length}>
               {shown.map((v, i) => (
                 <li key={v.id}>
                   <VideoCard v={v} label={catName(v.category)} tag={tagOf(v, inFest, festName)} month={monthLabel(v.date, lang)} onOpen={() => open(v.id)} eager={i < 4} />
@@ -450,7 +557,7 @@ interface FestItem {
  * Festival filters (founder 2 Jan): one "New Year ▾" button. Laptops: a dropdown of chips. Phones: a side sheet like the
  * Filter one, with a row per choice. Both stay open while choosing; a tap outside, Esc or the close button ends it.
  */
-function FestMenu({ open, onClose, trigger, title, showLabel, groups }: { open: 'drop' | 'sheet' | null; onClose: () => void; trigger: React.RefObject<HTMLButtonElement | null>; title: string; showLabel: string; groups: { label: string; items: FestItem[] }[] }) {
+function FestMenu({ open, onClose, trigger, title, heading, showLabel, groups }: { open: 'drop' | 'sheet' | null; onClose: () => void; trigger: React.RefObject<HTMLButtonElement | null>; title: string; heading?: string; showLabel: string; groups: { label: string; items: FestItem[] }[] }) {
   const { t } = useLang()
   const reduce = useReducedMotion()
   const btn = trigger
@@ -522,7 +629,7 @@ function FestMenu({ open, onClose, trigger, title, showLabel, groups }: { open: 
               >
                 <div aria-hidden className="mm-aurora"><i /><i /><i /></div>
                 <div className="relative flex shrink-0 items-center justify-between px-6 pb-2 pt-[calc(env(safe-area-inset-top)+20px)]">
-                  <p className="mm-label text-[13px] font-light uppercase tracking-[0.42em] text-ink-2">{t('videos.filter')}</p>
+                  <p className="mm-label text-[13px] font-light uppercase tracking-[0.42em] text-ink-2">{heading ?? t('videos.filter')}</p>
                   <button type="button" onClick={close} aria-label={t('videos.close')} className="press mm-call grid h-10 w-10 place-items-center rounded-full text-ink" data-testid="fest-close">
                     <X size={18} aria-hidden />
                   </button>

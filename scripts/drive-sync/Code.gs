@@ -23,6 +23,7 @@ var CFG = {
 // The website's Festivals category (src/lib/videos.ts FESTIVALS: same names). A festival video keeps its business type too.
 var FESTIVALS = ['New Year'];
 var PRICES = [499, 999, 1499]; // packages: 2, 4, 6 clips of 8 s (src/lib/videos.ts PRICES)
+var LANGS = ['Telugu', 'Hindi', 'Tamil', 'Kannada', 'English']; // src/lib/videos.ts LANGS; no sign at all = Telugu
 var FEST_FROM = '2026-12-20'; // videos added before the festival question existed are asked once more from this day on
 var CATS = ['Food & Restaurant', 'Education', 'Real Estate & Construction', 'Home, Interiors & Hardware', 'Clothing & Textiles', 'Automobile', 'Hospital & Health', 'Solar, Water & Industrial', 'Events & Catering', 'Retail, Gifts & Crackers', 'Agriculture, Dairy & Aqua', 'Electronics & Mobiles', 'Software & Business Services', 'Travel', 'Jewellery', 'Beauty & Salon', 'Insurance & Finance', 'Temple & Devotional', 'Gym & Fitness', 'Home Services & Cleaning', 'DTS Own Promos', 'Hostel', 'Marriage & Matrimony'];
 
@@ -68,6 +69,11 @@ function tick() {
     var f = locked(festivalPass, 5000);
     if (f === null) break; // AI busy or the lock taken: next tick
     if (f === 0) p.setProperty('FEST_PASS', 'done');
+  }
+  while (Date.now() < end && p.getProperty('LANG_PASS') !== 'done') {
+    var g = locked(langPass, 5000);
+    if (g === null) break;
+    if (g === 0) p.setProperty('LANG_PASS', 'done');
   }
   if (p.getProperty('BACKFILL') !== 'on') return;
   var day = today(), used = (p.getProperty('BACKFILL_USED') || '').split('|');
@@ -227,7 +233,7 @@ function underRoot(s, id, depth) {
 /** Part 2: one video. `force` = the admin pressed Show. Returns the new status, or "later" (nothing noted) while the AI is busy. */
 function one(s, meta, f, force) {
   var old = s.items[f.id] || {};
-  var it = s.items[f.id] = { file: f, status: 'error', tries: (old.tries || 0) + 1, at: Date.now(), why: '', category: old.category || '', text: old.text || '' };
+  var it = s.items[f.id] = { file: f, status: 'error', tries: (old.tries || 0) + 1, at: Date.now(), why: '', category: old.category || '', text: old.text || '', fest: old.fest, price: old.price, lng: old.lng };
   try {
     if (!force) {
       var due = dateInName(f.name, f.created);
@@ -240,6 +246,7 @@ function one(s, meta, f, force) {
       it.status = 'check'; it.why = 'no picture'; return it.status;
     }
     it.info = info;
+    it.nl = langIn(f.name) || folderLang(f.parent);
     it.category = (force && old.category) || info.category;
     it.text = info.summary;
     if (!force) {
@@ -331,6 +338,13 @@ function setItem(b) {
     else if (pr === '0' || PRICES.indexOf(Number(pr)) >= 0) y.price = Number(pr);
     else throw new Error('Unknown price');
   }
+  else if (b.what === 'language') { // '' = automatic
+    var g = s.items[b.src], lg = String(b.language || '');
+    if (!g) throw new Error('Video not found');
+    if (lg === '') delete g.lng;
+    else if (LANGS.indexOf(lg) >= 0) g.lng = lg;
+    else throw new Error('Unknown language');
+  }
   else if (b.what === 'festival') { // '' = not a festival video
     var x = s.items[b.src], fest = String(b.festival || '');
     if (!x) throw new Error('Video not found');
@@ -371,10 +385,12 @@ function publicList(s) {
     var it = s.items[id];
     if (it.copy) synced[it.copy] = 1;
     if (it.status !== 'live' || s.hidden[it.copy]) return;
-    out.push({ id: it.copy, category: it.category, festival: festivalOf(it), price: priceFor(it), date: istDay(it.file.created), at: it.file.created, duration: it.file.dur, sizeMB: Math.round(it.file.size / 1e5) / 10, desc: it.text });
+    out.push({ id: it.copy, category: it.category, festival: festivalOf(it), price: priceFor(it), language: languageOf(it), date: istDay(it.file.created), at: it.file.created, duration: it.file.dur, sizeMB: Math.round(it.file.size / 1e5) / 10, desc: it.text });
   });
   out.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
-  return { videos: out, hidden: Object.keys(s.hidden).filter(function (id) { return !synced[id]; }) }; // only ids from the older list, which the site must leave out itself
+  var L = load('lang').v, langs = {};
+  Object.keys(L).forEach(function (id) { if (L[id] && L[id] !== 'Telugu') langs[id] = L[id]; }); // the older 2,096: only the ones not in Telugu
+  return { videos: out, langs: langs, hidden: Object.keys(s.hidden).filter(function (id) { return !synced[id]; }) }; // only ids from the older list, which the site must leave out itself
 }
 
 function searchList() {
@@ -386,7 +402,7 @@ function searchList() {
 function adminItems(s) {
   return Object.keys(s.items).map(function (id) {
     var it = s.items[id];
-    return { src: id, id: it.copy || '', name: it.file.name, status: it.status, why: it.why, category: it.category, festival: festivalOf(it), price: priceFor(it), priceSet: it.price !== undefined, text: it.text, date: istDay(it.file.created), at: it.file.created, hidden: !!(it.copy && s.hidden[it.copy]) };
+    return { src: id, id: it.copy || '', name: it.file.name, status: it.status, why: it.why, category: it.category, festival: festivalOf(it), price: priceFor(it), priceSet: it.price !== undefined, language: languageOf(it), languageSet: !!it.lng, text: it.text, date: istDay(it.file.created), at: it.file.created, hidden: !!(it.copy && s.hidden[it.copy]) };
   }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
 }
 
@@ -405,7 +421,7 @@ function adminView(s) {
     if (x.status === 'live' && x.festival) d.fest++;
   });
   var pick = function (st, n) { return all.filter(function (x) { return x.status === st; }).slice(0, n); };
-  return { run: s.run || null, lastScan: s.lastScan || 0, live: all.filter(function (x) { return x.status === 'live'; }).length, found: all.length, fest: all.filter(function (x) { return x.status === 'live' && x.festival; }).length, festivals: FESTIVALS, check: pick('check', 100), held: pick('hold', 50), failed: pick('error', 30), hidden: all.filter(function (x) { return x.status === 'live' && x.hidden; }), days: Object.keys(days).sort().reverse().map(function (d) { return days[d]; }).filter(function (d) { return d.live || d.skipped; }), categories: CATS, searchReady: Number(props().getProperty('SEARCH_COUNT') || 0), searchLeft: Number(props().getProperty('SEARCH_LEFT') || 0) };
+  return { run: s.run || null, lastScan: s.lastScan || 0, live: all.filter(function (x) { return x.status === 'live'; }).length, found: all.length, fest: all.filter(function (x) { return x.status === 'live' && x.festival; }).length, festivals: FESTIVALS, languages: LANGS, check: pick('check', 100), held: pick('hold', 50), failed: pick('error', 30), hidden: all.filter(function (x) { return x.status === 'live' && x.hidden; }), days: Object.keys(days).sort().reverse().map(function (d) { return days[d]; }).filter(function (d) { return d.live || d.skipped; }), categories: CATS, searchReady: Number(props().getProperty('SEARCH_COUNT') || 0), searchLeft: Number(props().getProperty('SEARCH_LEFT') || 0) };
 }
 
 /* ---------- AI ---------- */
@@ -416,6 +432,7 @@ var PROMPT = 'This is one frame of a video made by Dream Team Services, an ad ag
   'category: the best one of the list. "DTS Own Promos" only for Dream Team Services itself.\n' +
   'business: the business name as written on screen, or "". city: town as written, or "".\n' +
   'festival: "New Year" when it is a New Year greeting, New Year wishes or a New Year offer; else "none".\n' +
+  'language: the script of the words written on the picture: "Telugu" (Telugu letters), "Hindi" (Devanagari), "Tamil", "Kannada"; "none" when the words are only in English letters or there are no words.\n' +
   'summary: one plain English sentence (max 25 words) on what the ad is for. keywords: 8-14 words or short phrases a customer would search for, in English, Telugu script, and Telugu in English letters.\n' +
   'Only say what you can see. Never write phone numbers, addresses or names of people.';
 
@@ -427,7 +444,7 @@ function lookRequest(id, name) {
   var S = { type: 'STRING' };
   return gemini(CFG.VISION + ':generateContent', {
     contents: [{ role: 'user', parts: [{ text: PROMPT.replace('%s', String(name).replace(/["\n]/g, ' ').slice(0, 120)) }, { inlineData: { mimeType: r.getBlob().getContentType() || 'image/jpeg', data: Utilities.base64Encode(r.getContent()) } }] }],
-    generationConfig: { temperature: 0.1, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: ['kind', 'sure', 'category', 'festival', 'business', 'city', 'summary', 'keywords'], properties: { kind: { type: 'STRING', enum: ['business_ad', 'personal', 'other'] }, sure: { type: 'BOOLEAN' }, category: { type: 'STRING', enum: CATS }, festival: { type: 'STRING', enum: ['none'].concat(FESTIVALS) }, business: S, city: S, summary: S, keywords: { type: 'ARRAY', items: S } } } },
+    generationConfig: { temperature: 0.1, maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: ['kind', 'sure', 'category', 'festival', 'language', 'business', 'city', 'summary', 'keywords'], properties: { kind: { type: 'STRING', enum: ['business_ad', 'personal', 'other'] }, sure: { type: 'BOOLEAN' }, category: { type: 'STRING', enum: CATS }, festival: { type: 'STRING', enum: ['none'].concat(FESTIVALS) }, language: { type: 'STRING', enum: ['none', 'Telugu', 'Hindi', 'Tamil', 'Kannada'] }, business: S, city: S, summary: S, keywords: { type: 'ARRAY', items: S } } } },
   });
 }
 
@@ -440,7 +457,7 @@ function readLook(j) {
   var parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
   var o = JSON.parse(parts.map(function (p) { return p.thought ? '' : p.text || ''; }).join('') || 'null');
   if (!o) throw new Error('AI gave no answer');
-  return { kind: o.kind, sure: o.sure === true, category: o.category, festival: FESTIVALS.indexOf(o.festival) >= 0 ? o.festival : '', business: clean(o.business, 80), city: clean(o.city, 40), summary: clean(o.summary, 240), keywords: (o.keywords || []).map(function (k) { return clean(k, 40); }).filter(String).slice(0, 14) };
+  return { kind: o.kind, sure: o.sure === true, category: o.category, festival: FESTIVALS.indexOf(o.festival) >= 0 ? o.festival : '', language: LANGS.indexOf(o.language) >= 0 ? o.language : '', business: clean(o.business, 80), city: clean(o.city, 40), summary: clean(o.summary, 240), keywords: (o.keywords || []).map(function (k) { return clean(k, 40); }).filter(String).slice(0, 14) };
 }
 
 /** Phone numbers never leave this script, even if the AI writes one. */
@@ -528,6 +545,74 @@ function festivalPass() {
   return busy ? null : Math.max(0, todo.length - 10);
 }
 
+/* ---------- language (founder 2 Jan 2027): Telugu, Hindi, Tamil, Kannada or English ---------- */
+
+var LANG_RE = { Telugu: /(^|[^a-z])(telugu|telgu)([^a-z]|$)/, Hindi: /(^|[^a-z])(hindi|hindhi)([^a-z]|$)/, Tamil: /(^|[^a-z])(tamil|tamizh)([^a-z]|$)/, Kannada: /(^|[^a-z])(kannada|kanada)([^a-z]|$)/, English: /(^|[^a-z])(english(?![\s_-]*medium)|eng)([^a-z]|$)/ }; // "English Medium School" is a school's name
+
+/** "tarazz hindi.mp4" -> 'Hindi'. No language word, or two of them -> ''. */
+function langIn(text) {
+  var t = String(text || '').toLowerCase(), hit = '';
+  for (var i = 0; i < LANGS.length; i++) if (LANG_RE[LANGS[i]].test(t)) { if (hit) return ''; hit = LANGS[i]; }
+  return hit;
+}
+
+var folderLangs = {};
+/** The team's folders "HINDI", "TELUGU", "english": every video inside speaks that language, also in "9:16(PORTRAIT)" under it. Three levels up. */
+function folderLang(id, depth) {
+  if (!id || (depth || 0) > 2) return '';
+  if (folderLangs[id] === undefined) {
+    folderLangs[id] = '';
+    try { var f = Drive.Files.get(id, { fields: 'name,parents' }); folderLangs[id] = langIn(f.name) || folderLang((f.parents || [])[0], (depth || 0) + 1); } catch (err) { /* not ours to read */ }
+  }
+  return folderLangs[id];
+}
+
+/** The admin's choice, else the file or folder name, else the letters on screen, else Telugu (most DTS ads). English only by name or admin: Telugu ads write shop names in English too. */
+function languageOf(it) {
+  return it.lng || it.nl || (it.info && it.info.language) || 'Telugu';
+}
+
+var oldList = null;
+/** Once, for every video already on the site: the name first, the AI only when the name says nothing. 20 at a time; how many are left, null = AI busy. */
+function langPass() {
+  var s = load('state'), L = load('lang'), reqs = [], who = [], busy = false;
+  // every team video the sync has seen, also the skipped copies of older ones: its name tells the language of the same file (md5) on the site
+  var byMd5 = {};
+  Object.keys(s.items).forEach(function (id) {
+    var it = s.items[id];
+    if (it.nl === undefined) it.nl = langIn(it.file.name) || folderLang(it.file.parent);
+    if (it.nl && it.file.md5) byMd5[it.file.md5] = it.nl;
+  });
+  var mine = Object.keys(s.items).filter(function (id) { var it = s.items[id]; return it.status === 'live' && !it.nl && it.info && it.info.language === undefined; });
+  oldList = oldList || JSON.parse(UrlFetchApp.fetch(CFG.SITE + '/data/videos.json').getContentText());
+  var old = oldList.filter(function (v) { return L.v[v.id] === undefined && !(L.bad[v.id] >= CFG.MAX_TRIES); });
+  var left = mine.length + old.length;
+  mine.slice(0, 20).forEach(function (id) {
+    var q = null;
+    try { q = lookRequest(id, s.items[id].file.name); } catch (err) { /* deleted from Drive */ }
+    if (q) { reqs.push(q); who.push({ item: id }); } else s.items[id].info.language = '';
+  });
+  old.slice(0, 20 - who.length).forEach(function (v) {
+    var f = null, q = null;
+    try { f = Drive.Files.get(v.id, { fields: 'name,md5Checksum' }); } catch (err) { L.bad[v.id] = (L.bad[v.id] || 0) + 1; return; }
+    var known = langIn(f.name) || byMd5[String(f.md5Checksum || '').slice(0, 16)];
+    if (known) { L.v[v.id] = known; return; }
+    var name = f.name;
+    try { q = lookRequest(v.id, name); } catch (err) { /* no picture */ }
+    if (q) { reqs.push(q); who.push({ old: v.id }); } else L.bad[v.id] = (L.bad[v.id] || 0) + 1;
+  });
+  var done = Math.min(left, 20);
+  if (reqs.length) UrlFetchApp.fetchAll(reqs).forEach(function (r, i) {
+    var lg = null;
+    try { lg = readLook(reply(r)).language; } catch (err) { if (aiDown(err.message)) busy = true; else lg = ''; }
+    if (lg === null) return;
+    if (who[i].item) s.items[who[i].item].info.language = lg; else L.v[who[i].old] = lg;
+  });
+  save('state', s);
+  save('lang', L);
+  return busy ? null : Math.max(0, left - done);
+}
+
 /* ---------- search data for the videos that were on the site before ---------- */
 
 /** Ten at a time. Returns how many are left. */
@@ -595,7 +680,7 @@ function existingMd5() {
   return out;
 }
 
-var EMPTY = { state: function () { return { items: {}, hidden: {}, queue: [], run: null }; }, search: function () { return { v: {}, bad: {} }; } };
+var EMPTY = { state: function () { return { items: {}, hidden: {}, queue: [], run: null }; }, search: function () { return { v: {}, bad: {} }; }, lang: function () { return { v: {}, bad: {} }; } };
 
 /** Private JSON files in the DTS account's My Drive. */
 function load(name) {
