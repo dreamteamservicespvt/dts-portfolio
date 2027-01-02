@@ -66,7 +66,7 @@ export interface Track {
 }
 /** Only one day of a month. */
 export const onDay = (t: Track, day: string): Track => (day ? { sales: t.sales.filter((a) => a.day === day), jobs: t.jobs.filter((a) => a.day === day), others: t.others.filter((d) => d === day), removed: t.removed.filter((d) => d === day) } : t)
-/** The numbers of the OS Tech Dashboard. Its "Total Videos" counts clips, so it is left out: here one ad is one (founder). */
+/** The numbers of the OS Tech Dashboard. Its "Total Videos" = the finished jobs with `video` here: one ad is one, never clips (founder). */
 export function countJobs(jobs: Ad[]) {
   const n = { verified: 0, toVerify: 0, changes: 0, inProgress: 0 }
   for (const j of jobs) {
