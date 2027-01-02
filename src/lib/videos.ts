@@ -59,9 +59,9 @@ export const catByName = (name: string) => VIDEO_CATS.categories.find((c) => c.c
 export const FESTIVALS = [{ name: 'New Year', slug: 'new-year', te: 'న్యూ ఇయర్' }]
 export const FESTIVALS_SLUG = 'festivals'
 export const festBySlug = (slug?: string) => FESTIVALS.find((f) => f.slug === slug)
-/** Founder 2 Jan 2027: a 16-20 s festival ad is the ₹499 one, a 32-40 s one the ₹999 one (whole seconds). */
+/** Founder 2 Jan 2027: a 16-25 s festival ad is the ₹499 one (16-20 at first, 16-25 the same day), a 32-40 s one the ₹999 one (whole seconds). */
 export const PRICES = [
-  { price: 499, from: 16, to: 20 },
+  { price: 499, from: 16, to: 25 },
   { price: 999, from: 32, to: 40 },
 ]
 export const priceOf = (v: Pick<AdVideo, 'duration'>) => {

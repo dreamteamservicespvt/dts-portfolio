@@ -21,11 +21,11 @@ for (const [w, h] of sizes) {
     await page.waitForTimeout(1500)
     if (shots) await page.screenshot({ path: `${shots}/fest-${w}-${scheme}-${process.env.ENGINE || 'chromium'}.png` })
     if (w === 390 && scheme === 'dark') {
-      // ₹499 = 16-20 s only
+      // ₹499 = 16-25 s only
       await page.click('[data-testid="fest-price-499"]')
       await page.waitForFunction(() => new URL(location.href).searchParams.get('price') === '499')
       const d = await page.$$eval('[data-testid="video-duration"]', (els) => els.map((e) => e.textContent))
-      assert.ok(d.length > 0 && d.every((t) => /^0:(1[6-9]|20)$/.test(t)), `499 lengths: ${d}`)
+      assert.ok(d.length > 0 && d.every((t) => /^0:(1[6-9]|2[0-5])$/.test(t)), `499 lengths: ${d}`)
       await page.click('[data-testid="fest-price-999"]')
       await page.waitForFunction(() => new URL(location.href).searchParams.get('price') === '999')
       const d2 = await page.$$eval('[data-testid="video-duration"]', (els) => els.map((e) => e.textContent))
