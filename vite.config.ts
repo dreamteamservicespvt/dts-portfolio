@@ -55,7 +55,7 @@ export default defineConfig(({ mode, isSsrBuild }) => {
   return {
     plugins: [react(), seoHtml(site), videoApps()],
     // The server part (/api) runs only on Vercel: the local page asks the live one, so /admin > Sync works here too. Not in the emulator or preview tests.
-    server: env.VITE_USE_EMULATOR === '1' ? {} : { proxy: { '/api': { target: 'https://www.thedreamteamservices.com', changeOrigin: true } } },
+    server: env.VITE_USE_EMULATOR === '1' ? {} : { proxy: { '/api': { target: 'https://www.thedreamteamservices.com', changeOrigin: true }, '/os-push': { target: 'https://dreamteamos.vercel.app', changeOrigin: true, rewrite: () => '/api/send-notification' } } },
     preview: { proxy: {} },
     // Dev only. Firebase is loaded late (dynamic imports): prepared together from the start, or auth and app can end up as two
     // copies ("Component auth has not been registered yet", /admin stays on its spinner). The emulator test server keeps its

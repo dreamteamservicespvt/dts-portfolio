@@ -1,7 +1,7 @@
 // DTS OS (its own Firebase project, dts-manager) read straight from /admin, with the person's own OS sign-in.
-// Read only: nothing in this file may write to the OS. Its database rules decide what the person sees.
+// Only reads, except `notify`: one notification to one person, sent the way the OS sends its own. The OS database rules decide what is allowed.
 import { firebaseConfig, useEmulator } from '../../lib/firebase'
-import { buildTrack, periodOf, type PeriodKey, type Person, type Track } from './osTrack'
+import { buildTrack, istDay, monthOf, type Person, type Track } from './osTrack'
 
 // The OS website's public web config (not a secret: the sign-in and the OS rules guard the data).
 const OS = {
@@ -52,6 +52,27 @@ export async function osSignOut() {
   store = empty() // also what was asked while signing out
 }
 
+/**
+ * A DTS OS notification: the bell in the app, then the push to the person's phones. Returns how many devices got the push.
+ * One reminder a day per person is one row in the bell. `to` = null sends a test to the signed-in person.
+ */
+export async function notify(to: string | null, n: { title: string; message: string }): Promise<number> {
+  const { auth, fs, db } = await os()
+  const me = auth.currentUser
+  if (!me) throw new Error('signed out')
+  const userId = to ?? me.uid
+  const row = { userId, type: 'drive_upload', ...n, link: to ? '/tech/my-work' : '/' }
+  const id = (to ? `drive_remind_${to}_${istDay(Date.now())}_admin` : `drive_remind_test_${me.uid}`).replace(/[^A-Za-z0-9_-]/g, '_')
+  await fs.setDoc(fs.doc(db, 'notifications', id), { ...row, read: false, createdAt: fs.serverTimestamp() })
+  try {
+    // /os-push = the OS's own api/send-notification, through our address (vercel.json, vite.config.ts)
+    const r = await fetch('/os-push', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await me.getIdToken()}` }, body: JSON.stringify(row) })
+    return r.ok ? Number(((await r.json()) as { sent?: number }).sent) || 0 : 0
+  } catch {
+    return 0 // the bell has it either way
+  }
+}
+
 export interface Loaded {
   track: Track
   people: Record<string, Person>
@@ -60,49 +81,58 @@ export interface Loaded {
 // Everything remembered belongs to ONE OS sign-in. A new sign-in gets a new store, and a read still on its way writes only into the old one.
 function empty() {
   return {
-    kept: new Map<PeriodKey, Loaded>(), // the OS has a daily read limit: switching periods must not read everything again
-    coming: new Map<PeriodKey, Promise<Loaded>>(), // asked twice at the same moment = read once
+    kept: new Map<string, Loaded>(), // the OS has a daily read limit: switching months must not read everything again
+    coming: new Map<string, Promise<Loaded>>(), // asked twice at the same moment = read once
     people: null as Record<string, Person> | null,
   }
 }
 let store = empty()
 const FRESH = 5 * 60_000
 
-export async function loadTrack(key: PeriodKey, again = false): Promise<Loaded> {
+/** One calendar month ('2026-12'), read again when it is older than 5 minutes. A single day is cut out of it without another read. */
+export async function loadTrack(month: string, again = false): Promise<Loaded> {
   const mine = store
-  const had = mine.kept.get(key)
+  const had = mine.kept.get(month)
   if (had && !again && Date.now() - had.at < FRESH) return had
-  const p = mine.coming.get(key) ?? read(key, mine).finally(() => mine.coming.delete(key))
-  mine.coming.set(key, p)
+  const p = mine.coming.get(month) ?? read(month, mine).finally(() => mine.coming.delete(month))
+  mine.coming.set(month, p)
   return p
 }
 
-async function read(key: PeriodKey, mine: typeof store): Promise<Loaded> {
+async function read(month: string, mine: typeof store): Promise<Loaded> {
   const { fs, db, auth } = await os()
   const me = auth.currentUser?.uid ?? ''
-  const period = periodOf(key)
+  const period = monthOf(month)
   const from = Date.parse(`${period.from}T00:00:00+05:30`)
   const until = Date.parse(`${period.to}T00:00:00+05:30`) + 86_400_000
   type Doc = Record<string, unknown> & { id: string }
-  const list = async (name: string, ...where: [string, '>=' | '<' | '==', unknown][]): Promise<Doc[]> =>
+  const list = async (name: string, ...where: [string, '>=' | '<' | '<=' | 'in', unknown][]): Promise<Doc[]> =>
     (await fs.getDocs(fs.query(fs.collection(db, name), ...where.map(([f, op, v]) => fs.where(f, op, v))))).docs.map((d) => ({ ...d.data(), id: d.id }))
-  const [orders, jobs, waiting, team] = await Promise.all([
-    list('orders', ['createdAt', '>=', fs.Timestamp.fromMillis(from)], ['createdAt', '<', fs.Timestamp.fromMillis(until)]),
-    list('work_assignments', ['date', '>=', period.from]), // the OS counts a job on this day
-    list('orders', ['status', '==', 'unassigned']),
+  const [orders, jobs, team] = await Promise.all([
+    list('orders', ['saleSubmittedAtMs', '>=', from], ['saleSubmittedAtMs', '<', until]),
+    list('work_assignments', ['date', '>=', period.from], ['date', '<=', period.to]), // the OS counts a job on this day
     mine.people ??
       list('users').then((all) =>
         Object.fromEntries(all.map((u) => [u.id, { name: String(u.name ?? ''), phone: String(u.phone ?? ''), role: String(u.role ?? ''), createdBy: String(u.createdBy ?? ''), active: u.isActive !== false, outside: !!u.externalCreator } satisfies Person])),
       ),
   ])
   mine.people = team
-  // A sale can be tied to a job that was given before the sale was written down: fetch those few by id.
-  const have = new Set(jobs.map((j) => j.id))
-  const tied = new Set(jobs.map((j) => j.orderId))
-  const missing = orders.filter((o) => typeof o.workAssignmentId === 'string' && o.workAssignmentId && !have.has(o.workAssignmentId) && !tied.has(o.id)).slice(0, 60)
-  const older = await Promise.all(missing.map((o) => fs.getDoc(fs.doc(db, 'work_assignments', o.workAssignmentId as string))))
-  older.forEach((d) => d.exists() && jobs.push({ ...d.data(), id: d.id }))
-  const out = { track: buildTrack(orders, jobs, waiting, team, { uid: me, role: team[me]?.role ?? '' }, period), people: team, at: Date.now() }
-  mine.kept.set(key, out)
+  // A sale of this month can be made in the next one, or be tied to an older job: fetch only those.
+  const add = (more: Doc[]) => {
+    const have = new Set(jobs.map((j) => j.id))
+    jobs.push(...more.filter((j) => !have.has(j.id)))
+  }
+  const lost = () => {
+    const ids = new Set(jobs.map((j) => j.id))
+    const sold = new Set(jobs.map((j) => j.orderId))
+    return orders.filter((o) => o.status !== 'unassigned' && o.status !== 'cancelled' && !o.deleted && !sold.has(o.id) && !ids.has(String(o.workAssignmentId ?? '')))
+  }
+  const ids = lost().map((o) => o.id)
+  const parts = Array.from({ length: Math.ceil(ids.length / 30) }, (_, i) => ids.slice(i * 30, i * 30 + 30))
+  add((await Promise.all(parts.map((p) => list('work_assignments', ['orderId', 'in', p])))).flat())
+  const older = await Promise.all(lost().filter((o) => o.workAssignmentId).slice(0, 60).map((o) => fs.getDoc(fs.doc(db, 'work_assignments', String(o.workAssignmentId)))))
+  add(older.filter((d) => d.exists()).map((d) => ({ ...d.data(), id: d.id })))
+  const out = { track: buildTrack(orders, jobs, team, { uid: me, role: team[me]?.role ?? '' }, period), people: team, at: Date.now() }
+  mine.kept.set(month, out)
   return out
 }

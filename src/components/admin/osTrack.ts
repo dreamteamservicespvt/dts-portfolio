@@ -1,25 +1,27 @@
 // What the DTS OS sales tracking counts. No network here, so tests/os-track.test.mjs can check every rule.
-// The rules are the OS's own (its Tech Dashboard): the month runs 10th -> 9th, a job counts on the day it was given, only the
-// admin's own active team counts, posters and services are jobs too. So the numbers here and there are the same numbers.
+// Months are calendar months, 1st to last day (founder, 2 Jan 2027). Everything else is the OS's own rule: a sale counts on the day it
+// was submitted, a job on the day it was given, only the admin's own active team counts, posters and services are jobs too. So the OS
+// Tech Dashboard with Range 1 - 31 (or Day) shows the same numbers.
 
 /** yyyy-mm-dd in India */
 export const istDay = (ms: number) => new Date(ms + 19_800_000).toISOString().slice(0, 10)
 const DAY = 86_400_000
-const noon = (day: string) => Date.parse(`${day}T12:00:00+05:30`)
+export const noon = (day: string) => Date.parse(`${day}T12:00:00+05:30`)
 
-export type PeriodKey = 'today' | 'week' | 'month' | 'last'
+/** The first month of the tracking */
+export const FIRST_MONTH = '2026-12'
 export interface Period {
   from: string
-  to: string // may be ahead of today: month plans carry jobs for the coming days, the OS counts them too
+  to: string
 }
-export function periodOf(k: PeriodKey, now = Date.now()): Period {
-  const today = istDay(now)
-  if (k === 'today') return { from: today, to: today }
-  if (k === 'week') return { from: istDay(noon(today) - 6 * DAY), to: today }
-  const [y, m, d] = today.split('-').map(Number)
-  const start = m - 1 - (d >= 10 ? 0 : 1) - (k === 'last' ? 1 : 0)
-  const day = (month: number, date: number) => new Date(Date.UTC(y, month, date)).toISOString().slice(0, 10)
-  return { from: day(start, 10), to: day(start + 1, 9) }
+/** '2026-12' -> 1 Dec to 31 Dec */
+export function monthOf(month: string): Period {
+  const [y, m] = month.split('-').map(Number)
+  return { from: `${month}-01`, to: new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) }
+}
+export const stepMonth = (month: string, by: number) => {
+  const [y, m] = month.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7)
 }
 
 type Doc = Record<string, unknown> & { id: string }
@@ -40,6 +42,9 @@ export interface SiteFile {
 export type Stage = 'wait' | 'work' | 'pending' | 'uploaded' | 'done'
 export interface Ad {
   key: string
+  day: string // the day it counts on
+  status: string // the OS's word
+  clips: number
   code: string // W123
   business: string
   category: string
@@ -54,15 +59,25 @@ export interface Ad {
   site?: { id: string; sure: boolean }
 }
 export interface Track {
-  sales: Ad[] // one per sale made in the period
-  jobs: Ad[] // one per job of the team in the period
-  unassigned: number // every sale nobody has, however old (the OS Orders page: Not assigned)
-  verified: number
-  toVerify: number
-  inProgress: number
-  changes: number // sent back
-  clips: number // what the OS calls Total Videos: the clips of the verified ads
-  others: number // jobs of people outside this admin's team
+  sales: Ad[] // one per sale
+  jobs: Ad[] // one per job of the team
+  others: string[] // days of the jobs of people outside this admin's team
+  removed: string[] // days of the sales whose order was cancelled or deleted
+}
+/** Only one day of a month. */
+export const onDay = (t: Track, day: string): Track => (day ? { sales: t.sales.filter((a) => a.day === day), jobs: t.jobs.filter((a) => a.day === day), others: t.others.filter((d) => d === day), removed: t.removed.filter((d) => d === day) } : t)
+/** The numbers of the OS Tech Dashboard. `clips` is what it calls Total Videos: the clips of the verified ads. */
+export function countJobs(jobs: Ad[]) {
+  const n = { verified: 0, toVerify: 0, changes: 0, inProgress: 0, clips: 0 }
+  for (const j of jobs) {
+    if (j.status === 'verified') {
+      n.verified++
+      n.clips += j.clips
+    } else if (j.status === 'completed') n.toVerify++
+    else if (j.status === 'editing') n.changes++
+    else n.inProgress++
+  }
+  return n
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
@@ -74,6 +89,8 @@ export const ms = (v: unknown): number => {
 }
 
 const VIDEO = ['wishes', 'promotional', 'cinematic', 'bulk_ads', 'social_media_management']
+/** The day a sale counts on: when it was submitted, as on the OS sales pages. */
+const soldOn = (o: Doc) => Number(o.saleSubmittedAtMs) || ms(o.createdAt)
 const jobDay = (j: Doc) => str(j.date) || (ms(j.assignedAt) ? istDay(ms(j.assignedAt)) : '')
 const madeAsAds = (j: Doc) => Array.isArray(j.tracks) && (j.tracks as string[]).includes('ad_creation')
 /** The OS asks for an upload for every job except a service (website, logo...). */
@@ -85,10 +102,10 @@ const stageOf = (j: Doc): Stage => (!finished(j) ? 'work' : !needsUpload(j) ? 'd
 /** Is this person in the numbers of the signed-in OS admin? A tech admin has an own team; everybody else sees all teams. */
 const inTeam = (p: Person | undefined, me: { uid: string; role: string }) => !!p && p.role === 'tech_member' && p.active !== false && !p.outside && (me.role !== 'tech_admin' || p.createdBy === me.uid)
 
-/** `jobs` may run past the period: a sale of the period can be made later. `waiting` = all sales nobody has. */
-export function buildTrack(orders: Doc[], jobs: Doc[], waiting: Doc[], people: Record<string, Person>, me: { uid: string; role: string }, period: Period): Track {
+/** `jobs` may hold more than the period: a sale can be made in the next month. */
+export function buildTrack(orders: Doc[], jobs: Doc[], people: Record<string, Person>, me: { uid: string; role: string }, period: Period): Track {
   const within = (day: string) => day >= period.from && day <= period.to
-  const orderById = new Map([...waiting, ...orders].map((o) => [o.id, o]))
+  const orderById = new Map(orders.map((o) => [o.id, o]))
   const jobById = new Map(jobs.map((j) => [j.id, j]))
   const byOrder = new Map<string, Doc[]>()
   for (const j of jobs) {
@@ -99,12 +116,15 @@ export function buildTrack(orders: Doc[], jobs: Doc[], waiting: Doc[], people: R
     const who = str(j.assignedTo)
     return {
       key: j.id,
+      day: jobDay(j),
+      status: str(j.status),
+      clips: Number(j.clipCount) || 0,
       code: str(j.uniqueId),
       business: str(j.businessName) || str(o?.businessName) || str(j.displayTitle) || str(o?.clientName) || 'No name',
       category: str(j.category),
       video: isVideo(j),
       stage: stageOf(j),
-      soldAt: ms(o?.createdAt) || ms(j.assignedAt) || noon(jobDay(j)),
+      soldAt: (o && soldOn(o)) || ms(j.assignedAt) || noon(jobDay(j)),
       seller: str(o?.soldByName),
       memberId: who,
       member: people[who]?.name || 'No name',
@@ -112,40 +132,38 @@ export function buildTrack(orders: Doc[], jobs: Doc[], waiting: Doc[], people: R
       uploadedAt: finished(j) ? ms(j.driveUploadedAt) : 0,
     }
   }
-  const t: Track = { sales: [], jobs: [], unassigned: 0, verified: 0, toVerify: 0, inProgress: 0, changes: 0, clips: 0, others: 0 }
+  const t: Track = { sales: [], jobs: [], others: [], removed: [] }
 
   for (const j of jobs) {
-    if (!within(jobDay(j))) continue
-    if (!inTeam(people[str(j.assignedTo)], me)) {
-      t.others++
-      continue
-    }
-    if (j.status === 'verified') {
-      t.verified++
-      t.clips += Number(j.clipCount) || 0
-    } else if (j.status === 'completed') t.toVerify++
-    else if (j.status === 'editing') t.changes++
-    else t.inProgress++
-    t.jobs.push(row(j, orderById.get(str(j.orderId))))
+    const day = jobDay(j)
+    if (!within(day)) continue
+    if (inTeam(people[str(j.assignedTo)], me)) t.jobs.push(row(j, orderById.get(str(j.orderId))))
+    else t.others.push(day)
   }
 
   const gone = (o: Doc) => !!o.deleted || o.status === 'deleted' || o.status === 'cancelled'
   const ORDER: Stage[] = ['pending', 'work', 'uploaded', 'done'] // a sale with several jobs stands where its slowest job stands
   for (const o of orders) {
-    if (gone(o) || !within(istDay(ms(o.createdAt)))) continue
+    const day = istDay(soldOn(o))
+    if (!within(day)) continue
+    if (gone(o)) {
+      t.removed.push(day)
+      continue
+    }
     const tied = jobById.get(str(o.workAssignmentId))
     const mine = (byOrder.get(o.id) ?? (tied ? [tied] : [])).map((j) => row(j, o)).sort((a, b) => ORDER.indexOf(a.stage) - ORDER.indexOf(b.stage))
     const first = mine[0]
     const given = o.status !== 'unassigned'
     t.sales.push({
-      ...(first ?? { code: '', category: str(o.category), video: false, memberId: '', member: given ? people[str(o.assignedTo)]?.name || str(o.assignedToName) : '', doneAt: 0, uploadedAt: 0, stage: (!given ? 'wait' : finished(o) ? 'done' : 'work') as Stage }),
+      ...(first ?? { clips: 0, code: '', category: str(o.category), video: false, memberId: '', member: given ? people[str(o.assignedTo)]?.name || str(o.assignedToName) : '', doneAt: 0, uploadedAt: 0, stage: (!given ? 'wait' : finished(o) ? 'done' : 'work') as Stage }),
       key: o.id,
+      day,
+      status: str(o.status),
       business: str(o.businessName) || first?.business || str(o.clientName) || 'No name',
-      soldAt: ms(o.createdAt),
+      soldAt: soldOn(o),
       seller: str(o.soldByName),
     })
   }
-  t.unassigned = waiting.filter((o) => !gone(o)).length
   return t
 }
 
@@ -184,12 +202,12 @@ export function matchSite(ads: Ad[], files: SiteFile[]): Ad[] {
 
 export const daysSince = (at: number, now = Date.now()) => Math.max(0, Math.round((Date.parse(istDay(now)) - Date.parse(istDay(at))) / DAY))
 
-/** wa.me link with the reminder ready; without a number the sender picks the chat. */
-export function remindLink(p: Person, ads: Ad[], date: (ms: number) => string): string {
+/** The DTS OS notification for files that are not in Drive yet. The OS's own daily reminder uses the same words (its utils/driveUpload). */
+export function uploadReminder(ads: Pick<Ad, 'code' | 'business'>[]): { title: string; message: string } {
   const n = ads.length
-  const list = ads.slice(0, 15).map((a, i) => `${i + 1}. ${[a.code, a.business].filter(Boolean).join(' - ')} (${date(a.doneAt)})`)
-  if (n > 15) list.push(`+ ${n - 15} more`)
-  const text = [`Hi ${p.name},`, `${n === 1 ? 'This work is' : `These ${n} works are`} complete, but the file is not in Drive yet:`, '', ...list, '', 'Please open DTS OS > My Work, tap "Upload to Drive" and upload today.'].join('\n')
-  const d = p.phone.replace(/\D/g, '').replace(/^0+/, '')
-  return `https://wa.me/${d.length === 10 ? `91${d}` : d.length > 10 ? d : ''}?text=${encodeURIComponent(text)}`
+  const names = ads.slice(0, 3).map((a) => [a.code, a.business].filter(Boolean).join(' '))
+  return {
+    title: n === 1 ? 'Upload your video to Drive' : `${n} files are not in Drive yet`,
+    message: `${names.join(', ')}${n > 3 ? ` and ${n - 3} more` : ''}. Open My Work, upload and tap "It's uploaded".`,
+  }
 }

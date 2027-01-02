@@ -1,14 +1,14 @@
-import { Check, ChevronDown, Globe, Loader2, LogOut, MessageCircle, RefreshCw } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, Loader2, LogOut, RefreshCw, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { call, signInError } from './api'
-import { loadTrack, osSignIn, osSignOut, osUser, type Loaded } from './os'
-import { daysSince, istDay, matchSite, periodOf, remindLink, type Ad, type PeriodKey, type SiteFile } from './osTrack'
+import { loadTrack, notify, osSignIn, osSignOut, osUser, type Loaded } from './os'
+import { countJobs, daysSince, FIRST_MONTH, istDay, matchSite, monthOf, noon, onDay, stepMonth, uploadReminder, type Ad, type SiteFile } from './osTrack'
 import { Count, Fold } from './parts'
 
-// /admin > DTS OS Sales Tracking: sale -> assign -> complete -> video upload -> website. Only reads the OS, never changes it.
+// /admin > DTS OS Sales Tracking: sale -> assign -> complete -> video upload -> website. Reads the OS; the only thing it sends there is the upload reminder (a DTS OS notification).
 
-const PERIODS: [PeriodKey, string][] = [['today', 'Today'], ['week', '7 days'], ['month', 'This month'], ['last', 'Last month']]
-const dayText = (day: string) => new Date(`${day}T12:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+const say = (day: string, o: Intl.DateTimeFormatOptions) => new Date(noon(day)).toLocaleDateString('en-IN', { ...o, timeZone: 'Asia/Kolkata' })
+const dayText = (day: string) => say(day, { day: 'numeric', month: 'short' })
 const SYNC_FROM = Date.parse('2026-12-16T00:00:00+05:30') // the daily Drive sync knows file names only from this day (Code.gs START)
 type Tile = 'sales' | 'assigned' | 'done' | 'uploaded' | 'pending' | 'site'
 const KIND: Record<string, string> = { wishes: 'Wishes', promotional: 'Promotional', cinematic: 'Cinematic', bulk_ads: 'Bulk', social_media_management: 'Social media', poster: 'Poster', website: 'Website', logo: 'Logo', digital_marketing: 'Digital marketing', visiting_card: 'Visiting card', google_listing: 'Google listing', forever_invitations: 'Forever Invitations', social_accounts: 'Social accounts', custom: 'Custom', software: 'Software', banner: 'Banner' }
@@ -90,8 +90,8 @@ function OsSignIn({ onDone }: { onDone: () => void }) {
   )
 }
 
-/** The website's videos of this period, one day after another (the Google script answers slowly). */
-function useSiteFiles(period: PeriodKey, round: number) {
+/** The website's videos of this month, one day after another (the Google script answers slowly). */
+function useSiteFiles(month: string, round: number) {
   const [state, setState] = useState<{ files: SiteFile[]; busy: boolean; failed: boolean }>({ files: [], busy: true, failed: false })
   const seen = useRef(new Map<string, SiteFile[]>())
   useEffect(() => {
@@ -99,8 +99,9 @@ function useSiteFiles(period: PeriodKey, round: number) {
     const go = async () => {
       setState((s) => ({ ...s, busy: true, failed: false }))
       try {
-        const from = istDay(Date.parse(`${periodOf(period).from}T12:00:00+05:30`) - 2 * 86_400_000)
-        const list = ((await call<{ days?: { date: string; live: number }[] }>({ action: 'status' })).days ?? []).filter((d) => d.live > 0 && d.date >= from)
+        const from = istDay(noon(monthOf(month).from) - 2 * 86_400_000)
+        const to = istDay(noon(monthOf(month).to) + 4 * 86_400_000)
+        const list = ((await call<{ days?: { date: string; live: number }[] }>({ action: 'status' })).days ?? []).filter((d) => d.live > 0 && d.date >= from && d.date <= to)
         const todo = list.filter((d) => seen.current.get(d.date)?.length !== d.live).map((d) => d.date)
         const show = (busy: boolean) => !off && setState({ files: list.flatMap((d) => seen.current.get(d.date) ?? []), busy, failed: false })
         show(todo.length > 0)
@@ -120,26 +121,28 @@ function useSiteFiles(period: PeriodKey, round: number) {
     return () => {
       off = true
     }
-  }, [period, round])
+  }, [month, round])
   return state
 }
 
 function Board({ email, onOut }: { email: string; onOut: () => void }) {
-  const [period, setPeriod] = useState<PeriodKey>('month') // the same month the OS dashboard opens with
+  const today = istDay(Date.now())
+  const [month, setMonth] = useState(today.slice(0, 7))
+  const [day, setDay] = useState('') // '' = the whole month
   const [tile, setTile] = useState<Tile>('pending')
   const [data, setData] = useState<Loaded | null>(null)
   const [busy, setBusy] = useState(true)
   const [err, setErr] = useState('')
   const [round, setRound] = useState(0)
   const turn = useRef(0)
-  const site = useSiteFiles(period, round)
+  const site = useSiteFiles(month, round)
 
   const load = useCallback(async (again: boolean) => {
     const me = ++turn.current
     setBusy(true)
     setErr('')
     try {
-      const d = await loadTrack(period, again)
+      const d = await loadTrack(month, again)
       if (me === turn.current) setData(d)
     } catch (e) {
       const code = (e as { code?: string }).code ?? ''
@@ -147,27 +150,43 @@ function Board({ email, onOut }: { email: string; onOut: () => void }) {
     } finally {
       if (me === turn.current) setBusy(false)
     }
-  }, [period])
+  }, [month])
   useEffect(() => {
     setData(null)
     load(false)
+    // back on this page after a while: read the OS again by itself (loadTrack keeps what is younger than 5 minutes)
+    const back = () => document.visibilityState === 'visible' && load(false)
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
   }, [load])
 
-  const t = data?.track
-  const jobs = useMemo(() => (t ? matchSite(t.jobs, site.files) : []), [t, site.files])
+  const matched = useMemo(() => (data ? { ...data.track, jobs: matchSite(data.track.jobs, site.files) } : null), [data, site.files])
+  const t = useMemo(() => matched && onDay(matched, day), [matched, day])
   const list = useMemo(() => {
+    const jobs = t?.jobs ?? []
     const done = jobs.filter((a) => a.stage !== 'work')
     return { sales: t?.sales ?? [], assigned: jobs, done, uploaded: jobs.filter((a) => a.stage === 'uploaded'), pending: jobs.filter((a) => a.stage === 'pending'), site: done.filter((a) => a.video && a.doneAt >= SYNC_FROM) } satisfies Record<Tile, Ad[]>
-  }, [t, jobs])
+  }, [t])
   const onSite = list.site.filter((a) => a.site).length
   const noFile = list.done.length - list.uploaded.length - list.pending.length
-  const { from, to } = periodOf(period)
+  const n = countJobs(list.assigned)
+  const wait = list.sales.filter((a) => a.stage === 'wait').length
+  const { from, to } = monthOf(month)
+  const go = (by: number) => {
+    setDay('')
+    setMonth(stepMonth(month, by))
+  }
+  const pickDay = (d: string) => {
+    if (d < `${FIRST_MONTH}-01` || d > today) return // half-typed dates too
+    setMonth(d.slice(0, 7))
+    setDay(d)
+  }
 
   const tiles: [Tile, string, number, string][] = t
     ? [
-        ['sales', 'Sales', t.sales.length, t.unassigned ? `${t.unassigned} not assigned (all dates)` : 'All are assigned'],
-        ['assigned', 'Assigned', jobs.length, `${t.inProgress} In Progress${t.changes ? ` · ${t.changes} in changes` : ''}`],
-        ['done', 'Completed', list.done.length, `${t.verified} Verified · ${t.toVerify} to verify`],
+        ['sales', 'Sales', t.sales.length, wait ? `${wait} not assigned yet` : t.sales.length ? 'All are assigned' : 'No sales'],
+        ['assigned', 'Assigned', list.assigned.length, `${n.inProgress} In Progress${n.changes ? ` · ${n.changes} in changes` : ''}`],
+        ['done', 'Completed', list.done.length, `${n.verified} Verified · ${n.toVerify} to verify`],
         ['uploaded', 'Uploaded', list.uploaded.length, noFile ? `${noFile} services need no upload` : 'Marked as in Drive'],
         ['pending', 'Not uploaded', list.pending.length, 'Completed, no file yet'],
         ['site', 'On the website', onSite, site.failed ? 'Website list did not load' : site.busy ? 'Looking…' : `of ${list.site.length} completed videos`],
@@ -177,17 +196,31 @@ function Board({ email, onOut }: { email: string; onOut: () => void }) {
   return (
     <section data-testid="os-board">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded-full bg-surface-2 p-1" role="group" aria-label="Period">
-          {PERIODS.map(([n, label]) => (
-            <button key={n} type="button" aria-pressed={period === n} onClick={() => setPeriod(n)} className={`min-h-[44px] rounded-full px-3 text-[14px] font-semibold transition-colors sm:px-4 sm:text-[15px] ${period === n ? 'bg-white text-[#0b0b12]' : 'text-ink-2'}`}>
-              {label}
+        <div className="flex items-center rounded-full bg-surface-2 p-1" role="group" aria-label="Month">
+          <button type="button" className="adm-step" aria-label="Previous month" disabled={month <= FIRST_MONTH} onClick={() => go(-1)}>
+            <ChevronLeft size={20} />
+          </button>
+          <span className="min-w-[132px] text-center text-[16px] font-semibold" aria-live="polite" data-testid="os-month">{say(from, { month: 'long', year: 'numeric' })}</span>
+          <button type="button" className="adm-step" aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => go(1)}>
+            <ChevronRight size={20} />
+          </button>
+        </div>
+        <div className={`flex h-[52px] items-center rounded-full ${day ? 'bg-white text-[#0b0b12]' : 'bg-surface-2'}`}>
+          <label className="adm-date">
+            <CalendarDays size={18} aria-hidden />
+            <span data-testid="os-day">{day ? say(day, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Pick a date'}</span>
+            <input type="date" aria-label="Pick a date" min={`${FIRST_MONTH}-01`} max={today} value={day} onChange={(e) => pickDay(e.target.value)} onClick={(e) => { try { e.currentTarget.showPicker() } catch { /* older browsers open it themselves */ } }} />
+          </label>
+          {day && (
+            <button type="button" className="grid h-[52px] w-11 place-items-center pr-2" aria-label="Show the whole month" onClick={() => setDay('')}>
+              <X size={18} />
             </button>
-          ))}
+          )}
         </div>
         <button type="button" className="grid h-[52px] w-[52px] place-items-center rounded-full bg-surface-2" aria-label="Refresh" disabled={busy} data-testid="os-refresh" onClick={() => { load(true); setRound(round + 1) }}>
           <RefreshCw size={19} className={busy ? 'animate-spin' : ''} />
         </button>
-        <span className="text-[15px] text-ink-2" data-testid="os-period">{from === to ? dayText(from) : `${dayText(from)} – ${dayText(to)}`}</span>
+        {data && <span className="text-[14px] text-ink-3">Updated {new Date(data.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</span>}
       </div>
 
       {err ? (
@@ -208,38 +241,40 @@ function Board({ email, onOut }: { email: string; onOut: () => void }) {
             ))}
           </div>
           <p className="mt-4 max-w-[86ch] text-[14px] leading-relaxed text-ink-3" data-testid="os-same">
-            Same as the DTS OS Tech Dashboard: <b className="text-ink-2">Verified {t.verified}</b>, <b className="text-ink-2">In Progress {t.inProgress}</b>, <b className="text-ink-2">Total Videos {t.clips}</b>. There, "Total Videos" counts the clips inside verified ads. Here, one ad counts as one.
-            {t.others > 0 && ` ${t.others} jobs of people outside your team are not counted.`}
+            To compare, open the DTS OS Tech Dashboard and choose {day ? `Day ${dayText(day)}` : `Range ${dayText(from)} – ${dayText(to)}`}: <b className="text-ink-2">Verified {n.verified}</b>, <b className="text-ink-2">In Progress {n.inProgress}</b>, <b className="text-ink-2">Total Videos {n.clips}</b>. There, "Total Videos" counts the clips inside verified ads. Here, one ad counts as one.
+            {t.removed.length > 0 && ` Cancelled or deleted orders, not counted: ${t.removed.length}.`}
+            {t.others.length > 0 && ` Jobs of people outside your team, not counted: ${t.others.length}.`}
           </p>
-          <People key={tile + period} tile={tile} ads={list[tile]} title={tiles.find((x) => x[0] === tile)![1]} data={data} siteKnown={!site.busy && !site.failed} />
+          <People key={tile + month + day} tile={tile} ads={list[tile]} title={tiles.find((x) => x[0] === tile)![1]} siteKnown={!site.busy && !site.failed} />
         </>
       )}
 
-      <p className="mt-10 flex flex-wrap items-center gap-x-3 text-[14px] text-ink-3">
+      <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] text-ink-3">
         <span>DTS OS: {email}</span>
         <button type="button" onClick={onOut} className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-ink-2 underline-offset-4 hover:underline" data-testid="os-signout">
           <LogOut size={16} /> Use another ID
         </button>
-      </p>
+        <Send to={null} label="Send me a test notification" text={() => ({ title: 'Test: upload reminder', message: 'This is how the upload reminder looks in DTS OS. Nobody else got this.' })} id="os-test" />
+      </div>
     </section>
   )
 }
 
 const HINT: Record<Tile, string> = {
-  sales: 'Who made how many sales in this period, and where each sale stands now.',
+  sales: 'Who made how many sales and where each sale stands now.',
   assigned: 'How many jobs each person has. Posters and services are included, as in DTS OS.',
   done: 'Finished jobs, and whether the file is uploaded.',
   uploaded: 'Jobs where the person tapped "It\'s uploaded" in DTS OS.',
-  pending: 'The job is finished but the file is not in Drive. Remind opens a ready WhatsApp message.',
+  pending: 'The job is finished but the file is not in Drive. Remind sends a DTS OS notification to that person.',
   site: 'Videos finished since 16 Dec, when the daily sync started, found by their file name. Personal wishes and duplicates are never put on the website, and a file with a different name is not found here.',
 }
 
 /** The chosen number, person by person: who has the most comes first. */
-function People({ tile, ads, title, data, siteKnown }: { tile: Tile; ads: Ad[]; title: string; data: Loaded; siteKnown: boolean }) {
+function People({ tile, ads, title, siteKnown }: { tile: Tile; ads: Ad[]; title: string; siteKnown: boolean }) {
   const groups = useMemo(() => {
     const m = new Map<string, { id: string; name: string; ads: Ad[] }>()
     for (const a of ads) {
-      const name = tile === 'sales' ? a.seller || 'Peru ledu' : a.member
+      const name = tile === 'sales' ? a.seller || 'No name' : a.member
       const key = tile === 'sales' ? name : a.memberId || name
       const g = m.get(key) ?? { id: tile === 'sales' ? '' : a.memberId, name, ads: [] }
       g.ads.push(a)
@@ -255,19 +290,41 @@ function People({ tile, ads, title, data, siteKnown }: { tile: Tile; ads: Ad[]; 
       <p className="mt-1 max-w-[68ch] text-[15px] text-ink-3">{HINT[tile]}</p>
       {groups.length === 0 && (
         <p className="card mt-5 flex items-center gap-3 p-5 text-[16px]" data-testid="os-empty">
-          {tile === 'pending' && <Check size={20} className="shrink-0 text-[#7fe0a7]" />} {tile === 'pending' ? 'Every finished job is uploaded.' : 'Nothing in this period.'}
+          {tile === 'pending' && <Check size={20} className="shrink-0 text-[#7fe0a7]" />} {tile === 'pending' ? 'Every finished job is uploaded.' : 'Nothing here for these dates.'}
         </p>
       )}
       <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3">
         {groups.map((g, i) => (
-          <PersonRow key={g.id || g.name} g={g} tile={tile} first={i === 0} phone={data.people[g.id]?.phone ?? ''} siteKnown={siteKnown} />
+          <PersonRow key={g.id || g.name} g={g} tile={tile} first={i === 0} siteKnown={siteKnown} />
         ))}
       </ul>
     </div>
   )
 }
 
-function PersonRow({ g, tile, first, phone, siteKnown }: { g: { id: string; name: string; ads: Ad[] }; tile: Tile; first: boolean; phone: string; siteKnown: boolean }) {
+/** One press = one DTS OS notification. What happened stays written on the button. */
+function Send({ to, label, aria, text, id }: { to: string | null; label: string; aria?: string; text: () => { title: string; message: string }; id: string }) {
+  const [state, setState] = useState<'' | 'busy' | 'sent' | 'bell' | 'failed'>('')
+  const go = async () => {
+    setState('busy')
+    try {
+      setState((await notify(to, text())) ? 'sent' : 'bell')
+    } catch {
+      setState('failed')
+    }
+  }
+  const done = state === 'sent' || state === 'bell'
+  return (
+    <span className="flex shrink-0 flex-col items-end">
+      <button type="button" onClick={go} disabled={state === 'busy' || done} aria-label={state ? undefined : aria} data-testid={id} className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[15px] font-semibold ${done ? 'bg-[#3ccf83]/15 text-[#8ce8b4]' : 'bg-white text-[#0b0b12]'}`}>
+        {state === 'busy' ? <Loader2 size={18} className="animate-spin" /> : done ? <Check size={18} /> : <Bell size={18} />} {done ? 'Sent' : state === 'failed' ? 'Try again' : label}
+      </button>
+      {(state === 'bell' || state === 'failed') && <span className="mt-1 text-[13px] text-ink-3" role="status">{state === 'bell' ? 'In the DTS OS bell only' : 'Not sent'}</span>}
+    </span>
+  )
+}
+
+function PersonRow({ g, tile, first, siteKnown }: { g: { id: string; name: string; ads: Ad[] }; tile: Tile; first: boolean; siteKnown: boolean }) {
   const [open, setOpen] = useState(first)
   const late = g.ads.filter((a) => a.stage === 'pending').length
   const oldest = tile === 'pending' ? Math.min(...g.ads.map((a) => a.doneAt || Infinity)) : 0
@@ -283,10 +340,8 @@ function PersonRow({ g, tile, first, phone, siteKnown }: { g: { id: string; name
           </span>
           <ChevronDown size={22} className={`shrink-0 text-ink-3 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
         </button>
-        {tile === 'pending' && (
-          <a href={remindLink({ name: g.name, phone }, g.ads, date)} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full bg-[#1f9d57] px-4 text-[15px] font-semibold text-white" aria-label={`Remind ${g.name} on WhatsApp`} data-testid="os-remind">
-            <MessageCircle size={18} /> Remind
-          </a>
+        {tile === 'pending' && g.id && (
+          <Send to={g.id} label="Remind" aria={`Remind ${g.name} in DTS OS`} text={() => uploadReminder(g.ads)} id="os-remind" />
         )}
       </div>
       <Fold open={open}>
